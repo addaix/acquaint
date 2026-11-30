@@ -18,6 +18,7 @@ authors = [
 # identity/rule/link files; `cw` builds the CLI from the same functions `acquaint.tools`
 # exposes (imported only by `__main__`).
 dependencies = [
+    "privsync",
     "cw>=0.1.1,<0.2",
     "dol",
     "pyyaml",
