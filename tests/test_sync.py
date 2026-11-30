@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from acquaint import sync
-from acquaint.resources import data_text
+from importlib.resources import files
 from acquaint.store import AcquaintError
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
@@ -159,7 +159,7 @@ def test_gcrypt_remotes_are_refused_until_the_guard_supports_them(store_root):
 
 
 def test_the_hook_accepts_exactly_the_url_forms_python_does():
-    hook = data_text("hooks/pre-push")
+    hook = files("privsync").joinpath("data/hooks/pre-push").read_text(encoding="utf-8")
     for form in sync.github_urls("$repo"):
         assert f'"{form}"' in hook, form
 
