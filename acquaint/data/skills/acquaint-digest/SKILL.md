@@ -64,6 +64,8 @@ acquaint lint <id>                      # unanchored items and long quotes fail 
 acquaint sync status --json             # then commit or show the diff, as acquaint-profile § Step 5 says
 ```
 
+Asks and promises have their own ledger, because a bullet under Open threads cannot be closed by an answer that arrives in another conversation. For each request, question, offer or promise a new message makes, `acquaint ask-add <id> "<ask in 25 words or fewer>" --sender <who> --to <who> --ref <ref> --at <message time>` (`me` is the operator; your rows stay proposals until a round confirms them with `ask-confirm`). For each one a new message settles, `acquaint ask-settle <id> <ask-id> --state answered|declined|withdrawn|superseded --anchor <time or permalink of that message>`, whichever conversation it came from. `acquaint asks <id> --on me` is what the operator owes. What the operator sent goes in the statement register (`acquaint said-add`), as gists and what each rests on, never the text.
+
 Record a decision or an agreement the operator will act on as an interaction too (`acquaint remember <id> "<what was agreed>" --kind interaction --source "<ref> at <time>"`), so `acquaint brief` shows it without opening the digest. The brief already lists every digest with its watermark.
 
 ## Never

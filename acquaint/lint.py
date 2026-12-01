@@ -65,6 +65,7 @@ from acquaint.records import (
     source_problem,
     split_frontmatter,
 )
+from acquaint.asks import ask_problems
 from acquaint.digests import digest_problems
 from acquaint.facts import FACTS_FILE, facts_problems
 from acquaint.resources import data_yaml
@@ -437,6 +438,9 @@ def _lint_entity(
     if FACTS_FILE in entity:
         for severity, rule, message in facts_problems(entity[FACTS_FILE], today=today):
             add(severity, FACTS_FILE, None, rule, message)
+
+    for severity, file, rule, message in ask_problems(entity, today=today):
+        add(severity, file, None, rule, message)
 
     meta = entity.meta
     if "operator" in meta and (meta["operator"] is not True or entity.kind != "person"):
