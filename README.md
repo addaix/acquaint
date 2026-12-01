@@ -9,6 +9,7 @@ acquaint new person "Ada Lovelace"
 acquaint remember ada-lovelace "prefers email for anything with attachments" --source "https://example.org/thread/1"
 acquaint who ada -f aka                      # → Ada, Lovelace
 acquaint brief ada-lovelace --purpose ask    # everything to know before writing to her
+acquaint brief self --purpose intro          # the operator's own card: exact facts, under 1,000 characters
 ```
 
 Tell an agent "write to Ada about the export" and it can find out, without being told again, who that is, where to reach her for this, what register to use, what to avoid, and where to record what it learns. The "how" is written down once, per person, and every agent, skill and tool reads it through the same verbs.

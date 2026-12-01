@@ -17,6 +17,7 @@ The point is that **consulting it is cheaper than guessing**. Use the cheapest t
 |---|---|---|
 | "What is Ada's email / GitHub / aliases?" | `acquaint who ada -f email` (`-f github`, `-f aka`, any frontmatter key) | one line |
 | "Who is this?" | `acquaint who ada -b` | ~10 lines |
+| "Who is the operator, exactly?" (name, pronouns, role, time zone) | `acquaint brief self --purpose intro`: their own clear facts, under 1,000 characters | a card |
 | "Whose handle is this?" | `acquaint resolve github:octocat` | one line, with evidence |
 | "How do I reach them for this?" | `acquaint reach ada --purpose ask --project engine` | a few lines |
 | "I am about to write to them" | `acquaint brief ada --purpose ask` → then **acquaint-write** | one record in context |

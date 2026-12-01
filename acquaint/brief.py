@@ -645,7 +645,42 @@ def compose_brief(
     )
     result["lint"]["errors"] += org_lint_errors
     result["text"] = _render(entity, result)
+    if (cap := spec.get("max_chars")) is not None:
+        _hold_to(entity, result, int(cap), today=today, facts_budget=budgets["brief_facts_chars"],
+                 labels=_fact_labels(at_write_time, record_open))  # fmt: skip
     return result
+
+
+def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budget: int,
+             labels) -> None:  # fmt: skip
+    """Hold ``result["text"]`` to ``cap`` characters by giving the facts a smaller budget (a
+    purpose's ``max_chars``): fewer fact lines, and the note that counts the rest. What
+    bounds the audience and a lint failure are never cut; when they alone exceed ``cap``,
+    a warning says so."""
+    over = len(result["text"]) - cap
+    if over <= 0:
+        return
+    result["facts"] = _fact_lines(
+        entity, max_chars=max(0, facts_budget - over), today=today, labels=labels
+    )
+    result["text"] = _render(entity, result)
+    while len(result["text"]) > cap and result["facts"]:
+        # a note longer than the line it replaces, or headings that come and go: tighten
+        result["facts"] = _fact_lines(
+            entity,
+            max_chars=max(0, sum(len(line) + 1 for line in result["facts"]) - 1 - (len(result["text"]) - cap)),
+            today=today,
+            labels=labels,
+        )
+        result["text"] = _render(entity, result)
+        if len(result["text"]) > cap and len(result["facts"]) <= 1:
+            result["facts"] = []
+            result["text"] = _render(entity, result)
+    if len(result["text"]) > cap:
+        result["warnings"].append(
+            f"the brief is {len(result['text'])} characters, over this purpose's {cap}: "
+            "what bounds the audience and the lint failure are never cut"
+        )
 
 
 def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
