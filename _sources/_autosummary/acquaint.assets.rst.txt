@@ -13,7 +13,9 @@ acquaint.assets
       assets_dir
       blob_store
       binary_files
+      blob_lock
       blobs_of
+      gc_assets
       get_asset
       list_assets
       release_blobs

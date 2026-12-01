@@ -106,8 +106,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint.assets.asset_problems"><code class="docutils literal notranslate"><span class="pre">asset_problems()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.assets_dir"><code class="docutils literal notranslate"><span class="pre">assets_dir()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.binary_files"><code class="docutils literal notranslate"><span class="pre">binary_files()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.assets.blob_lock"><code class="docutils literal notranslate"><span class="pre">blob_lock()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.blob_store"><code class="docutils literal notranslate"><span class="pre">blob_store()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.blobs_of"><code class="docutils literal notranslate"><span class="pre">blobs_of()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.assets.gc_assets"><code class="docutils literal notranslate"><span class="pre">gc_assets()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.get_asset"><code class="docutils literal notranslate"><span class="pre">get_asset()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.list_assets"><code class="docutils literal notranslate"><span class="pre">list_assets()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.assets.release_blobs"><code class="docutils literal notranslate"><span class="pre">release_blobs()</span></code></a></li>
@@ -191,8 +193,14 @@ mapping swaps in without any manifest changing, because a manifest names a hash,
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.assets.binary_files" title="acquaint.assets.binary_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">binary_files</span></code></a>(names[, read])</p></td>
 <td><p>The entries of <code class="docutils literal notranslate"><span class="pre">names</span></code> (file names inside an entity folder) that look like binaries: by suffix, or (with <code class="docutils literal notranslate"><span class="pre">read</span></code>, a name -&gt; text function) by a NUL or replacement character in a file that is not a known text type.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.assets.blobs_of" title="acquaint.assets.blobs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blobs_of</span></code></a>(store, ref)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.assets.blob_lock" title="acquaint.assets.blob_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blob_lock</span></code></a>(folder, *[, timeout])</p></td>
+<td><p>Hold the exclusive right to add or sweep blobs in <code class="docutils literal notranslate"><span class="pre">folder</span></code> (an OS lock on <code class="docutils literal notranslate"><span class="pre">.blobs.lock</span></code> there; a process lock when there is no folder, e.g. an in-memory store).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.assets.blobs_of" title="acquaint.assets.blobs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blobs_of</span></code></a>(store, ref)</p></td>
 <td><p>The valid blob hashes an entity's manifest names, variants included.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.assets.gc_assets" title="acquaint.assets.gc_assets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gc_assets</span></code></a>(store, blobs, *[, dry_run, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;unreferenced&quot;,</span> <span class="pre">&quot;deleted&quot;}</span></code>: the sha256-keyed blobs no file of the data names, and those removed (none on <code class="docutils literal notranslate"><span class="pre">dry_run</span></code>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.assets.get_asset" title="acquaint.assets.get_asset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_asset</span></code></a>(store, blobs, ref, asset_id, *[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{&quot;entry&quot;,</span> <span class="pre">&quot;bytes&quot;}</span></code> of an asset by id (<code class="docutils literal notranslate"><span class="pre">variant</span></code> picks one named in the entry's <code class="docutils literal notranslate"><span class="pre">variants</span></code>); a <code class="docutils literal notranslate"><span class="pre">url</span></code> asset has no bytes here.</p></td>
@@ -253,6 +261,16 @@ applies that rule to a value given directly, for tests).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="acquaint.assets.blob_lock">
+<span class="sig-prename descclassname"><span class="pre">acquaint.assets.</span></span><span class="sig-name descname"><span class="pre">blob_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/assets.html#blob_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.assets.blob_lock" title="Link to this definition">#</a></dt>
+<dd><p>Hold the exclusive right to add or sweep blobs in <code class="docutils literal notranslate"><span class="pre">folder</span></code> (an OS lock on <code class="docutils literal notranslate"><span class="pre">.blobs.lock</span></code> there; a process lock when there is no folder, e.g. an in-memory store).</p>
+<p>An add writes the bytes and then the manifest entry; a sweep holding this lock cannot
+run in between and delete the bytes as unreferenced.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="acquaint.assets.blob_store">
 <span class="sig-prename descclassname"><span class="pre">acquaint.assets.</span></span><span class="sig-name descname"><span class="pre">blob_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/assets.html#blob_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.assets.blob_store" title="Link to this definition">#</a></dt>
 <dd><p>The default blob store: a <code class="docutils literal notranslate"><span class="pre">dol</span></code> folder of bytes named by sha256 (made on first write).</p>
@@ -270,6 +288,22 @@ applies that rule to a value given directly, for tests).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.assets.gc_assets">
+<span class="sig-prename descclassname"><span class="pre">acquaint.assets.</span></span><span class="sig-name descname"><span class="pre">gc_assets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blobs</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_age</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mtime</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/assets.html#gc_assets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.assets.gc_assets" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{&quot;unreferenced&quot;,</span> <span class="pre">&quot;deleted&quot;}</span></code>: the sha256-keyed blobs no file of the data names, and those removed (none on <code class="docutils literal notranslate"><span class="pre">dry_run</span></code>).</p>
+<p>A hash named anywhere in the data counts (so a damaged or unaddressable record keeps
+its bytes); keys that are not hashes are never touched; a manifest that cannot be
+read stops the sweep. <code class="docutils literal notranslate"><span class="pre">min_age</span></code> (seconds) spares blobs younger than that, judged by
+<code class="docutils literal notranslate"><span class="pre">mtime(key)</span></code>: another clone may have added bytes whose manifest has not reached
+this one. A mapping with no <code class="docutils literal notranslate"><span class="pre">mtime</span></code> needs <code class="docutils literal notranslate"><span class="pre">min_age=0</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -349,7 +383,7 @@ applies that rule to a value given directly, for tests).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=eb4c61eb"></script>
+      <script src="../_static/documentation_options.js?v=4f34e5f2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

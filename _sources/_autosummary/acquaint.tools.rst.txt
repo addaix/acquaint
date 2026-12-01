@@ -19,6 +19,7 @@ acquaint.tools
       asset_add
       asset_get
       asset_ls
+      asset_gc
       ask_confirm
       fact
       ask_settle
