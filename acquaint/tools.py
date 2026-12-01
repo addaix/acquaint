@@ -387,7 +387,10 @@ def check(text: str, *, data_dir: str | None = None) -> dict:
     ok = not result["conflations"] and not result["facts_leaked"]
     problems = [
         f"{len(result[k])} {what}"
-        for k, what in (("conflations", "conflation(s)"), ("facts_leaked", "fact value(s) written out"))
+        for k, what in (
+            ("conflations", "conflation(s)"),
+            ("facts_leaked", "fact value(s) written out"),
+        )
         if result[k]
     ]
     summary = "no conflations" if ok else ", ".join(problems)

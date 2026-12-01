@@ -55,7 +55,11 @@ def _log(store: Store, key: str, **row: Any) -> None:
 
 
 def _refuse(label: str, ceiling: str, why: str, unlock: str) -> dict[str, Any]:
-    return {"ok": False, "refused": f"{label}; {why} (audience is {ceiling})", "unlock": unlock}
+    return {
+        "ok": False,
+        "refused": f"{label}; {why} (audience is {ceiling})",
+        "unlock": unlock,
+    }
 
 
 def read_fact(
@@ -80,7 +84,11 @@ def read_fact(
     every = facts(entity)
     name = next((n for n in every if n.lower() == field.strip().lower()), None)
     if name is None:
-        return {"ok": False, "missing": True, "refused": f"{entity.slug} has no fact named {field!r}"}
+        return {
+            "ok": False,
+            "missing": True,
+            "refused": f"{entity.slug} has no fact named {field!r}",
+        }
     purpose, caller = purpose.strip()[:_MAX_PURPOSE], caller.strip()[:_MAX_CALLER]
 
     def log(label: str, result: str) -> None:
@@ -100,7 +108,9 @@ def read_fact(
     fact = current_facts(entity, today).get(name)
     if fact is None:
         raw_label = every[name].get("label")
-        log(raw_label if raw_label in LABELS else "red", "refused")  # a probe of a guarded field leaves a trace
+        log(
+            raw_label if raw_label in LABELS else "red", "refused"
+        )  # a probe of a guarded field leaves a trace
         return {
             "ok": False,
             "refused": f"{name} is not current, not valid today, or fails its lint",
@@ -114,7 +124,12 @@ def read_fact(
 
     if sealed:
         return settle(
-            _refuse(label, ceiling, "the record is sealed from a reader of this audience", "the operator lifts the seal")
+            _refuse(
+                label,
+                ceiling,
+                "the record is sealed from a reader of this audience",
+                "the operator lifts the seal",
+            )
         )
     if label == "red":
         if not (bool(caller) and caller in set(red_callers) and not outgoing):
@@ -128,9 +143,16 @@ def read_fact(
             )
     elif label == "amber" and not purpose:
         return settle(
-            _refuse(label, ceiling, "an amber fact needs a purpose", "give --purpose saying why it is needed")
+            _refuse(
+                label,
+                ceiling,
+                "an amber fact needs a purpose",
+                "give --purpose saying why it is needed",
+            )
         )
-    elif label in ("green", "amber") and not (confirmed_by_operator or may_see(least_clearance, label)):
+    elif label in ("green", "amber") and not (
+        confirmed_by_operator or may_see(least_clearance, label)
+    ):
         return settle(
             _refuse(
                 label,
@@ -174,7 +196,9 @@ def _in_text(value: str, flat: str, digits_text: str) -> bool:
         return True
     wanted = _digits(value)
     letters = sum(c.isalpha() for c in value)
-    if len(wanted) >= 6 and letters <= 2:  # a number (a phone, an account): ignore its formatting
+    if (
+        len(wanted) >= 6 and letters <= 2
+    ):  # a number (a phone, an account): ignore its formatting
         return re.search(rf"(?<!\d){re.escape(wanted)}(?!\d)", digits_text) is not None
     return False
 
@@ -209,18 +233,27 @@ def leaked_facts(
         except Exception:  # noqa: BLE001 - reported below, never skipped silently
             raw, parsed = {}, False
         if not parsed:
-            found.append({"entity": entity.ref, "field": "(facts.yaml cannot be read)", "label": "red"})
+            found.append(
+                {
+                    "entity": entity.ref,
+                    "field": "(facts.yaml cannot be read)",
+                    "label": "red",
+                }
+            )
             continue
         for name, fact in raw.items():
             label = fact.get("label") if fact.get("label") in LABELS else "red"
-            if label in ("clear", "green") or (label == "amber" and may_see(least_clearance, "amber")):
+            if label in ("clear", "green") or (
+                label == "amber" and may_see(least_clearance, "amber")
+            ):
                 continue
             value = fact.get("value")
             for item in value if isinstance(value, list) else [value]:
                 shown = "" if item is None else str(item)
-                if (len(shown.strip()) >= _MIN_SCANNED or (label == "red" and shown.strip())) and _in_text(
-                    shown, flat, digits_text
-                ):
+                if (
+                    len(shown.strip()) >= _MIN_SCANNED
+                    or (label == "red" and shown.strip())
+                ) and _in_text(shown, flat, digits_text):
                     found.append({"entity": entity.ref, "field": name, "label": label})
                     break
     return found
