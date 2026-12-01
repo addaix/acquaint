@@ -67,6 +67,7 @@ from acquaint.records import (
 )
 from acquaint.asks import ask_problems
 from acquaint.digests import digest_problems
+from acquaint.assets import MANIFEST, asset_problems, binary_files
 from acquaint.facts import FACTS_FILE, facts_problems
 from acquaint.resources import data_yaml
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store, kind_dir
@@ -438,6 +439,18 @@ def _lint_entity(
     if FACTS_FILE in entity:
         for severity, rule, message in facts_problems(entity[FACTS_FILE], today=today):
             add(severity, FACTS_FILE, None, rule, message)
+
+    if MANIFEST in entity:
+        for severity, rule, message in asset_problems(entity[MANIFEST], today=today):
+            add(severity, MANIFEST, None, rule, message)
+    for name in binary_files(store.all_files(key), lambda n: store.files[f"{key}/{n}"]):
+        add(
+            "error",
+            name,
+            None,
+            "assets-binary-committed",
+            "a binary file in an entity folder: the bytes belong in the blob store (`acquaint asset add`), the folder keeps only the manifest",
+        )
 
     for severity, file, rule, message in ask_problems(entity, today=today):
         add(severity, file, None, rule, message)
