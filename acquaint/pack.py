@@ -54,7 +54,7 @@ from acquaint.digests import swept
 from acquaint.records import split_frontmatter
 from acquaint.store import AcquaintError, Entity, Store
 
-__all__ = ["DFLT_LIMIT", "compose_pack", "list_local_decisions", "read_correspond"]
+__all__ = ["DFLT_LIMIT", "audience_fingerprint", "compose_pack", "list_local_decisions", "read_correspond"]
 
 #: How many of a conversation's newest messages the pack reads.
 DFLT_LIMIT = 200
@@ -269,6 +269,38 @@ def _who(message: Mapping) -> str:
     return f"{name}{' (you)' if author.get('is_self') else ''}{f' [{grade}]' if grade else ''}"
 
 
+def audience_fingerprint(record: Mapping) -> str:
+    """A short hash of who can read a conversation (its scope, whether the list is complete, its readers and the ways it can widen), in a form that does not depend on their order.
+
+    The pack records it so the send step can tell whether the audience changed after the pack
+    was built (a Cc added, a channel opened to a group): a different hash means the pack no
+    longer fits.
+
+    >>> a = {"scope": "named", "complete": True, "readers": [{"channel": "email", "native_id": "a@example.org"}]}
+    >>> audience_fingerprint(a) == audience_fingerprint({**a, "readers": list(a["readers"])})
+    True
+    >>> audience_fingerprint(a) != audience_fingerprint({**a, "complete": False})
+    True
+    """
+    import hashlib
+    import json
+
+    readers = sorted(
+        f"{r.get('channel', '')}:{r.get('native_id', '')}"
+        for r in record.get("readers", [])
+        if isinstance(r, Mapping)
+    )
+    canonical = {
+        "scope": record.get("scope"),
+        "complete": record.get("complete") is True,
+        "widening": sorted(map(str, record.get("widening") or [])),
+        "readers": readers,
+    }
+    return hashlib.sha256(
+        json.dumps(canonical, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16]
+
+
 def _render(pack: Mapping) -> str:
     lines = [pack["brief"]["text"].rstrip(), "", "## Conversation pack"]
     for name in ("thread", "channel"):
@@ -330,6 +362,11 @@ def _render(pack: Mapping) -> str:
     lines += [
         f"- {_flat(ref)}: last seen {_flat(at)}" for ref, at in pack["last_seen"].items()
     ]
+    aud = pack["audience"]
+    lines.append(
+        f"- audience {_flat(aud['hash'])} ({_flat(aud['scope'])}, {'complete' if aud['complete'] else 'not complete'}): "
+        "ask correspond for the audience again before sending; a different hash means this pack no longer fits"
+    )
     if pack["not_fetched"]:
         lines += ["", "### Not fetched", *[f"- {_flat(n)}" for n in pack["not_fetched"]]]
     return "\n".join(lines).rstrip() + "\n"
@@ -348,7 +385,8 @@ def compose_pack(
     today: str | None = None,
     conversation_reader: Callable[..., Mapping] | None = None,
     decision_lister: Callable[[str], list[dict]] | None = None,
-    audience_reader: Callable[[str], Any] | None = None,
+    audience_reader: Callable[..., Any] | None = None,
+    draft: Any = None,
 ) -> dict[str, Any]:
     """The pack for one reply to the conversation ``ref`` (see the module docstring).
 
@@ -371,6 +409,7 @@ def compose_pack(
         today=today,
         audience_reader=audience_reader,
         statements=register,
+        draft=draft,
     )
     not_fetched: list[str] = [
         f"statement register unreadable on {k}: what was already said may be incomplete"
@@ -479,6 +518,11 @@ def compose_pack(
         "said": said,
         "withheld_rows": withheld_rows,
         "decisions": decisions,
+        "audience": {
+            "hash": audience_fingerprint(brief["audience"]),
+            "scope": brief["audience"].get("scope", "public"),
+            "complete": bool(brief["register_context"]["complete"]),
+        },
         "last_seen": last_seen,
         "not_fetched": not_fetched,
         "swept": since,
