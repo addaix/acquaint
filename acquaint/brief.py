@@ -43,7 +43,7 @@ from acquaint.lookup import NO_CHANNEL_NAMED, reach_channels
 from acquaint.records import fact_tags, item_blocks, parse_log, split_frontmatter
 from acquaint.resources import data_yaml
 from acquaint.store import AcquaintError, Store
-from acquaint.trust import LABELS
+from acquaint.trust import LABELS, link_state
 
 __all__ = ["BRIEF_SECTIONS", "CARD_SECTIONS", "compose_brief"]
 
@@ -63,6 +63,7 @@ BRIEF_SECTIONS = (
     "Writing card",
     "Positions and standing objections",
     "Norms",
+    "Org norms",
     "Conversations on record",
     "Recent observations",
     "For this message",
@@ -108,9 +109,17 @@ def _minimise(text: str, keep: Callable[[str], bool]) -> tuple[str, int]:
     """The text without the items ``keep`` refuses, and how many went; an item spanning several lines goes whole."""
     drop: set[int] = set()
     count = 0
+    covered: set[int] = set()
     for _, first, last, item in item_blocks(text):
+        covered.update(range(first, last + 1))
         if not keep(item):
             drop.update(range(first, last + 1))
+            count += 1
+    # A line that is no item (inside a fenced block, a sub-heading) is checked on its own,
+    # failing closed: a label or seal tag there must not slip past because it is not a bullet.
+    for number, line in enumerate(text.split("\n"), start=1):
+        if number not in covered and line.strip() and not keep(line):
+            drop.add(number)
             count += 1
     kept = "\n".join(
         line
@@ -418,8 +427,8 @@ def compose_brief(
 
     # The person's own guidance on where to write to them, and the norms of the orgs they
     # belong to (a channel-routing convention agreed in a team has no other place to surface).
-    reach_notes = _visible(profile.get("reach", ""))
-    org_norms = _org_norms(store, entity, today)
+    reach_notes = _drop_expired(_visible(profile.get("reach", "")), today)
+    org_norms = _org_norms(store, entity, today, skip=project_key)
 
     affiliations = [
         " · ".join(str(link[k]) for k in ("to", "relation", "role") if link.get(k))
@@ -569,6 +578,11 @@ def compose_brief(
         "warnings": warnings,
         **at_write_time,
     }
+    # the errors of the orgs whose norms are SHOWN count too (an org held back adds nothing)
+    org_lint_errors = sum(
+        len(lint_store(store, o["key"], today=today)["errors"]) for o in org_norms
+    )
+    result["lint"]["errors"] += org_lint_errors
     result["text"] = _render(entity, result)
     return result
 
@@ -624,24 +638,32 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     ]
 
 
-def _org_norms(store: Store, entity, today: str) -> list[dict[str, str]]:
-    """``[{"org": ref, "norms": text}]`` for each org the person is linked to now, from the org's own ``## Norms``."""
+def _org_norms(
+    store: Store, entity, today: str, *, skip: str | None = None
+) -> list[dict[str, str]]:
+    """``[{"org", "key", "norms"}]`` for each org the person is currently linked to (as disclosure reads a link), from the org's own ``## Norms`` minus expired lines.
+
+    An org that cannot be read is skipped (its lint says why), and ``skip`` (the project
+    already shown) is not repeated.
+    """
     found: list[dict[str, str]] = []
     seen: set[str] = set()
     for link in entity.links:
-        until = str(link.get("until") or "")
-        if until and until[:10] < today:
-            continue  # a link that ended
+        if link_state(link, today=today) != "current":
+            continue  # ended, not begun, or dates that cannot be read: as disclose reads it
         try:
             key = store.find(str(link.get("to") or ""))
-        except (KeyError, AcquaintError):
+            org = store[key]
+            if key in seen or key == skip or org.kind != "org":
+                continue
+            seen.add(key)
+            norms = _drop_expired(
+                _visible(_by_title(org.sections).get("norms", "")), today
+            )
+        except (KeyError, OSError, AcquaintError, UnicodeDecodeError):
             continue
-        if key in seen or store[key].kind != "org":
-            continue
-        seen.add(key)
-        norms = _visible(_by_title(store[key].sections).get("norms", ""))
         if norms:
-            found.append({"org": store[key].ref, "norms": norms})
+            found.append({"org": org.ref, "key": key, "norms": norms})
     return found
 
 
@@ -712,7 +734,7 @@ def _sections(entity, brief: dict[str, Any]) -> list[tuple[str, str | None, list
     if brief["project_norms"]:
         out.append(("Norms", f"Norms of {brief['project']}", [brief["project_norms"]]))
     for org in brief.get("org_norms", []):
-        out.append(("Norms", f"Norms of {org['org']}", [org["norms"]]))
+        out.append(("Org norms", f"Norms of {org['org']}", [org["norms"]]))
     if brief["digests"]:
         out.append(
             (

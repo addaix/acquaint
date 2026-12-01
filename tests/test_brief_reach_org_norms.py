@@ -1,5 +1,7 @@
 """The brief carries the person's own Reach bullets and the Norms of the orgs they belong to (#71), behind the ceiling."""
 
+import json
+
 from acquaint.brief import compose_brief
 from acquaint.records import dump_yaml
 
@@ -55,6 +57,80 @@ def test_an_org_above_the_ceiling_leaves_its_norms_out_and_is_counted(store, put
     )
     assert "Topic A goes to channel X" not in brief["text"] and brief["org_norms"] == []
     assert any(row["entity"] == "org:acme" for row in brief["withheld"])
+
+
+CLEAR = {"label": "clear", "label_source": "operator"}
+
+
+def _link(**kw):
+    return dump_yaml({"links": [{"to": "org:acme", "source": "operator", **kw}]})
+
+
+def _w(store, put, norms, *, org_meta=None, links=None, reach="- Email. [source: operator]"):
+    put(store, "orgs/acme", meta={"name": "Acme", **(org_meta or {})}, body=f"## Norms\n{norms}\n")
+    put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"}, body=f"## Reach\n{reach}\n", files={"links.yaml": links or _link()})
+
+
+def _pub(store, **kw):
+    return compose_brief(store, "people/ada-lovelace", ref="github:example/app#12", audience_reader=lambda r: PUBLIC, today=TODAY, **kw)
+
+
+def test_fenced_or_heading_label_in_org_norms_stays_out(store, put):
+    _w(store, put, "- Topic A. [source: operator]\n```\nOsprey room [label: red]\n```\n### Osprey war room [label: red]", org_meta=CLEAR)
+    assert "Osprey" not in json.dumps(_pub(store))
+
+
+def test_fenced_label_in_reach_stays_out(store, put):
+    _w(store, put, "- ok [source: operator]", reach="- Email. [source: operator]\n```\ncell 555-0100 [label: red]\n```")
+    assert "555-0100" not in json.dumps(_pub(store))
+
+
+def test_only_current_links_bring_org_norms(store, put):
+    for kw in ({"until": TODAY}, {"since": "2027-01-01"}, {"until": "March 2020"}):
+        _w(store, put, "- Topic A. [source: operator]", links=_link(**kw))
+        assert compose_brief(store, "people/ada-lovelace", today=TODAY)["org_norms"] == [], kw
+
+
+def test_unsourced_org_norms_are_flagged(store, put):
+    _w(store, put, "- Unsourced routing rule.")
+    b = compose_brief(store, "people/ada-lovelace", today=TODAY)
+    assert "Unsourced routing rule" not in b["text"] or b["lint"]["errors"] > 0
+
+
+def test_org_named_as_project_is_shown_and_counted_once(store, put):
+    _w(store, put, "- Topic A. [source: operator]")
+    assert compose_brief(store, "people/ada-lovelace", project="org:acme", today=TODAY)["text"].count("Topic A") == 1
+    _w(store, put, "- Topic A. [source: operator]", org_meta={"label": "amber", "label_source": "operator"})
+    assert {"entity": "org:acme", "count": 1} in _pub(store, project="org:acme")["withheld"]
+
+
+def test_verdict_brief_leaves_out_org_channel_norms(store, put):
+    _w(store, put, "- Topic A. [source: operator]")
+    assert "Topic A" not in compose_brief(store, "people/ada-lovelace", purpose="verdict", today=TODAY)["text"]
+
+
+def test_expired_reach_line_is_dropped(store, put):
+    _w(store, put, "- ok [source: operator]", reach="- Use the hotel phone. (until: 2020-01-01) [source: operator]")
+    assert "hotel phone" not in compose_brief(store, "people/ada-lovelace", today=TODAY)["text"]
+
+
+def test_a_line_above_the_ceiling_in_a_visible_org_is_minimised_and_counted(store, put):
+    _w(store, put, "- Topic A. [source: operator]\n- Osprey. [label: amber] [source: operator]", org_meta=CLEAR)
+    b = _pub(store)
+    assert "Topic A" in b["text"] and "Osprey" not in json.dumps(b)
+    assert {"entity": "org:acme", "count": 1} in b["withheld"]
+
+
+def test_an_unreadable_linked_org_does_not_crash_the_brief(store, put):
+    _w(store, put, "- ok [source: operator]")
+    if store.root is None:
+        return
+    path = store.root / "orgs/acme/PROFILE.md"
+    path.chmod(0)
+    try:
+        compose_brief(store, "people/ada-lovelace", today=TODAY)
+    finally:
+        path.chmod(0o644)
 
 
 def test_reach_bullets_with_a_label_above_the_ceiling_are_withheld(store, put):
