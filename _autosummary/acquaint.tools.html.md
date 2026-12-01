@@ -191,7 +191,7 @@ Who may be told what, before writing to a set of readers (ids or channel identit
 
 ### acquaint.tools.fact(person, field, , purpose='', ref=None, audience=None, caller='', confirmed_by_operator=False, data_dir=None)
 
-One fact of a person (`name.full`, `phone.mobile`) for the audience of what is being written: `clear` always; `green` for an audience cleared for it; `amber` with a `purpose` and an audience at `open` (or `confirmed_by_operator`, the operator’s own word); `red` never here (it is read on the operator’s own surface). With neither `ref` nor `audience` the audience is public. An `amber` or `red` read, granted or refused, is logged without the value. Returns `{ok, value, label, source, recorded}` or `{ok: false, refused, unlock}`.
+One fact of a person (`name.full`, `phone.mobile`) for the audience of what is being written: `clear` always; `green` for an audience cleared for it; `amber` with a `purpose` and an audience at `open` (or `confirmed_by_operator`, the operator’s own word); `red` never here (it is read on the operator’s own surface). With neither `ref` nor `audience` the audience is public. An `amber` or `red` read, granted or refused, is logged without the value. Returns `{ok, value, label, source, recorded}`, or `{ok: false, refused, unlock}`, or, for a field that is never stored, `{ok: false, pointer, label, note}` (the reference to resolve on the operator’s own surface).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
