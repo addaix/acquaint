@@ -141,19 +141,7 @@ def operator_keys(store: Store) -> list[str]:
 
 def _operator_scan(store: Store) -> tuple[list[str], list[str]]:
     """``(marked, unreadable)`` person keys: a person whose frontmatter does not parse might be the marked one."""
-    marked, unreadable = [], []
-    for key in store:
-        if not key.startswith("people/"):
-            continue
-        try:
-            entity = store[key]
-            if entity.meta.get("operator") is True:
-                marked.append(key)
-            elif entity.errors:
-                unreadable.append(key)
-        except Exception:  # noqa: BLE001 - one unreadable record must not stop a lookup
-            unreadable.append(key)
-    return marked, unreadable
+    return store.operator_scan()
 
 
 def find_entity(store: Store, ref: str, *, names: bool = True) -> str:
@@ -176,18 +164,7 @@ def find_entity(store: Store, ref: str, *, names: bool = True) -> str:
             raise AcquaintError(
                 "`self` is an alias for reading; this needs the operator's exact id (e.g. person:ada-lovelace)"
             )
-        operators, unreadable = _operator_scan(store)
-        if unreadable:
-            raise AcquaintError(
-                f"`self` is not resolved while {', '.join(unreadable)} cannot be read (it may be the marked one); fix it first"
-            )
-        if len(operators) == 1:
-            return operators[0]
-        raise AcquaintError(
-            "no record is marked `operator: true` in its PROFILE.md frontmatter, so `self` names no one"
-            if not operators
-            else f"`self` is ambiguous: {', '.join(operators)} are all marked `operator: true`; keep one"
-        )
+        return store.operator_key()
     if ":" in text or "/" in text:
         try:
             return store.find(text)

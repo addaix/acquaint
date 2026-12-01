@@ -114,17 +114,22 @@ def data_dir(data_dir: str | os.PathLike | None = None) -> Path:
     return _xdg_dir("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA") / APP_NAME
 
 
-def _configured_data_dir() -> str | None:
+def _configured_value(name: str) -> str | None:
+    """A top-level string of the local config file (``data_dir``, ``self``), or ``None``."""
     path = config_path()
     if not path.is_file():
         return None
     import tomllib
 
     try:
-        value = tomllib.loads(path.read_text(encoding="utf-8")).get("data_dir")
+        value = tomllib.loads(path.read_text(encoding="utf-8")).get(name)
     except tomllib.TOMLDecodeError as error:
         raise AcquaintError(f"{path} is not valid TOML: {error}") from error
     return str(value) if value else None
+
+
+def _configured_data_dir() -> str | None:
+    return _configured_value("data_dir")
 
 
 _resolve_data_dir = data_dir
@@ -375,16 +380,75 @@ class Store(MutableMapping):
         data_dir: str | os.PathLike | None = None,
         *,
         files: MutableMapping[str, str] | None = None,
+        self_id: str | None = None,
     ):
         if files is None:
             self.root: Path | None = _resolve_data_dir(data_dir)
             files = text_files(self.root)
+            # the default store (no data dir given) takes its anchor from the local config
+            if self_id is None and data_dir is None:
+                self_id = _configured_value("self")
         else:
             self.root = None
         self.files = files
+        #: Who the operator is, anchored outside the shared data (``self = "<id>"`` in the local
+        #: config, or this argument): a marker in the repository cannot move it.
+        self.self_id = str(self_id) if self_id else None
 
     def __repr__(self) -> str:
         return f"Store({str(self.root) if self.root else type(self.files).__name__!r})"
+
+    # -- the operator ------------------------------------------------------------
+
+    def operator_scan(self) -> tuple[list[str], list[str]]:
+        """``(marked, unreadable)`` person keys: the records marked ``operator: true``, and those whose frontmatter does not parse (one might be the marked one)."""
+        marked, unreadable = [], []
+        for key in self:
+            if not key.startswith("people/"):
+                continue
+            try:
+                entity = self[key]
+                if entity.meta.get("operator") is True:
+                    marked.append(key)
+                elif entity.errors:
+                    unreadable.append(key)
+            except Exception:  # noqa: BLE001 - one unreadable record must not stop a lookup
+                unreadable.append(key)
+        return marked, unreadable
+
+    def anchored_operator(self) -> str | None:
+        """The key ``self_id`` names (an id or a key), or ``None`` without an anchor; raises when it names no person."""
+        if not self.self_id:
+            return None
+        text = self.self_id
+        key = text if "/" in text else f"people/{text}"
+        if key in self and key.startswith("people/"):
+            return key
+        raise AcquaintError(
+            f"self = {self.self_id!r} (the anchor outside the store) names no person in it"
+        )
+
+    def operator_key(self) -> str:
+        """The operator's own record: the anchor outside the store when there is one, else the one record marked ``operator: true``.
+
+        Raises an :class:`AcquaintError` that says why when there is none, when several are
+        marked, or when a record that cannot be read might be the marked one.
+        """
+        anchored = self.anchored_operator()
+        if anchored:
+            return anchored
+        operators, unreadable = self.operator_scan()
+        if unreadable:
+            raise AcquaintError(
+                f"`self` is not resolved while {', '.join(unreadable)} cannot be read (it may be the marked one); fix it first"
+            )
+        if len(operators) == 1:
+            return operators[0]
+        raise AcquaintError(
+            "no record is marked `operator: true` in its PROFILE.md frontmatter, so `self` names no one"
+            if not operators
+            else f"`self` is ambiguous: {', '.join(operators)} are all marked `operator: true`; keep one"
+        )
 
     # -- disk ------------------------------------------------------------------
 

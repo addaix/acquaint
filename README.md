@@ -25,6 +25,8 @@ The test for every line: would it survive being handed to the person it is about
 
 The data root is the first of: the `data_dir` argument, `$ACQUAINT_DATA_DIR`, `data_dir` in `~/.config/acquaint/config.toml`, `~/.local/share/acquaint`.
 
+`self = "ada-lovelace"` in the same config file anchors who the operator is **outside** the shared data: a commit to the data repository that moves `operator: true` to another person cannot move `self`, and `lint` reports a marker on anyone else as an error. Without it, the one record marked `operator: true` is the operator's.
+
 ```
 POLICY.md                       what may be recorded
 people/ada-lovelace/
