@@ -26,8 +26,10 @@ mapping swaps in without any manifest changing, because a manifest names a hash,
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import threading
 import re
 from collections.abc import Mapping, MutableMapping
 from datetime import date
@@ -52,7 +54,9 @@ __all__ = [
     "assets_dir",
     "blob_store",
     "binary_files",
+    "blob_lock",
     "blobs_of",
+    "gc_assets",
     "get_asset",
     "list_assets",
     "release_blobs",
@@ -320,6 +324,60 @@ def release_blobs(
             del blobs[digest]
             gone.append(digest)
     return gone
+
+
+def gc_assets(
+    store: Store, blobs: MutableMapping[str, bytes], *, dry_run: bool = False
+) -> dict[str, list[str]]:
+    """``{"unreferenced", "deleted"}``: the sha256-keyed blobs no manifest (variants included) names, and those removed (none on ``dry_run``). Keys that are not hashes are never touched. Aborts while any manifest cannot be read."""
+    if bad := unreadable_manifests(store):
+        raise AcquaintError(
+            f"nothing is swept: the manifest of {', '.join(bad)} cannot be read, so no blob can be shown to be unused; fix it first"
+        )
+    named: set[str] = set()
+    for key in store:
+        named |= blobs_of(store, key)
+    unreferenced = sorted(k for k in blobs if valid_blob(k) and k not in named)
+    deleted = []
+    if not dry_run:
+        for digest in unreferenced:
+            del blobs[digest]
+            deleted.append(digest)
+    return {"unreferenced": unreferenced, "deleted": deleted}
+
+
+_process_locks: dict[str, threading.Lock] = {}
+_process_locks_guard = threading.Lock()
+
+
+@contextlib.contextmanager
+def blob_lock(folder: str | os.PathLike | None, *, timeout: float = 30.0):
+    """Hold the exclusive right to add or sweep blobs in ``folder`` (an OS lock on ``.blobs.lock`` there; a process lock when there is no folder, e.g. an in-memory store).
+
+    An add writes the bytes and then the manifest entry; a sweep holding this lock cannot
+    run in between and delete the bytes as unreferenced.
+    """
+    name = str(Path(folder).resolve()) if folder is not None else "(memory)"
+    with _process_locks_guard:
+        guard = _process_locks.setdefault(name, threading.Lock())
+    if not guard.acquire(timeout=timeout):
+        raise AcquaintError(f"the blob store {name} is busy (waited {timeout:g}s)")
+    handle = None
+    try:
+        if folder is not None:
+            try:
+                import fcntl
+            except ImportError:  # Windows: the process lock only
+                fcntl = None
+            if fcntl is not None:
+                Path(folder).mkdir(parents=True, exist_ok=True)
+                handle = open(Path(folder) / ".blobs.lock", "a")
+                fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        if handle is not None:
+            handle.close()  # closing releases the flock
+        guard.release()
 
 
 # --------------------------------------------------------------------------- lint
