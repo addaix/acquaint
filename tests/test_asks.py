@@ -1,0 +1,239 @@
+"""The asks ledger and the statement register: rows, anchors, proposals, and the staleness lint."""
+
+import pytest
+
+from acquaint import tools
+from acquaint.asks import (
+    ask_problems,
+    list_asks,
+    list_said,
+    new_ask,
+    new_said,
+    open_threads_view,
+    read_asks,
+    read_said,
+    settle_ask,
+)
+from acquaint.digests import mark_digest, new_digest
+from acquaint.lint import lint_store
+from acquaint.store import AcquaintError
+
+REF = "slack:example-org/C0EXAMPLE"
+T0 = "2026-11-03T10:15:00+01:00"
+
+
+
+def test_an_ask_names_who_holds_the_next_move():
+    ask = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send the numbers")
+    assert (ask["id"], ask["state"], ask["next"]) == ("a1", "open", "ada-lovelace")
+    promise = new_ask([ask], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="I will review it", kind="promise")
+    assert (promise["id"], promise["next"]) == ("a2", "me")
+
+
+def test_an_ask_is_a_gist_with_a_real_time():
+    with pytest.raises(AcquaintError, match="25 or fewer"):
+        new_ask([], sender="me", to="x", ref=REF, at=T0, ask="word " * 26)
+    with pytest.raises(AcquaintError, match="ISO 8601"):
+        new_ask([], sender="me", to="x", ref=REF, at="yesterday", ask="a")
+    with pytest.raises(AcquaintError, match="kind"):
+        new_ask([], sender="me", to="x", ref=REF, at=T0, ask="a", kind="demand")
+
+
+def test_settling_needs_an_anchor_and_keeps_the_history(tmp_path):
+    data = tmp_path / "data"
+    tools.new("person", "Ada Lovelace", data_dir=str(data))
+    out = tools.ask_add("ada-lovelace", "Send the numbers", sender="me", to="ada-lovelace", ref=REF, at=T0, confirmed=True, data_dir=str(data))
+    with pytest.raises(AcquaintError, match="anchor"):
+        tools.ask_settle("ada-lovelace", "a1", state="answered", anchor="  ", data_dir=str(data))
+    with pytest.raises(AcquaintError, match="state must be"):
+        tools.ask_settle("ada-lovelace", "a1", state="done", anchor=T0, data_dir=str(data))
+    with pytest.raises(AcquaintError, match="no row"):
+        tools.ask_settle("ada-lovelace", "a9", state="answered", anchor=T0, data_dir=str(data))
+    settled = tools.ask_settle(
+        "ada-lovelace", "a1", state="answered", anchor="2026-11-05T09:00:00+01:00", data_dir=str(data)
+    )["ask"]
+    assert settled["state"] == "answered" and settled["next"] == "nobody"
+    assert [h["state"] for h in settled["history"]] == ["open", "answered"]
+    assert settled["ask"] == out["ask"]["ask"] and settled["at"] == T0  # the ask itself never changes
+    assert tools.asks("ada-lovelace", open_only=True, data_dir=str(data))["asks"] == []
+
+
+def test_an_agents_row_is_a_proposal_until_confirmed(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Review the draft", sender="ada-lovelace", to="me", ref=REF, at=T0, data_dir=data)  # an agent's row: a proposal by default
+    with pytest.raises(AcquaintError, match="proposal"):
+        tools.ask_settle("ada-lovelace", "a1", state="answered", anchor=T0, data_dir=data)
+    assert "(proposed)" in tools.asks("ada-lovelace", data_dir=data)["text"]
+    confirmed = tools.ask_confirm("ada-lovelace", "a1", anchor=T0, data_dir=data)["ask"]
+    assert "proposed" not in confirmed
+    tools.ask_settle("ada-lovelace", "a1", state="declined", anchor="2026-11-04T08:00:00+01:00", data_dir=data)
+
+
+def test_listing_by_who_holds_the_move(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send the numbers", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
+    tools.ask_add("ada-lovelace", "Review the plan", sender="ada-lovelace", to="me", ref="slack:other", at="2026-11-02T10:00:00+01:00", data_dir=data)
+    on_me = tools.asks("ada-lovelace", on="me", data_dir=data)["asks"]
+    on_them = tools.asks("ada-lovelace", on="them", data_dir=data)["asks"]
+    assert [r["ask"] for r in on_me] == ["Review the plan"]
+    assert [r["ask"] for r in on_them] == ["Send the numbers"]
+    assert [r["id"] for r in tools.asks("ada-lovelace", data_dir=data)["asks"]] == ["a2", "a1"]  # oldest ask first
+    with pytest.raises(AcquaintError, match="'me' or 'them'"):
+        tools.asks("ada-lovelace", on="you", data_dir=data)
+
+
+def test_the_open_threads_view_is_the_ledger_for_one_conversation():
+    rows = [
+        new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send the numbers"),
+        {**new_ask([], sender="me", to="x", ref="slack:other", at=T0, ask="Elsewhere"), "id": "a2"},
+    ]
+    assert open_threads_view(rows, REF) == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]
+
+
+def test_the_statement_register_holds_gists_and_finds_what_rests_on_a_finding(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    with pytest.raises(AcquaintError, match="25 or fewer"):
+        tools.said_add("ada-lovelace", ref=REF, at=T0, readers=["ada-lovelace"], claims=["word " * 40], data_dir=data)
+    tools.said_add(
+        "ada-lovelace", ref=REF, at=T0, readers=["ada-lovelace", "alan-turing"],
+        claims=["The build is 20% faster"], rests_on=["measurement:bench-3", "issue:example-org/demo#4"], data_dir=data,
+    )
+    tools.said_add("ada-lovelace", ref="slack:other", at="2026-11-04T10:00:00+01:00", readers=["alan-turing"],
+                   claims=["We ship Friday"], rests_on=["decision:adr-7"], data_dir=data)
+    hits = tools.said("ada-lovelace", rests_on="issue:example-org/demo", data_dir=data)["said"]
+    assert [r["id"] for r in hits] == ["s1"]
+    assert [r["id"] for r in tools.said("ada-lovelace", to="alan-turing", data_dir=data)["said"]] == ["s1", "s2"]
+    assert [r["id"] for r in tools.said("ada-lovelace", since="2026-11-04T00:00:00+01:00", data_dir=data)["said"]] == ["s2"]
+    fixed = tools.said_correct("ada-lovelace", "s1", "Measured on the wrong machine", anchor="2026-11-09T10:00:00+01:00", data_dir=data)["said"]
+    assert fixed["claims"] == ["The build is 20% faster"] and len(fixed["corrections"]) == 1  # not rewritten
+    with pytest.raises(AcquaintError, match="no statement"):
+        tools.said_correct("ada-lovelace", "s9", "x", anchor=T0, data_dir=data)
+
+
+def test_lint_flags_a_digest_ahead_of_its_watermark_and_stale_open_rows(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    new_digest(ada, REF, today="2026-11-04")
+    mark_digest(ada, REF, "2026-11-01T00:00:00+01:00", checked="2026-11-01T00:00:00+01:00", today="2026-11-04")
+    text = ada["digests/slack-example-org-c0example.md"]
+    ada["digests/slack-example-org-c0example.md"] = text.replace(
+        "## Takeaways\n", f"## Takeaways\n- A later decision. [at: {T0}]\n", 1
+    )
+    ada["asks.yaml"] = (
+        "asks:\n- {id: a1, kind: request, from: me, to: ada-lovelace, ref: 'slack:example-org/C0EXAMPLE', "
+        f"at: '{T0}', ask: Send it, state: open, next: ada-lovelace, "
+        f"history: [{{state: open, anchor: '{T0}', recorded: '2026-11-03'}}]}}\n"
+    )
+    found = {rule for _, _, rule, _ in ask_problems(ada, today="2026-12-01")}
+    assert {"digest-ahead-of-watermark", "ask-unchecked", "sweep-stale"} <= found
+    quiet = {rule for _, _, rule, _ in ask_problems(ada, today="2026-11-05")}
+    assert "ask-unchecked" not in quiet and "sweep-stale" not in quiet
+    assert any(f["rule"] == "ask-unchecked" for f in lint_store(store, "people/ada-lovelace", today="2026-12-01")["warnings"])
+
+
+def test_lint_flags_an_ask_settled_in_another_conversation(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    ada["asks.yaml"] = (
+        "asks:\n"
+        f"- {{id: a1, kind: request, from: me, to: ada-lovelace, ref: 'slack:one', at: '{T0}', ask: Send it, state: open, next: ada-lovelace, thread: q4, history: [{{state: open, anchor: '{T0}', recorded: '2026-11-03'}}]}}\n"
+        f"- {{id: a2, kind: request, from: me, to: ada-lovelace, ref: 'slack:two', at: '{T0}', ask: Send it, state: answered, next: nobody, thread: q4, history: [{{state: answered, anchor: '{T0}', recorded: '2026-11-03'}}]}}\n"
+    )
+    found = ask_problems(ada, today="2026-11-04")
+    assert [rule for _, _, rule, _ in found] == ["settled-elsewhere"]
+
+
+def test_lint_errors_for_a_broken_ledger(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    good = f"at: '{T0}', ask: a, next: nobody"
+    ada["asks.yaml"] = (
+        f"asks:\n- {{id: a1, kind: request, from: me, to: x, ref: r, state: answered, {good}}}\n"
+        f"- {{id: a1, kind: request, from: me, to: x, ref: r, state: open, {good}}}\n- {{id: a3}}\n"
+    )
+    rules = [rule for severity, _, rule, _ in ask_problems(ada, today="2026-11-04") if severity == "error"]
+    assert rules == ["closed-without-anchor", "duplicate-id", "malformed-row"]
+    ada["asks.yaml"] = "asks: [1"
+    assert [r for _, _, r, _ in ask_problems(ada)] == ["unparseable"]
+    with pytest.raises(AcquaintError):
+        read_asks(ada)
+
+
+def test_a_fresh_digest_is_clean_even_with_an_old_watermark(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    new_digest(ada, REF, today="2026-11-04")  # its template shows an example anchor in a comment
+    assert ask_problems(ada, today="2026-11-05") == []
+    mark_digest(ada, REF, "2026-01-01T00:00:00+01:00")
+    assert ask_problems(ada, today="2026-11-05") == []
+
+
+def test_hand_edited_rows_never_break_lint_or_the_listings(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    ada["asks.yaml"] = (
+        "asks:\n- {id: a1, history: oops, kind: request, from: me, to: x, ref: [r], at: t, ask: a, state: open, next: x}\n"
+        "- {id: 2, kind: request, from: me, to: x, ref: r}\n"
+        f"- {{id: a3, kind: request, from: me, to: x, ref: r, at: '{T0}', ask: ok, state: open, next: x}}\n"
+    )
+    ada["said.yaml"] = "said:\n- {id: s1, ref: r, at: t, readers: ada-lovelace, claims: [x]}\n- {id: s2}\n"
+    rules = [rule for _, _, rule, _ in ask_problems(ada, today="2026-11-04")]
+    assert rules.count("malformed-row") == 4
+    assert [r["id"] for r in list_asks(read_asks(ada))] == ["a3"]
+    assert list_said(read_said(ada)) == []
+    assert lint_store(store, "people/ada-lovelace")["checked"] == 1  # no "unreadable" error replaces the findings
+    assert not any(f["rule"] == "unreadable" for f in lint_store(store, "people/ada-lovelace")["errors"])
+
+
+def test_the_gist_limits_keep_message_bodies_out():
+    with pytest.raises(AcquaintError, match="characters"):
+        new_ask([], sender="me", to="x", ref=REF, at=T0, ask="word_" * 300)
+    with pytest.raises(AcquaintError, match="at most per message"):
+        new_said([], ref=REF, at=T0, readers=["x"], claims=["a claim"] * 11)
+    with pytest.raises(AcquaintError, match="characters"):
+        new_said([], ref="r" * 300, at=T0, readers=["x"], claims=["a"])
+    with pytest.raises(AcquaintError, match="offset"):
+        new_ask([], sender="me", to="x", ref=REF, at="2026-11-03T10:15:00", ask="a")
+
+
+def test_reopening_restores_the_holder_and_superseding_names_its_replacement():
+    one = new_ask([], sender="me", to="ada", ref=REF, at=T0, ask="Send it")
+    two = {**new_ask([one], sender="me", to="ada", ref=REF, at=T0, ask="Send it again"), "id": "a2"}
+    settle_ask(one, state="answered", anchor=T0)
+    assert one["next"] == "nobody"
+    settle_ask(one, state="open", anchor=T0)
+    assert one["next"] == "ada"  # reopened: back with the one asked, not with nobody
+    with pytest.raises(AcquaintError, match="replaced_by"):
+        settle_ask(one, state="superseded", anchor=T0, rows=[one, two])
+    with pytest.raises(AcquaintError, match="no row"):
+        settle_ask(one, state="superseded", anchor=T0, rows=[one, two], replaced_by="a9")
+    with pytest.raises(AcquaintError, match="superseded only"):
+        settle_ask(one, state="answered", anchor=T0, replaced_by="a2")
+    settle_ask(one, state="superseded", anchor=T0, rows=[one, two], replaced_by="a2")
+    assert one["history"][-1]["replaced_by"] == "a2"
+    offer = new_ask([], sender="me", to="ada", ref=REF, at=T0, ask="I could send it", kind="offer")
+    assert offer["next"] == "ada"  # an offer waits on its recipient
+
+
+def test_asks_sort_by_time_not_by_text_and_the_operator_is_case_blind():
+    later = new_ask([], sender="Me", to="ada", ref=REF, at="2026-11-03T10:00:00+05:00", ask="Earlier in UTC", kind="promise")
+    earlier = {**new_ask([later], sender="me", to="ada", ref=REF, at="2026-11-03T06:00:00+00:00", ask="Later in UTC"), "id": "a2"}
+    assert later["next"] == "me"
+    assert [r["ask"] for r in list_asks([earlier, later])] == ["Earlier in UTC", "Later in UTC"]
+
+
+def test_a_superseded_sibling_does_not_flag_the_open_row(store, put):
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    ada["asks.yaml"] = (
+        "asks:\n"
+        f"- {{id: a1, kind: request, from: me, to: x, ref: 'slack:one', at: '{T0}', ask: Send it, state: open, next: x, thread: q4, history: [{{state: open, anchor: '{T0}', recorded: '2026-11-03'}}]}}\n"
+        f"- {{id: a2, kind: request, from: me, to: x, ref: 'slack:two', at: '{T0}', ask: Send it, state: superseded, next: nobody, thread: q4, history: [{{state: superseded, anchor: '{T0}', recorded: '2026-11-03', replaced_by: a1}}]}}\n"
+    )
+    assert ask_problems(ada, today="2026-11-04") == []
+
+
+def test_asks_with_a_ref_return_the_open_threads_view(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send the numbers", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
+    out = tools.asks("ada-lovelace", ref=REF, data_dir=data)
+    assert out["open_threads"] == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]
+    assert tools.asks("ada-lovelace", data_dir=data)["open_threads"] is None

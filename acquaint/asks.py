@@ -1,0 +1,563 @@
+"""The asks ledger and the statement register: what was asked or promised, and what the operator said.
+
+Two files beside an entity's entry file, both YAML a person can read and fix:
+
+``asks.yaml`` -- one row per request, question, offer or promise across **all** of the
+entity's conversations (the digests' "Open threads" bullets cannot be closed by an answer
+that arrives in another conversation; the ledger can):
+
+.. code-block:: yaml
+
+    asks:
+    - id: a1
+      kind: request                     # request, question, offer or promise
+      from: me                          # "me" is the operator; anyone else by record id
+      to: ada-lovelace
+      ref: slack:example-org/C0EXAMPLE  # the conversation the ask was made in
+      at: '2026-11-03T10:15:00+01:00'   # the message time, with its offset (the anchor of the ask)
+      ask: Send the Q4 numbers before Friday
+      state: open                       # open, answered, declined, withdrawn or superseded
+      next: ada-lovelace                # who holds the next move
+      thread: q4-numbers                # optional: one exchange that spans conversations
+      proposed: true                    # an agent's proposal until a round confirms it
+      history:                          # append-only: the row's state is its last entry
+      - {state: open, anchor: '2026-11-03T10:15:00+01:00', recorded: '2026-11-04'}
+
+``said.yaml`` -- one row per message the operator sent: where and when, to whom, the asks
+and claims it made (gists, **never the message text**), and what the message rests on (a
+decision record, an issue, a report, a measurement). Withdrawing a finding starts with one
+query (``said --rests-on <ref>``), not a search of every conversation.
+
+Both keep two times: ``at`` (when it was true) and ``recorded`` (when it was written down).
+A later correction is a new ``history`` or ``corrections`` entry, never a rewrite. A row
+changes state only with an anchor (the message that changed it), and an agent's row is a
+proposal until the round that read the message confirms it. A row a hand edit left
+malformed is skipped by the listings and reported by :func:`ask_problems`; it is never
+dropped from the file.
+
+>>> row = new_ask([], sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send the numbers", recorded="2026-11-04")
+>>> row["id"], row["next"], row["state"]
+('a1', 'ada-lovelace', 'open')
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime
+from typing import Any, NoReturn
+
+from acquaint.digests import digests
+from acquaint.records import (
+    blank_frontmatter,
+    dump_yaml,
+    load_yaml,
+    sectioned_items,
+)
+from acquaint.store import AcquaintError, Entity
+
+__all__ = [
+    "ASKS_FILE",
+    "ASK_KINDS",
+    "ASK_STATES",
+    "DFLT_STALE_DAYS",
+    "MAX_CHARS",
+    "MAX_CLAIMS",
+    "MAX_WORDS",
+    "OPERATOR",
+    "SAID_FILE",
+    "ask_problems",
+    "confirm_ask",
+    "correct_said",
+    "find_row",
+    "list_asks",
+    "list_said",
+    "new_ask",
+    "new_said",
+    "open_threads_view",
+    "read_asks",
+    "read_said",
+    "settle_ask",
+    "write_asks",
+    "write_said",
+]
+
+ASKS_FILE = "asks.yaml"
+SAID_FILE = "said.yaml"
+#: How the operator is written in ``from``, ``to``, ``next`` and ``readers`` (any case is read as this).
+OPERATOR = "me"
+ASK_KINDS = ("request", "question", "offer", "promise")
+ASK_STATES = ("open", "answered", "declined", "withdrawn", "superseded")
+#: An ask or a claim is a gist, not a message: more words, characters or claims than these is refused.
+MAX_WORDS = 25
+MAX_CHARS = 200
+MAX_CLAIMS = 10
+#: The longest a reference, thread name, anchor or reader may be.
+_MAX_FIELD = 200
+#: A row nobody re-checked for this many days is stale (see :func:`ask_problems`).
+DFLT_STALE_DAYS = 14
+#: Who holds the next move when an ask is opened: the one asked (a request, a question, an
+#: offer, which waits on its recipient) or the one who promised.
+_NEXT_OF_KIND = {"request": "to", "question": "to", "offer": "to", "promise": "from"}
+_REQUIRED_ASK = ("id", "kind", "from", "to", "ref", "at", "ask", "state", "next")
+
+
+def _moment(value: Any, what: str) -> datetime:
+    """An ISO 8601 time **with its offset** (a naive time reads differently on each machine)."""
+    text = value.isoformat() if isinstance(value, (datetime, date)) else str(value)
+    try:
+        moment = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        moment = None
+    if moment is None or moment.tzinfo is None:
+        raise AcquaintError(
+            f"{what} must be an ISO 8601 time with its offset, e.g. 2026-11-03T10:15:00+01:00, not {text!r}"
+        )
+    return moment
+
+
+def _iso(value: Any, what: str) -> str:
+    _moment(value, what)
+    return value.isoformat() if isinstance(value, datetime) else str(value).strip()
+
+
+def _short(value: Any, what: str, *, limit: int = _MAX_FIELD) -> str:
+    text = " ".join(str(value or "").split())
+    if not text:
+        raise AcquaintError(f"{what} is empty")
+    if len(text) > limit:
+        raise AcquaintError(f"{what} is {len(text)} characters: {limit} at most")
+    return text
+
+
+def _party(value: Any, what: str) -> str:
+    text = _short(value, what)
+    return OPERATOR if text.lower() == OPERATOR else text
+
+
+def _gist(value: Any, what: str) -> str:
+    text = _short(value, what, limit=MAX_CHARS)
+    if len(text.split()) > MAX_WORDS:
+        raise AcquaintError(
+            f"{what} is {len(text.split())} words: say it in {MAX_WORDS} or fewer "
+            "(the register holds gists, never message text; POLICY.md)"
+        )
+    return text
+
+
+def _anchor(value: Any) -> str:
+    if not " ".join(str(value or "").split()):
+        raise AcquaintError(
+            "an anchor is needed: the time (ISO 8601) or the permalink of the message that shows it"
+        )
+    return _short(value, "the anchor")
+
+
+def _today(today: str | None) -> str:
+    return today or date.today().isoformat()
+
+
+# ------------------------------------------------------------------------- storage
+
+
+def _read(entity: Entity, file: str, key: str) -> list[dict]:
+    if file not in entity:
+        return []
+    data, errors = load_yaml(entity[file])
+    if errors:
+        raise AcquaintError(f"{entity.key}/{file}: {'; '.join(errors)}")
+    rows = data.get(key) if isinstance(data, Mapping) else None
+    if rows is None:
+        return []
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise AcquaintError(f"{entity.key}/{file}: '{key}' should be a list of mappings")
+    return rows
+
+
+def read_asks(entity: Entity) -> list[dict]:
+    """Every row of the entity's ``asks.yaml``, malformed ones included (empty when the file is missing); raises on a file that does not parse."""
+    return _read(entity, ASKS_FILE, "asks")
+
+
+def read_said(entity: Entity) -> list[dict]:
+    """Every row of the entity's ``said.yaml``, malformed ones included; raises on a file that does not parse."""
+    return _read(entity, SAID_FILE, "said")
+
+
+def write_asks(entity: Entity, rows: Sequence[dict]) -> None:
+    entity[ASKS_FILE] = dump_yaml({"asks": list(rows)})
+
+
+def write_said(entity: Entity, rows: Sequence[dict]) -> None:
+    entity[SAID_FILE] = dump_yaml({"said": list(rows)})
+
+
+def _next_id(rows: Sequence[dict], prefix: str) -> str:
+    used = [
+        int(str(r["id"])[len(prefix) :])
+        for r in rows
+        if str(r.get("id", "")).startswith(prefix) and str(r["id"])[len(prefix) :].isdigit()
+    ]
+    return f"{prefix}{max(used, default=0) + 1}"
+
+
+def find_row(rows: Sequence[dict], row_id: str, what: str = "row") -> dict:
+    """The row called ``row_id`` (ids compare as text); raises, listing the ids, when there is none."""
+    for row in rows:
+        if str(row.get("id")) == str(row_id):
+            return row
+    raise AcquaintError(
+        f"no {what} {row_id!r}: ids are {', '.join(str(r.get('id')) for r in rows) or '(none yet)'}"
+    )
+
+
+def _texts(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
+
+
+def _ask_shape(row: Mapping) -> str | None:
+    """Why this ask row cannot be read, or ``None``."""
+    lacking = [k for k in _REQUIRED_ASK if not (isinstance(row.get(k), str) and row[k].strip())]
+    if lacking:
+        return f"{row.get('id', '?')}: {', '.join(lacking)} missing or not text"
+    history = row.get("history", [])
+    if not isinstance(history, list) or not all(isinstance(h, Mapping) for h in history):
+        return f"{row['id']}: history must be a list of mappings"
+    try:
+        _moment(row["at"], "at")
+    except AcquaintError as error:
+        return f"{row['id']}: {error}"
+    return None
+
+
+def _said_shape(row: Mapping) -> str | None:
+    lacking = [k for k in ("id", "ref", "at") if not (isinstance(row.get(k), str) and row[k].strip())]
+    if lacking or not _texts(row.get("readers")) or not _texts(row.get("claims")):
+        return f"{row.get('id', '?')}: id, ref and at must be text, readers and claims lists of text"
+    if "rests_on" in row and not _texts(row["rests_on"]) and row["rests_on"] != []:
+        return f"{row['id']}: rests_on must be a list of text"
+    try:
+        _moment(row["at"], "at")
+    except AcquaintError as error:
+        return f"{row['id']}: {error}"
+    return None
+
+
+# ---------------------------------------------------------------------------- asks
+
+
+def new_ask(
+    rows: Sequence[dict],
+    *,
+    sender: str,
+    to: str,
+    ref: str,
+    at: str,
+    ask: str,
+    kind: str = "request",
+    next_move: str | None = None,
+    thread: str | None = None,
+    proposed: bool = False,
+    recorded: str | None = None,
+) -> dict:
+    """The new open row for an ask made at ``at`` in conversation ``ref`` (it is not added to ``rows``).
+
+    ``kind`` decides who holds the next move: the one asked (request, question, offer) or
+    the one who promised; ``next_move`` overrides it. ``proposed`` marks an agent's row.
+    """
+    if kind not in ASK_KINDS:
+        raise AcquaintError(f"kind must be one of {', '.join(ASK_KINDS)}; got {kind!r}")
+    sender, to = _party(sender, "from"), _party(to, "to")
+    holder = _party(next_move, "next") if next_move else (sender if _NEXT_OF_KIND[kind] == "from" else to)
+    at = _iso(at, "at")
+    row: dict[str, Any] = {
+        "id": _next_id(rows, "a"),
+        "kind": kind,
+        "from": sender,
+        "to": to,
+        "ref": _short(ref, "ref"),
+        "at": at,
+        "ask": _gist(ask, "the ask"),
+        "state": "open",
+        "next": holder,
+    }
+    if thread:
+        row["thread"] = _short(thread, "thread")
+    if proposed:
+        row["proposed"] = True
+    row["history"] = [{"state": "open", "anchor": at, "recorded": _today(recorded)}]
+    return row
+
+
+def settle_ask(
+    row: dict,
+    *,
+    state: str,
+    anchor: str,
+    rows: Sequence[dict] = (),
+    next_move: str | None = None,
+    note: str | None = None,
+    replaced_by: str | None = None,
+    recorded: str | None = None,
+) -> dict:
+    """Change a row's state and keep the old one in ``history``. ``open`` again is a re-check (or a reopening).
+
+    Refused: no ``anchor`` (the message that shows the change); a row that is still a
+    proposal; ``superseded`` without ``replaced_by``, the id of another row of ``rows``
+    (and ``replaced_by`` with any other state). A row reopened waits on whoever its kind
+    says (``next_move`` overrides). The ask's own text and times never change.
+    """
+    if state not in ASK_STATES:
+        raise AcquaintError(f"state must be one of {', '.join(ASK_STATES)}; got {state!r}")
+    if row.get("proposed"):
+        raise AcquaintError(
+            f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then settle it"
+        )
+    entry: dict[str, Any] = {"state": state, "anchor": _anchor(anchor), "recorded": _today(recorded)}
+    if state == "superseded":
+        if not replaced_by:
+            raise AcquaintError("superseded needs replaced_by: the id of the row that replaces it")
+        if str(replaced_by) == str(row.get("id")):
+            raise AcquaintError("a row cannot replace itself")
+        find_row(rows, replaced_by, "row")
+        entry["replaced_by"] = str(replaced_by)
+    elif replaced_by:
+        raise AcquaintError("replaced_by goes with state superseded only")
+    if note:
+        entry["note"] = _gist(note, "the note")
+    if next_move:
+        holder = _party(next_move, "next")
+    elif state == "open":
+        holder = (
+            row["from"] if _NEXT_OF_KIND.get(row.get("kind"), "to") == "from" else row["to"]
+        ) if row.get("state") != "open" else row.get("next")
+    else:
+        holder = "nobody"
+    row["state"] = state
+    row["next"] = holder
+    row.setdefault("history", []).append(entry)
+    return row
+
+
+def confirm_ask(row: dict, *, anchor: str, recorded: str | None = None) -> dict:
+    """Turn an agent's proposed row into a confirmed one; ``anchor`` is the message the round read."""
+    if not row.get("proposed"):
+        raise AcquaintError(f"{row.get('id')} is not a proposal")
+    del row["proposed"]
+    row.setdefault("history", []).append(
+        {"state": row.get("state", "open"), "anchor": _anchor(anchor), "recorded": _today(recorded), "note": "confirmed"}
+    )
+    return row
+
+
+def list_asks(
+    rows: Sequence[dict],
+    *,
+    on: str | None = None,
+    open_only: bool = False,
+    ref: str | None = None,
+    thread: str | None = None,
+) -> list[dict]:
+    """The well-formed rows, oldest ask first (by time, not by text); ``on="me"`` keeps the open ones waiting on the operator, ``on="them"`` the open ones waiting on someone else.
+
+    ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange.
+    """
+    if on not in (None, "me", "them"):
+        raise AcquaintError(f"on must be 'me' or 'them'; got {on!r}")
+    chosen = []
+    for row in rows:
+        if _ask_shape(row):
+            continue
+        is_open = row["state"] == "open"
+        if (open_only or on) and not is_open:
+            continue
+        if on == "me" and row["next"] != OPERATOR:
+            continue
+        if on == "them" and row["next"] in (OPERATOR, "nobody"):
+            continue
+        if ref and row["ref"] != ref:
+            continue
+        if thread and row.get("thread") != thread:
+            continue
+        chosen.append(row)
+    return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
+
+
+def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:
+    """The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.
+
+    >>> row = new_ask([], sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send the numbers")
+    >>> open_threads_view([row], "slack:x")
+    ['- Send the numbers: waiting on ada-lovelace [at: 2026-11-03T10:15:00+01:00] (a1)']
+    """
+    return [
+        f"- {r['ask']}: waiting on {r['next']} [at: {r['at']}] ({r['id']})"
+        for r in list_asks(rows, open_only=True, ref=ref)
+    ]
+
+
+# ---------------------------------------------------------------------------- said
+
+
+def new_said(
+    rows: Sequence[dict],
+    *,
+    ref: str,
+    at: str,
+    readers: Sequence[str],
+    claims: Sequence[str],
+    rests_on: Sequence[str] = (),
+    recorded: str | None = None,
+) -> dict:
+    """The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text)."""
+    readers = [_party(r, "a reader") for r in readers if str(r).strip()]
+    claims = [_gist(c, "a claim") for c in claims if str(c).strip()]
+    if not (readers and claims):
+        raise AcquaintError("a statement needs its readers and at least one claim")
+    if len(claims) > MAX_CLAIMS:
+        raise AcquaintError(f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)")
+    return {
+        "id": _next_id(rows, "s"),
+        "ref": _short(ref, "ref"),
+        "at": _iso(at, "at"),
+        "readers": readers,
+        "claims": claims,
+        "rests_on": [_short(r, "a rests-on reference") for r in rests_on if str(r).strip()],
+        "recorded": _today(recorded),
+    }
+
+
+def correct_said(row: dict, *, note: str, anchor: str, recorded: str | None = None) -> dict:
+    """Record that a statement turned out wrong or was withdrawn: appended to ``corrections``; the row itself is never rewritten."""
+    row.setdefault("corrections", []).append(
+        {"note": _gist(note, "the correction"), "anchor": _anchor(anchor), "recorded": _today(recorded)}
+    )
+    return row
+
+
+def list_said(
+    rows: Sequence[dict],
+    *,
+    to: str | None = None,
+    rests_on: str | None = None,
+    since: str | None = None,
+) -> list[dict]:
+    """The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as ``issue:owner/repo``), or since a time."""
+    floor = _moment(since, "since") if since else None
+    reader = (OPERATOR if to.lower() == OPERATOR else to) if to else None
+    chosen = []
+    for row in rows:
+        if _said_shape(row):
+            continue
+        if reader and reader not in row["readers"]:
+            continue
+        if rests_on and not any(r == rests_on or r.startswith(rests_on) for r in row.get("rests_on", [])):
+            continue
+        if floor and _moment(row["at"], "at") < floor:
+            continue
+        chosen.append(row)
+    return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
+
+
+# ---------------------------------------------------------------------------- lint
+
+
+def _newest_item(body: str) -> datetime | None:
+    """The newest ``[at: …]`` anchor of the digest's items (a comment or a code fence does not count)."""
+    import re
+
+    found = []
+    for _, _, item in sectioned_items(blank_frontmatter(body)):
+        for raw in re.findall(r"\[at:\s*([^\]]+?)\s*\]", item):
+            try:
+                found.append(_moment(raw, "at"))
+            except AcquaintError:
+                continue
+    return max(found, default=None)
+
+
+def ask_problems(
+    entity: Entity, *, today: str | None = None, stale_days: int = DFLT_STALE_DAYS
+) -> list[tuple[str, str, str, str]]:
+    """``(severity, file, rule, message)`` for the ledger and the digests it should agree with.
+
+    Errors: a file that does not parse, a malformed or duplicate row, an unknown state or
+    kind, a closed row without an anchor. Warnings (the staleness the digests alone cannot
+    show): a digest holding items newer than its watermark; an open row whose last re-check
+    (the anchor of its last history entry) is over ``stale_days`` days old; an open row whose
+    exchange (the same ``thread``) was answered or declined in another conversation; a
+    digest of a conversation with open rows that was last checked over ``stale_days`` ago.
+    """
+    found: list[tuple[str, str, str, str]] = []
+    now = _moment(_today(today) + "T00:00:00+00:00", "today")
+
+    def add(severity: str, file: str, rule: str, message: str) -> None:
+        found.append((severity, file, rule, message))
+
+    def age_days(value: Any) -> float | None:
+        try:
+            return (now - _moment(value, "time")).total_seconds() / 86400
+        except AcquaintError:
+            return None
+
+    rows: dict[str, list[dict]] = {}
+    for file, reader in ((ASKS_FILE, read_asks), (SAID_FILE, read_said)):
+        try:
+            rows[file] = reader(entity)
+        except AcquaintError as error:
+            add("error", file, "unparseable", str(error).split(": ", 1)[-1])
+            rows[file] = []
+
+    asks = []
+    seen: set[str] = set()
+    for row in rows[ASKS_FILE]:
+        if problem := _ask_shape(row):
+            add("error", ASKS_FILE, "malformed-row", problem)
+            continue
+        if str(row["id"]) in seen:
+            add("error", ASKS_FILE, "duplicate-id", f"two asks are called {row['id']}")
+        seen.add(str(row["id"]))
+        if row["state"] not in ASK_STATES or row["kind"] not in ASK_KINDS:
+            add("error", ASKS_FILE, "unknown-state", f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary")
+            continue
+        history = row.get("history") or []
+        if row["state"] != "open" and not (history and history[-1].get("anchor")):
+            add("error", ASKS_FILE, "closed-without-anchor", f"{row['id']} is {row['state']} but no message anchors the change")
+        asks.append(row)
+    for row in rows[SAID_FILE]:
+        if problem := _said_shape(row):
+            add("error", SAID_FILE, "malformed-row", problem)
+
+    for row in asks:
+        if row["state"] != "open":
+            continue
+        history = row.get("history") or []
+        last = (history[-1].get("anchor") if history else None) or row["at"]
+        days = age_days(last)
+        if days is None:
+            days = age_days(history[-1].get("recorded") if history else None)
+        if days is not None and days > stale_days:
+            add("warning", ASKS_FILE, "ask-unchecked", f"{row['id']} has been open since {row['at']}; the last message it was re-checked against is {last} (over {stale_days} days ago)")
+        elsewhere = [
+            o for o in asks
+            if row.get("thread") and o is not row and o.get("thread") == row["thread"]
+            and o["ref"] != row["ref"] and o["state"] in ("answered", "declined")
+        ]
+        if elsewhere:
+            add("warning", ASKS_FILE, "settled-elsewhere", f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}")
+
+    open_refs = {r["ref"] for r in asks if r["state"] == "open"}
+    for d in digests(entity):
+        newest = _newest_item(entity[d["file"]]) if d["file"] in entity else None
+        through = (d["through"] or {}).get("content")
+        try:
+            mark = _moment(through, "through") if through else None
+        except AcquaintError:
+            mark = None
+        if newest is not None and (mark is None or newest > mark):
+            add("warning", d["file"], "digest-ahead-of-watermark", f"holds items up to {newest.isoformat()} but its content watermark is {through or '(none)'}")
+        if d["ref"] in open_refs:
+            checked = d["checked"] or through
+            days = age_days(checked) if checked else None
+            if days is None or days > stale_days:
+                add("warning", d["file"], "sweep-stale", f"{d['ref']} has open asks but was last checked {d['checked'] or '(never)'} (over {stale_days} days ago)")
+    return found
