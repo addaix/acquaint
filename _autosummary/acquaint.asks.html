@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="plum" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint.asks - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.deslop" href="acquaint.deslop.html" /><link rel="prev" title="acquaint" href="acquaint.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="acquaint.asks"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="acquaint.asks.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>acquaint</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/acquaint" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="acquaint.html">acquaint</a><ul class="current">
+<li class="toctree-l3 current"><a class="current reference internal" href="#">acquaint.asks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.meta.html">acquaint.meta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.pack.html">acquaint.pack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.records.html">acquaint.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.refresh.html">acquaint.refresh</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.render.html">acquaint.render</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.resources.html">acquaint.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.store.html">acquaint.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.sync.html">acquaint.sync</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.tools.html">acquaint.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.trust.html">acquaint.trust</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#acquaint.asks.DFLT_STALE_DAYS"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_DAYS</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.MAX_WORDS"><code class="docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.OPERATOR"><code class="docutils literal notranslate"><span class="pre">OPERATOR</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.ask_problems"><code class="docutils literal notranslate"><span class="pre">ask_problems()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.confirm_ask"><code class="docutils literal notranslate"><span class="pre">confirm_ask()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.correct_said"><code class="docutils literal notranslate"><span class="pre">correct_said()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.find_row"><code class="docutils literal notranslate"><span class="pre">find_row()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.list_asks"><code class="docutils literal notranslate"><span class="pre">list_asks()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.list_said"><code class="docutils literal notranslate"><span class="pre">list_said()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.new_ask"><code class="docutils literal notranslate"><span class="pre">new_ask()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.new_said"><code class="docutils literal notranslate"><span class="pre">new_said()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.open_threads_view"><code class="docutils literal notranslate"><span class="pre">open_threads_view()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.read_asks"><code class="docutils literal notranslate"><span class="pre">read_asks()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.read_said"><code class="docutils literal notranslate"><span class="pre">read_said()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.asks.settle_ask"><code class="docutils literal notranslate"><span class="pre">settle_ask()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">acquaint</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="acquaint.html"><span itemprop="name">acquaint</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">acquaint.asks</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-acquaint.asks">
+<span id="acquaint-asks"></span><h1>acquaint.asks<a class="headerlink" href="#module-acquaint.asks" title="Link to this heading">#</a></h1>
+<p>The asks ledger and the statement register: what was asked or promised, and what the operator said.</p>
+<p>Two files beside an entity’s entry file, both YAML a person can read and fix:</p>
+<p><code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code> – one row per request, question, offer or promise across <strong>all</strong> of the
+entity’s conversations (the digests’ “Open threads” bullets cannot be closed by an answer
+that arrives in another conversation; the ledger can):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">asks</span><span class="p">:</span>
+</span><span data-line="2"><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">a1</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">request</span><span class="w">                     </span><span class="c1"># request, question, offer or promise</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">me</span><span class="w">                          </span><span class="c1"># "me" is the operator; anyone else by record id</span>
+</span><span data-line="5"><span class="w">  </span><span class="nt">to</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ada-lovelace</span>
+</span><span data-line="6"><span class="w">  </span><span class="nt">ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slack:example-org/C0EXAMPLE</span><span class="w">  </span><span class="c1"># the conversation the ask was made in</span>
+</span><span data-line="7"><span class="w">  </span><span class="nt">at</span><span class="p">:</span><span class="w"> </span><span class="s">'2026-11-03T10:15:00+01:00'</span><span class="w">   </span><span class="c1"># the message time, with its offset (the anchor of the ask)</span>
+</span><span data-line="8"><span class="w">  </span><span class="nt">ask</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Send the Q4 numbers before Friday</span>
+</span><span data-line="9"><span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">open</span><span class="w">                       </span><span class="c1"># open, answered, declined, withdrawn or superseded</span>
+</span><span data-line="10"><span class="w">  </span><span class="nt">next</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ada-lovelace</span><span class="w">                </span><span class="c1"># who holds the next move</span>
+</span><span data-line="11"><span class="w">  </span><span class="nt">thread</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">q4-numbers</span><span class="w">                </span><span class="c1"># optional: one exchange that spans conversations</span>
+</span><span data-line="12"><span class="w">  </span><span class="nt">proposed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                    </span><span class="c1"># an agent's proposal until a round confirms it</span>
+</span><span data-line="13"><span class="w">  </span><span class="nt">history</span><span class="p">:</span><span class="w">                          </span><span class="c1"># append-only: the row's state is its last entry</span>
+</span><span data-line="14"><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="nv">open</span><span class="p p-Indicator">,</span><span class="nt"> anchor</span><span class="p">:</span><span class="w"> </span><span class="s">'2026-11-03T10:15:00+01:00'</span><span class="p p-Indicator">,</span><span class="nt"> recorded</span><span class="p">:</span><span class="w"> </span><span class="s">'2026-11-04'</span><span class="p p-Indicator">}</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">said.yaml</span></code> – one row per message the operator sent: where and when, to whom, the asks
+and claims it made (gists, <strong>never the message text</strong>), and what the message rests on (a
+decision record, an issue, a report, a measurement). Withdrawing a finding starts with one
+query (<code class="docutils literal notranslate"><span class="pre">said</span> <span class="pre">--rests-on</span> <span class="pre">&lt;ref&gt;</span></code>), not a search of every conversation.</p>
+<p>Both keep two times: <code class="docutils literal notranslate"><span class="pre">at</span></code> (when it was true) and <code class="docutils literal notranslate"><span class="pre">recorded</span></code> (when it was written down).
+A later correction is a new <code class="docutils literal notranslate"><span class="pre">history</span></code> or <code class="docutils literal notranslate"><span class="pre">corrections</span></code> entry, never a rewrite. A row
+changes state only with an anchor (the message that changed it), and an agent’s row is a
+proposal until the round that read the message confirms it. A row a hand edit left
+malformed is skipped by the listings and reported by <a class="reference internal" href="#acquaint.asks.ask_problems" title="acquaint.asks.ask_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">ask_problems()</span></code></a>; it is never
+dropped from the file.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span> <span class="o">=</span> <span class="n">new_ask</span><span class="p">([],</span> <span class="n">sender</span><span class="o">=</span><span class="s2">"me"</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="s2">"ada-lovelace"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"slack:x"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">"2026-11-03T10:15:00+01:00"</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="s2">"Send the numbers"</span><span class="p">,</span> <span class="n">recorded</span><span class="o">=</span><span class="s2">"2026-11-04"</span><span class="p">)</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"next"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span>
+</span><span data-line="3"><span class="go">('a1', 'ada-lovelace', 'open')</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.OPERATOR" title="acquaint.asks.OPERATOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPERATOR</span></code></a></p></td>
+<td><p>How the operator is written in <code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">to</span></code>, <code class="docutils literal notranslate"><span class="pre">next</span></code> and <code class="docutils literal notranslate"><span class="pre">readers</span></code> (any case is read as this).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.MAX_WORDS" title="acquaint.asks.MAX_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a></p></td>
+<td><p>more words, characters or claims than these is refused.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.DFLT_STALE_DAYS" title="acquaint.asks.DFLT_STALE_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_DAYS</span></code></a></p></td>
+<td><p>A row nobody re-checked for this many days is stale (see <a class="reference internal" href="#acquaint.asks.ask_problems" title="acquaint.asks.ask_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">ask_problems()</span></code></a>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.ask_problems" title="acquaint.asks.ask_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ask_problems</span></code></a>(entity, *[, today, stale_days])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(severity,</span> <span class="pre">file,</span> <span class="pre">rule,</span> <span class="pre">message)</span></code> for the ledger and the digests it should agree with.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.confirm_ask" title="acquaint.asks.confirm_ask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">confirm_ask</span></code></a>(row, *, anchor[, recorded])</p></td>
+<td><p>Turn an agent's proposed row into a confirmed one; <code class="docutils literal notranslate"><span class="pre">anchor</span></code> is the message the round read.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.correct_said" title="acquaint.asks.correct_said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">correct_said</span></code></a>(row, *, note, anchor[, recorded])</p></td>
+<td><p>Record that a statement turned out wrong or was withdrawn: appended to <code class="docutils literal notranslate"><span class="pre">corrections</span></code>; the row itself is never rewritten.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.find_row" title="acquaint.asks.find_row"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_row</span></code></a>(rows, row_id[, what])</p></td>
+<td><p>The row called <code class="docutils literal notranslate"><span class="pre">row_id</span></code> (ids compare as text); raises, listing the ids, when there is none.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.list_asks" title="acquaint.asks.list_asks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_asks</span></code></a>(rows, *[, on, open_only, ref, thread])</p></td>
+<td><p>The well-formed rows, oldest ask first (by time, not by text); <code class="docutils literal notranslate"><span class="pre">on=&quot;me&quot;</span></code> keeps the open ones waiting on the operator, <code class="docutils literal notranslate"><span class="pre">on=&quot;them&quot;</span></code> the open ones waiting on someone else.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.list_said" title="acquaint.asks.list_said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_said</span></code></a>(rows, *[, to, rests_on, since])</p></td>
+<td><p>The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as <code class="docutils literal notranslate"><span class="pre">issue:owner/repo</span></code>), or since a time.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.new_ask" title="acquaint.asks.new_ask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_ask</span></code></a>(rows, *, sender, to, ref, at, ask[, ...])</p></td>
+<td><p>The new open row for an ask made at <code class="docutils literal notranslate"><span class="pre">at</span></code> in conversation <code class="docutils literal notranslate"><span class="pre">ref</span></code> (it is not added to <code class="docutils literal notranslate"><span class="pre">rows</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.new_said" title="acquaint.asks.new_said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_said</span></code></a>(rows, *, ref, at, readers, claims)</p></td>
+<td><p>The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.open_threads_view" title="acquaint.asks.open_threads_view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_threads_view</span></code></a>(rows, ref)</p></td>
+<td><p>The ledger as a digest's &quot;Open threads&quot; lines for one conversation: each open row, anchored.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.read_asks" title="acquaint.asks.read_asks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_asks</span></code></a>(entity)</p></td>
+<td><p>Every row of the entity's <code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, malformed ones included (empty when the file is missing); raises on a file that does not parse.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.read_said" title="acquaint.asks.read_said"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_said</span></code></a>(entity)</p></td>
+<td><p>Every row of the entity's <code class="docutils literal notranslate"><span class="pre">said.yaml</span></code>, malformed ones included; raises on a file that does not parse.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.settle_ask" title="acquaint.asks.settle_ask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settle_ask</span></code></a>(row, *, state, anchor[, rows, ...])</p></td>
+<td><p>Change a row's state and keep the old one in <code class="docutils literal notranslate"><span class="pre">history</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_asks</span></code>(entity, rows)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_said</span></code>(entity, rows)</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.asks.DFLT_STALE_DAYS">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">DFLT_STALE_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">14</span></span><a class="headerlink" href="#acquaint.asks.DFLT_STALE_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>A row nobody re-checked for this many days is stale (see <a class="reference internal" href="#acquaint.asks.ask_problems" title="acquaint.asks.ask_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">ask_problems()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.asks.MAX_WORDS">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">MAX_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">25</span></span><a class="headerlink" href="#acquaint.asks.MAX_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>more words, characters or claims than these is refused.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>An ask or a claim is a gist, not a message</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.asks.OPERATOR">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">OPERATOR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'me'</span></span><a class="headerlink" href="#acquaint.asks.OPERATOR" title="Link to this definition">#</a></dt>
+<dd><p>How the operator is written in <code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">to</span></code>, <code class="docutils literal notranslate"><span class="pre">next</span></code> and <code class="docutils literal notranslate"><span class="pre">readers</span></code> (any case is read as this).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.ask_problems">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">ask_problems</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">14</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#ask_problems"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.ask_problems" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(severity,</span> <span class="pre">file,</span> <span class="pre">rule,</span> <span class="pre">message)</span></code> for the ledger and the digests it should agree with.</p>
+<p>Errors: a file that does not parse, a malformed or duplicate row, an unknown state or
+kind, a closed row without an anchor. Warnings (the staleness the digests alone cannot
+show): a digest holding items newer than its watermark; an open row whose last re-check
+(the anchor of its last history entry) is over <code class="docutils literal notranslate"><span class="pre">stale_days</span></code> days old; an open row whose
+exchange (the same <code class="docutils literal notranslate"><span class="pre">thread</span></code>) was answered or declined in another conversation; a
+digest of a conversation with open rows that was last checked over <code class="docutils literal notranslate"><span class="pre">stale_days</span></code> ago.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.confirm_ask">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">confirm_ask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">anchor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recorded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#confirm_ask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.confirm_ask" title="Link to this definition">#</a></dt>
+<dd><p>Turn an agent’s proposed row into a confirmed one; <code class="docutils literal notranslate"><span class="pre">anchor</span></code> is the message the round read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.correct_said">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">correct_said</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">anchor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recorded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#correct_said"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.correct_said" title="Link to this definition">#</a></dt>
+<dd><p>Record that a statement turned out wrong or was withdrawn: appended to <code class="docutils literal notranslate"><span class="pre">corrections</span></code>; the row itself is never rewritten.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.find_row">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">find_row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">what</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'row'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#find_row"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.find_row" title="Link to this definition">#</a></dt>
+<dd><p>The row called <code class="docutils literal notranslate"><span class="pre">row_id</span></code> (ids compare as text); raises, listing the ids, when there is none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.list_asks">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">list_asks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">open_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thread</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#list_asks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.list_asks" title="Link to this definition">#</a></dt>
+<dd><p>The well-formed rows, oldest ask first (by time, not by text); <code class="docutils literal notranslate"><span class="pre">on=&quot;me&quot;</span></code> keeps the open ones waiting on the operator, <code class="docutils literal notranslate"><span class="pre">on=&quot;them&quot;</span></code> the open ones waiting on someone else.</p>
+<p><code class="docutils literal notranslate"><span class="pre">open_only</span></code> hides settled rows; <code class="docutils literal notranslate"><span class="pre">ref</span></code> or <code class="docutils literal notranslate"><span class="pre">thread</span></code> narrows to one conversation or exchange.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.list_said">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">list_said</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rests_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#list_said"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.list_said" title="Link to this definition">#</a></dt>
+<dd><p>The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as <code class="docutils literal notranslate"><span class="pre">issue:owner/repo</span></code>), or since a time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.new_ask">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">new_ask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sender</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ask</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'request'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_move</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">thread</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proposed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recorded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#new_ask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.new_ask" title="Link to this definition">#</a></dt>
+<dd><p>The new open row for an ask made at <code class="docutils literal notranslate"><span class="pre">at</span></code> in conversation <code class="docutils literal notranslate"><span class="pre">ref</span></code> (it is not added to <code class="docutils literal notranslate"><span class="pre">rows</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">kind</span></code> decides who holds the next move: the one asked (request, question, offer) or
+the one who promised; <code class="docutils literal notranslate"><span class="pre">next_move</span></code> overrides it. <code class="docutils literal notranslate"><span class="pre">proposed</span></code> marks an agent’s row.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.new_said">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">new_said</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">readers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rests_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recorded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#new_said"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.new_said" title="Link to this definition">#</a></dt>
+<dd><p>The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.open_threads_view">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">open_threads_view</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#open_threads_view"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.open_threads_view" title="Link to this definition">#</a></dt>
+<dd><p>The ledger as a digest’s “Open threads” lines for one conversation: each open row, anchored.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span> <span class="o">=</span> <span class="n">new_ask</span><span class="p">([],</span> <span class="n">sender</span><span class="o">=</span><span class="s2">"me"</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="s2">"ada-lovelace"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="s2">"slack:x"</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s2">"2026-11-03T10:15:00+01:00"</span><span class="p">,</span> <span class="n">ask</span><span class="o">=</span><span class="s2">"Send the numbers"</span><span class="p">)</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">open_threads_view</span><span class="p">([</span><span class="n">row</span><span class="p">],</span> <span class="s2">"slack:x"</span><span class="p">)</span>
+</span><span data-line="3"><span class="go">['- Send the numbers: waiting on ada-lovelace [at: 2026-11-03T10:15:00+01:00] (a1)']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.read_asks">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">read_asks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#read_asks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.read_asks" title="Link to this definition">#</a></dt>
+<dd><p>Every row of the entity’s <code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, malformed ones included (empty when the file is missing); raises on a file that does not parse.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.read_said">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">read_said</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#read_said"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.read_said" title="Link to this definition">#</a></dt>
+<dd><p>Every row of the entity’s <code class="docutils literal notranslate"><span class="pre">said.yaml</span></code>, malformed ones included; raises on a file that does not parse.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.asks.settle_ask">
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">settle_ask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">anchor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_move</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replaced_by</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recorded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#settle_ask"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.settle_ask" title="Link to this definition">#</a></dt>
+<dd><p>Change a row’s state and keep the old one in <code class="docutils literal notranslate"><span class="pre">history</span></code>. <code class="docutils literal notranslate"><span class="pre">open</span></code> again is a re-check (or a reopening).</p>
+<p>Refused: no <code class="docutils literal notranslate"><span class="pre">anchor</span></code> (the message that shows the change); a row that is still a
+proposal; <code class="docutils literal notranslate"><span class="pre">superseded</span></code> without <code class="docutils literal notranslate"><span class="pre">replaced_by</span></code>, the id of another row of <code class="docutils literal notranslate"><span class="pre">rows</span></code>
+(and <code class="docutils literal notranslate"><span class="pre">replaced_by</span></code> with any other state). A row reopened waits on whoever its kind
+says (<code class="docutils literal notranslate"><span class="pre">next_move</span></code> overrides). The ask’s own text and times never change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="acquaint.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">acquaint</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="acquaint.deslop.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">acquaint.deslop</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/acquaint" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=0e525676"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

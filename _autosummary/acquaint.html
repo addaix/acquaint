@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="plum" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.deslop" href="acquaint.deslop.html" /><link rel="prev" title="API reference" href="../api.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.asks" href="acquaint.asks.html" /><link rel="prev" title="API reference" href="../api.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -66,6 +66,7 @@ data-aria-dark="Switch to auto color mode">
         <div class="globaltoc" data-expand-depth="0"><ul class="current">
 <li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
 <li class="toctree-l2 current"><a class="current reference internal" href="#">acquaint</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.asks.html">acquaint.asks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
@@ -73,6 +74,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.meta.html">acquaint.meta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.pack.html">acquaint.pack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.records.html">acquaint.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.render.html">acquaint.render</a></li>
@@ -756,26 +758,32 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.deslop.html#module-acquaint.deslop" title="acquaint.deslop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deslop</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.asks.html#module-acquaint.asks" title="acquaint.asks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">asks</span></code></a></p></td>
+<td><p>The asks ledger and the statement register: what was asked or promised, and what the operator said.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.deslop.html#module-acquaint.deslop" title="acquaint.deslop"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deslop</span></code></a></p></td>
 <td><p>The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.digests.html#module-acquaint.digests" title="acquaint.digests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digests</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.digests.html#module-acquaint.digests" title="acquaint.digests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">digests</span></code></a></p></td>
 <td><p>Digests: what a conversation with an entity said, written up through a watermark.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.edit.html#module-acquaint.edit" title="acquaint.edit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edit</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.edit.html#module-acquaint.edit" title="acquaint.edit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edit</span></code></a></p></td>
 <td><p>Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.facts.html#module-acquaint.facts" title="acquaint.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.facts.html#module-acquaint.facts" title="acquaint.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a></p></td>
 <td><p>Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.lookup.html#module-acquaint.lookup" title="acquaint.lookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.lookup.html#module-acquaint.lookup" title="acquaint.lookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup</span></code></a></p></td>
 <td><p>Finding the right record: exact references, handle resolution, the conflation check, and channel choice.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.mcp.html#module-acquaint.mcp" title="acquaint.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.mcp.html#module-acquaint.mcp" title="acquaint.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.meta.html#module-acquaint.meta" title="acquaint.meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">meta</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.meta.html#module-acquaint.meta" title="acquaint.meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">meta</span></code></a></p></td>
 <td><p>Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.pack.html#module-acquaint.pack" title="acquaint.pack"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pack</span></code></a></p></td>
+<td><p>The conversation pack: everything the composer of ONE reply needs, in one call.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="acquaint.records.html#module-acquaint.records" title="acquaint.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a></p></td>
 <td><p>The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.</p></td>
@@ -818,10 +826,10 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
         <span>Previous</span><div class="title">API reference</div></div>
     </a>
   </div><div class="navigation-next">
-    <a href="acquaint.deslop.html">
+    <a href="acquaint.asks.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">acquaint.deslop</div>
+        <div class="title">acquaint.asks</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>
@@ -846,7 +854,7 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=39aadc1c"></script>
+      <script src="../_static/documentation_options.js?v=0e525676"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

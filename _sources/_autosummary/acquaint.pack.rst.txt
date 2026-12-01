@@ -1,0 +1,20 @@
+acquaint.pack
+=============
+
+.. automodule:: acquaint.pack
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_LIMIT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      compose_pack
+      list_local_decisions
+      read_correspond
+   

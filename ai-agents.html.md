@@ -60,6 +60,16 @@ gh skill install addaix/acquaint acquaint-read --agent claude-code
 
 Source: [`acquaint/data/skills/acquaint-read`](https://github.com/addaix/acquaint/tree/HEAD/acquaint/data/skills/acquaint-read) (bundled with the pip package).
 
+### `acquaint-round`
+
+Run a conversation round for an operator who works with a team over chat - “read the updates, update the state of things, and reply”. One owner for the whole loop - sweep every conversation, update the notes and close what the new messages settle, triage what is owed, assemble what the composer of a reply must know, draft, get one draft approved, re-read the conversation right before posting, post through one path, and record the post. Routes each step to the skill that owns it (acquaint-digest, acquaint-write, correspond) and adds the rules that only make sense for the whole loop. Use when asked to “catch up and reply”, “go through my messages and answer”, “do a round”, “read the Slack and update the state of things”, “what do I owe people”, “reply to X’s thread”, or before any reply to a conversation that has more than one message in it.
+
+```bash
+gh skill install addaix/acquaint acquaint-round --agent claude-code
+```
+
+Source: [`acquaint/data/skills/acquaint-round`](https://github.com/addaix/acquaint/tree/HEAD/acquaint/data/skills/acquaint-round) (bundled with the pip package).
+
 ### `acquaint-sync`
 
 Set up, use and check private sync of the acquaint profile store through a private GitHub repository. Use when asked to “sync my profiles”, “back up my acquaint store”, “set up profiles on the server”, “use my profiles on another machine”, “is my profile store private”, “push/pull profiles”, or when acquaint sync status reports a problem. Covers what the visibility guard does and, plainly, what it does not protect, plus the git-remote-gcrypt upgrade.

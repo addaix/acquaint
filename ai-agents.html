@@ -66,6 +66,7 @@ data-aria-dark="Switch to auto color mode">
         <div class="globaltoc" data-expand-depth="0"><ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="api.html">API reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/acquaint.html">acquaint</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.asks.html">acquaint.asks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.digests.html">acquaint.digests</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.edit.html">acquaint.edit</a></li>
@@ -73,6 +74,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.meta.html">acquaint.meta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.pack.html">acquaint.pack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.records.html">acquaint.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.render.html">acquaint.render</a></li>
@@ -104,6 +106,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint-meeting-todos"><code class="docutils literal notranslate"><span class="pre">acquaint-meeting-todos</span></code></a></li>
 <li><a class="reference internal" href="#acquaint-profile"><code class="docutils literal notranslate"><span class="pre">acquaint-profile</span></code></a></li>
 <li><a class="reference internal" href="#acquaint-read"><code class="docutils literal notranslate"><span class="pre">acquaint-read</span></code></a></li>
+<li><a class="reference internal" href="#acquaint-round"><code class="docutils literal notranslate"><span class="pre">acquaint-round</span></code></a></li>
 <li><a class="reference internal" href="#acquaint-sync"><code class="docutils literal notranslate"><span class="pre">acquaint-sync</span></code></a></li>
 <li><a class="reference internal" href="#acquaint-write"><code class="docutils literal notranslate"><span class="pre">acquaint-write</span></code></a></li>
 <li><a class="reference internal" href="#deslop"><code class="docutils literal notranslate"><span class="pre">deslop</span></code></a></li>
@@ -194,6 +197,14 @@ machine-readable copies of this documentation.</p>
 </span></pre></div>
 </div>
 <p>Source: <a class="reference external" href="https://github.com/addaix/acquaint/tree/HEAD/acquaint/data/skills/acquaint-read"><code class="docutils literal notranslate"><span class="pre">acquaint/data/skills/acquaint-read</span></code></a> (bundled with the pip package).</p>
+</section>
+<section id="acquaint-round">
+<h3><code class="docutils literal notranslate"><span class="pre">acquaint-round</span></code><a class="headerlink" href="#acquaint-round" title="Link to this heading">#</a></h3>
+<p>Run a conversation round for an operator who works with a team over chat - “read the updates, update the state of things, and reply”. One owner for the whole loop - sweep every conversation, update the notes and close what the new messages settle, triage what is owed, assemble what the composer of a reply must know, draft, get one draft approved, re-read the conversation right before posting, post through one path, and record the post. Routes each step to the skill that owns it (acquaint-digest, acquaint-write, correspond) and adds the rules that only make sense for the whole loop. Use when asked to “catch up and reply”, “go through my messages and answer”, “do a round”, “read the Slack and update the state of things”, “what do I owe people”, “reply to X’s thread”, or before any reply to a conversation that has more than one message in it.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/acquaint<span class="w"> </span>acquaint-round<span class="w"> </span>--agent<span class="w"> </span>claude-code
+</span></pre></div>
+</div>
+<p>Source: <a class="reference external" href="https://github.com/addaix/acquaint/tree/HEAD/acquaint/data/skills/acquaint-round"><code class="docutils literal notranslate"><span class="pre">acquaint/data/skills/acquaint-round</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="acquaint-sync">
 <h3><code class="docutils literal notranslate"><span class="pre">acquaint-sync</span></code><a class="headerlink" href="#acquaint-sync" title="Link to this heading">#</a></h3>
@@ -286,7 +297,7 @@ machine-readable copies of this documentation.</p>
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=39aadc1c"></script>
+      <script src="_static/documentation_options.js?v=0e525676"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

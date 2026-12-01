@@ -46,6 +46,7 @@
    :toctree:
    :recursive:
 
+   asks
    deslop
    digests
    edit
@@ -53,6 +54,7 @@
    lookup
    mcp
    meta
+   pack
    records
    refresh
    render

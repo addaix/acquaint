@@ -1,0 +1,33 @@
+acquaint.asks
+=============
+
+.. automodule:: acquaint.asks
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OPERATOR
+      MAX_WORDS
+      DFLT_STALE_DAYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_problems
+      confirm_ask
+      correct_said
+      find_row
+      list_asks
+      list_said
+      new_ask
+      new_said
+      open_threads_view
+      read_asks
+      read_said
+      settle_ask
+      write_asks
+      write_said
+   

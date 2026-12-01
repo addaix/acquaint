@@ -15,6 +15,10 @@ acquaint.tools
 
    .. autosummary::
    
+      ask_add
+      ask_confirm
+      ask_settle
+      asks
       brief
       check
       digest
@@ -26,12 +30,16 @@ acquaint.tools
       forget
       lint
       new
+      pack
       reach
       refresh_due
       remember
       rename
       resolve
       review
+      said
+      said_add
+      said_correct
       style_lint
       sync_init
       sync_pull
