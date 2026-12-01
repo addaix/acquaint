@@ -500,8 +500,12 @@ def compose_brief(
         hidden_orgs = {row["entity"] for row in at_write_time["do_not_identify"]}
         shown_orgs = []
         for org in org_norms:
-            if org["org"] in hidden_orgs:  # an org above the ceiling: none of its norms reach the drafter
-                counts[org["org"]] = counts.get(org["org"], 0) + len(item_blocks(org["norms"]))
+            if (
+                org["org"] in hidden_orgs
+            ):  # an org above the ceiling: none of its norms reach the drafter
+                counts[org["org"]] = counts.get(org["org"], 0) + len(
+                    item_blocks(org["norms"])
+                )
             else:
                 shown_orgs.append({**org, "norms": minimised(org["norms"], org["org"])})
         org_norms = [o for o in shown_orgs if o["norms"]]
