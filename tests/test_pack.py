@@ -12,7 +12,9 @@ CHANNEL = "slack:example-org/C0EXAMPLE"
 PUBLIC = {"ref": THREAD, "scope": "public", "complete": False, "readers": []}
 #: a conversation whose whole audience is Ada
 NAMED = {"ref": THREAD, "scope": "named", "complete": True, "readers": [{"channel": "slack", "native_id": "U1"}]}
-ADA_IDENTITY = "identities:\n- {platform: slack, value: U1, source: operator}\n"
+#: a project anyone may be told about (without it the ceiling keeps a project's decisions out of the pack)
+CLEAR = {"label": "clear", "label_source": "operator"}
+ADA_IDENTITY ="identities:\n- {platform: slack, value: U1, source: operator}\n"
 
 
 def _reader(calls):
@@ -97,7 +99,7 @@ def test_decisions_in_force_are_those_after_the_last_sweep_or_superseded(store, 
     (adr / "0001.md").write_text("---\ndate: 2026-10-01\nstatus: accepted\n---\n# Use YAML\n", encoding="utf-8")
     (adr / "0002.md").write_text("---\ndate: 2026-11-10\nstatus: accepted\n---\n# Ship Friday\n", encoding="utf-8")
     (adr / "0003.md").write_text("---\ndate: 2026-09-01\nstatus: superseded by 0002\n---\n# Old plan\n", encoding="utf-8")
-    put(store, "projects/heron", meta={"name": "Heron", "decision_records": [str(adr), "https://example.org/adr"]})
+    put(store, "projects/heron", meta={"name": "Heron", **CLEAR, "decision_records": [str(adr), "https://example.org/adr"]})
     new_digest(ada, THREAD, today="2026-11-04")
     mark_digest(ada, THREAD, checked="2026-11-05T08:00:00+01:00")
     pack = compose_pack(
@@ -111,7 +113,7 @@ def test_decisions_in_force_are_those_after_the_last_sweep_or_superseded(store, 
 
 
 def test_a_project_without_decision_records_is_said_to_have_none(store, put, ada):
-    put(store, "projects/heron", meta={"name": "Heron"})
+    put(store, "projects/heron", meta={"name": "Heron", **CLEAR})
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]),
         audience_reader=lambda ref: NAMED, today="2026-11-12",
@@ -146,7 +148,7 @@ def test_a_row_naming_a_record_above_the_ceiling_is_left_out_and_counted(store, 
     write_said(ada, [
         new_said([], ref=here, at="2026-11-01T10:00:00+01:00", readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
         {**new_said([], ref=here, at="2026-11-02T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
-        {**new_said([], ref=here, at="2026-11-03T10:00:00+01:00", readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-03"), "id": "s3"},  # names another reader above the ceiling
+        {**new_said([], ref=here, at="2026-11-03T10:00:00+01:00", readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-03"), "id": "s3"},  # told to bram too: shown, but bram is not named (he is not in the audience)
     ])
     write_asks(ada, [new_ask([], sender="me", to="ada", ref=here, at="2026-11-01T10:00:00+01:00", ask="Review the Heron plan", recorded="2026-11-01")])
     pack = compose_pack(
@@ -155,7 +157,8 @@ def test_a_row_naming_a_record_above_the_ceiling_is_left_out_and_counted(store, 
     )
     # Ada is the whole audience: what was said to her is shown (as an allowlisted projection), nothing else
     assert [r["id"] for r in pack["said"]] == ["s1", "s2", "s3"] and [r["ask"] for r in pack["asks"]["on_them"]] == ["Review the Heron plan"]
-    assert all(set(r) == {"id", "at", "ref", "readers", "claims", "rests_on", "corrections"} for r in pack["said"])
+    assert all(set(r) == {"id", "at", "ref", "readers", "claims", "rests_on_count", "corrections"} for r in pack["said"])
+    assert all(r["readers"] == ["ada"] for r in pack["said"][:2]) and pack["said"][2]["readers"] == ["ada"]  # bram is not in the audience
     assert pack["withheld_rows"] == 0
     # the same rows, to a public conversation: none of them
     public = compose_pack(
@@ -223,13 +226,13 @@ def test_decisions_status_dates_and_bad_input(store, put, ada, tmp_path):
     adr.mkdir()
     (adr / "1.md").write_text("---\ndate: 2026-11-05\nstatus: accepted, supersedes 0002\n---\n# Same day\n", encoding="utf-8")
     (adr / "2.md").write_text("---\nstatus: accepted\n---\n# Undated\n", encoding="utf-8")
-    put(store, "projects/heron", meta={"name": "Heron", "decision_records": [str(adr)]})
+    put(store, "projects/heron", meta={"name": "Heron", **CLEAR, "decision_records": [str(adr)]})
     new_digest(ada, THREAD, today="2026-11-04")
     mark_digest(ada, THREAD, checked="2026-11-05T08:00:00+01:00")
     pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]), audience_reader=lambda ref: NAMED, today="2026-11-12")
     assert [(d["title"], d["superseded"]) for d in pack["decisions"]["listed"]] == [("Same day", False)]  # on the sweep day counts; "supersedes" is not "superseded"
     assert any("no readable date" in n for n in pack["not_fetched"])
-    put(store, "projects/odd", meta={"name": "Odd", "decision_records": 5})
+    put(store, "projects/odd", meta={"name": "Odd", **CLEAR, "decision_records": 5})
     odd = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/odd", conversation_reader=_reader([]), audience_reader=lambda ref: NAMED, today="2026-11-12")
     assert any("must be a list" in n for n in odd["not_fetched"])
     with pytest.raises(AcquaintError, match="no project"):

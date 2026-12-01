@@ -287,7 +287,7 @@ def test_a_complete_audience_gets_what_its_own_readers_were_told_elsewhere(store
     _fixture(store, put)
     write_said(store[ADA], [
         new_said([], ref="slack:elsewhere", at=T0, readers=["ada@example.org"], claims=["We ship Friday"], recorded="2026-11-01"),  # a handle: resolved to her record
-        {**new_said([], ref="slack:group", at=T0, readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-01"), "id": "s2"},  # names bram: above the ceiling
+        {**new_said([], ref="slack:group", at=T0, readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-01"), "id": "s2"},  # told to bram as well: shown to Ada's audience (for ONLY_ADA nothing is above the ceiling), without naming him
         {**new_said([], ref="github:example/heron-private#3", at=T0, readers=["ada"], claims=["Fine"], recorded="2026-11-01"), "id": "s3"},  # the conversation's own name
         {**new_said([], ref="slack:x", at=T0, readers=["ada"], claims=["Revenue is 2M [ Label: red ]"], recorded="2026-11-01"), "id": "s4"},  # a label tag, any case
         {**new_said([], ref="slack:y", at=T0, readers=["dee@example.org"], claims=["Said to someone else"], recorded="2026-11-01"), "id": "s5"},  # Ada is not a reader
@@ -302,7 +302,7 @@ def test_a_row_is_shown_only_when_everyone_in_the_audience_was_told_it():
     from acquaint.asks import project_ask, project_statement, within_audience
 
     context = {"ref": "slack:t", "reader_keys": ["people/ada", "people/bram"], "complete": True, "terms": ["Heron"]}
-    base = {"id": "s", "at": T0, "ref": "slack:t", "claims": ["ok"], "rests_on": [], "extra": "never shown"}
+    base = {"id": "s", "at": T0, "ref": "slack:t", "claims": ["ok"], "rests_on": [], "extra": "never shown", "stored_on": "people/x"}
     rows = [
         {**base, "id": "one", "readers": ["ada"], "reader_keys": ["people/ada"]},  # told to Ada only: Bram would learn it
         {**base, "id": "both", "readers": ["ada", "bram"], "reader_keys": ["people/ada", "people/bram"]},
@@ -396,7 +396,7 @@ def test_many_writers_at_once_lose_no_row_and_reuse_no_id(tmp_path):
     total = n_threads * per_thread
     assert len(rows) == total and len({r["id"] for r in rows}) == total  # no lost row, no duplicate id
     assert len(said) == total and len({r["id"] for r in said}) == total
-    assert not [p for p in (tmp_path / "data" / "people" / "ada-lovelace").iterdir() if p.name.startswith(".")]  # no lock or temp file left
+    assert not [p for p in (tmp_path / "data" / "people" / "ada-lovelace").iterdir() if p.name.endswith(".tmp")]  # no temporary file left
 
 
 def test_writers_in_separate_processes_do_not_collide_either(tmp_path):
@@ -427,13 +427,12 @@ def test_a_stale_lock_is_broken_and_a_live_one_is_waited_for(tmp_path):
     store["people/ada-lovelace"] = {"PROFILE.md": "---\nname: Ada\n---\n"}
     ada = Entity(store, "people/ada-lovelace")
     lock = tmp_path / "data" / "people" / "ada-lovelace" / ".asks.yaml.lock"
-    lock.write_text("")
+    lock.write_text("")  # a file left by a writer that is gone holds nothing: the system lock died with it
     old = time.time() - 3600
     os.utime(lock, (old, old))
-    with ledger_lock(ada, "asks.yaml", timeout=1):  # a crashed writer's lock is broken
-        assert lock.exists()
-    assert not lock.exists()
-    lock.write_text("")  # a fresh one is a live writer: wait, then say so
-    with pytest.raises(AcquaintError, match="being written by someone else"):
-        with ledger_lock(ada, "asks.yaml", timeout=0.1):
-            pass
+    with ledger_lock(ada, "asks.yaml", timeout=1):
+        pass
+    with ledger_lock(ada, "asks.yaml", timeout=1):  # held by a live writer: the other one waits, then says so
+        with pytest.raises(AcquaintError, match="being written by someone else"):
+            with ledger_lock(ada, "asks.yaml", timeout=0.1):
+                pass

@@ -41,6 +41,7 @@ from typing import Any
 
 from acquaint.asks import (
     list_asks,
+    mentions,
     project_ask,
     project_statement,
     read_asks,
@@ -172,12 +173,24 @@ def _decisions(
     since: str | None,
     lister: Callable[[str], list[dict]],
     not_fetched: list[str],
+    terms: Sequence[str] = (),
+    above_ceiling: bool = False,
 ) -> dict:
-    out: dict[str, Any] = {"project": project, "pointers": [], "listed": []}
+    """The decision records to know, behind the ceiling like everything else in the pack.
+
+    A project the ceiling says not to identify contributes nothing (not its name, its
+    folders or its titles: the count of what was left out is in ``left_out``); of the
+    rest, a record whose title, reference or folder names such a record is left out too.
+    """
+    out: dict[str, Any] = {"project": project, "pointers": [], "listed": [], "left_out": 0}
     if not project:
         return out
     if project not in store:
         raise AcquaintError(f"no project {project!r} in the store")
+    if above_ceiling:
+        out["project"] = None
+        out["left_out"] = 1
+        return out
     locations = store[project].meta.get("decision_records") or []
     if isinstance(locations, str):
         locations = [locations]
@@ -194,15 +207,19 @@ def _decisions(
         )
     floor = since[:10] if since else None
     for location in locations:
+        if mentions(terms, location):
+            out["left_out"] += 1
+            continue
         out["pointers"].append(location)
         try:
             records = lister(location)
-        except (
-            Exception
-        ) as error:  # a pointer is still useful when the lister cannot read it
-            not_fetched.append(f"decisions: {location} not listed ({error})")
+        except Exception:  # a pointer is still useful when the lister cannot read it
+            not_fetched.append(f"decisions: {location} not listed")
             continue
         for record in records:
+            if mentions(terms, record.get("title"), record.get("ref"), record.get("status")):
+                out["left_out"] += 1
+                continue
             superseded = bool(_SUPERSEDED_RE.match(str(record.get("status") or "")))
             recorded = str(record.get("date") or "")
             if floor and not superseded:
@@ -223,17 +240,23 @@ def _indented(text: Any) -> str:
     return "\n".join("    " + line for line in str(text).splitlines()) or "    "
 
 
+def _flat(value: Any) -> str:
+    """A value on one line: whatever comes from outside (an author's name, a time, a hand-edited row) must not start a line of the pack."""
+    return " ".join(str(value).split())
+
+
 def _who(message: Mapping) -> str:
     author = message["author"]
-    name = (
+    name = _flat(
         author.get("handle")
         or author.get("display_name")
         or author.get("native_id")
         or "?"
     )
     grade = (
-        (message.get("authenticity") or {}).get("grade")
+        _flat((message.get("authenticity") or {}).get("grade"))
         if isinstance(message.get("authenticity"), Mapping)
+        and (message.get("authenticity") or {}).get("grade")
         else None
     )
     return f"{name}{' (you)' if author.get('is_self') else ''}{f' [{grade}]' if grade else ''}"
@@ -247,28 +270,32 @@ def _render(pack: Mapping) -> str:
             continue
         lines += [
             "",
-            f"### {name}: {part['ref']} ({len(part['messages'])} message(s), last seen {part['last_seen'] or '(none)'})",
+            f"### {name}: {_flat(part['ref'])} ({len(part['messages'])} message(s), last seen {_flat(part['last_seen'] or '(none)')})",
             _DATA_NOTICE,
         ]
         for m in part["messages"]:
-            lines += [f"- {m.get('sent_at')} {_who(m)}:", _indented(m.get("text") or "")]
+            lines += [f"- {_flat(m.get('sent_at'))} {_who(m)}:", _indented(m.get("text") or "")]
     asks = pack["asks"]
     lines += [
         "",
         f"### Open asks: {len(asks['on_me'])} waiting on me, {len(asks['on_them'])} waiting on them",
     ]
     lines += [
-        f"- [{r['id']}] {r['from']} -> {r['to']}: {r['ask']} (next: {r['next']}, {r['ref']} [at: {r['at']}])"
+        f"- [{_flat(r['id'])}] {_flat(r['from'])} -> {_flat(r['to'])}: {_flat(r['ask'])} (next: {_flat(r['next'])}, {_flat(r['ref'])} [at: {_flat(r['at'])}])"
         for r in asks["on_me"] + asks["on_them"]
     ]
     lines += ["", f"### Already said ({len(pack['said'])})"]
     for r in pack["said"]:
         lines.append(
-            f"- [{r['id']}] {r['at']} to {', '.join(r['readers'])}: {'; '.join(r['claims'])}"
-            + (f" (rests on {', '.join(r['rests_on'])})" if r.get("rests_on") else "")
+            f"- [{_flat(r['id'])}] {_flat(r['at'])} to {_flat(', '.join(r['readers']))}: {_flat('; '.join(r['claims']))}"
+            + (
+                f" (rests on {r['rests_on_count']} reference(s))"
+                if r.get("rests_on_count")
+                else ""
+            )
         )
         lines += [
-            f"  - CORRECTED {c.get('recorded')}: {c.get('note')}"
+            f"  - CORRECTED {_flat(c.get('recorded'))}: {_flat(c.get('note'))}"
             for c in r.get("corrections", [])
             if isinstance(c, Mapping)
         ]
@@ -280,19 +307,19 @@ def _render(pack: Mapping) -> str:
     if dec["pointers"] or dec["listed"]:
         lines += [
             "",
-            f"### Decision records to know ({dec['project']}): newer than the last sweep, or superseded; all live in {', '.join(dec['pointers'])}",
+            f"### Decision records to know ({_flat(dec['project'])}): newer than the last sweep, or superseded; all live in {_flat(', '.join(dec['pointers']))}",
         ]
         lines += [
-            f"- {d.get('date') or '(undated)'} {d['title']}{' [superseded]' if d['superseded'] else ''}: {d['ref']}"
+            f"- {_flat(d.get('date') or '(undated)')} {_flat(d['title'])}{' [superseded]' if d['superseded'] else ''}: {_flat(d['ref'])}"
             for d in dec["listed"]
         ]
     lines += [
         "",
         "### Send-time check (re-read every conversation listed; stop if a message was sent or edited after its time)",
     ]
-    lines += [f"- {ref}: last seen {at}" for ref, at in pack["last_seen"].items()]
+    lines += [f"- {_flat(ref)}: last seen {_flat(at)}" for ref, at in pack["last_seen"].items()]
     if pack["not_fetched"]:
-        lines += ["", "### Not fetched", *[f"- {n}" for n in pack["not_fetched"]]]
+        lines += ["", "### Not fetched", *[f"- {_flat(n)}" for n in pack["not_fetched"]]]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -349,10 +376,14 @@ def compose_pack(
             return None
         if seen:
             last_seen[target] = seen
-        elif messages:
-            not_fetched.append(
-                f"{target}: {len(messages)} message(s) without a time; no send-time check is possible"
-            )
+        else:
+            # A quiet or empty conversation is still checked at send time: the time of
+            # this read stands in, so anything sent after it is a newer message.
+            last_seen[target] = datetime.now().astimezone().isoformat(timespec="seconds")
+            if messages:
+                not_fetched.append(
+                    f"{target}: {len(messages)} message(s) without a time; the time of this read stands in for the send-time check"
+                )
         if limit and len(messages) >= limit:
             not_fetched.append(f"{target}: only the newest {limit} message(s) were read")
         return {
@@ -377,11 +408,17 @@ def compose_pack(
     seen: set[tuple[str, str]] = set()
     for entity in entities:
         try:
-            rows = read_asks(entity)
+            # a row never vouches for its own readers: a hand-written key is dropped
+            rows = [
+                {k: v for k, v in r.items() if k != "reader_keys"}
+                for r in read_asks(entity)
+            ]
             on_me += [{**r, "entity": entity.slug} for r in list_asks(rows, on="me")]
             on_them += [{**r, "entity": entity.slug} for r in list_asks(rows, on="them")]
-        except AcquaintError as error:
-            not_fetched.append(f"asks of {entity.slug}: {error}")
+        except AcquaintError:  # the parser's message quotes the offending line: say nothing of it
+            not_fetched.append(
+                f"asks of {entity.slug}: the ledger does not parse (see `acquaint lint`)"
+            )
         for row in said_to(
             store, entity, register
         ):  # the register is store-wide: wherever it was recorded
@@ -400,6 +437,7 @@ def compose_pack(
         store, said, context, readers_of=lambda r: r["readers"], project=project_statement
     )
     withheld_rows = left_a + left_b + left_c
+    terms = list(context.get("terms", []))
     if topic:
         needle = topic.lower()
         said = [r for r in said if any(needle in c.lower() for c in r["claims"])]
@@ -412,7 +450,12 @@ def compose_pack(
         since=since,
         lister=decision_lister or list_local_decisions,
         not_fetched=not_fetched,
+        terms=terms,
+        above_ceiling=bool(project)
+        and project in store
+        and store[project].ref in {row["entity"] for row in brief.get("do_not_identify", [])},
     )
+    withheld_rows += decisions.pop("left_out", 0)
     pack = {
         "brief": brief,
         "thread": thread,

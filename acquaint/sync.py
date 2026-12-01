@@ -69,7 +69,12 @@ __all__ = [
 BRANCH = "main"
 GITHUB_HOST = "github.com"
 _REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
-_GITIGNORE = "# generated, never synced\n_index/\n.DS_Store\n"
+#: What a running writer leaves beside the data (``.asks.yaml.lock``, ``.said.yaml.1.2.tmp``):
+#: never synced, in a store set up before these existed too (:func:`_ensure_ignored`).
+_RUNTIME_IGNORES = (".*.lock", ".*.tmp")
+_GITIGNORE = (
+    "# generated, never synced\n_index/\n.DS_Store\n" + "\n".join(_RUNTIME_IGNORES) + "\n"
+)
 _GITATTRIBUTES = "# one line-ending convention on every machine, so records parse the same everywhere\n* text=auto eol=lf\n"
 
 Runner = Callable[..., Any]
@@ -686,6 +691,20 @@ def _commit(
     )
 
 
+def _ensure_ignored(root: Path, patterns: Sequence[str] = _RUNTIME_IGNORES) -> None:
+    """Add the :data:`_RUNTIME_IGNORES` a store's ``.gitignore`` lacks (a store set up before they existed)."""
+    path = root / ".gitignore"
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    missing = [p for p in patterns if p not in text.splitlines()]
+    if missing:
+        sep = "" if text.endswith("\n") or not text else "\n"
+        path.write_text(
+            text + sep + "\n".join(missing) + "\n", encoding="utf-8", newline="\n"
+        )
+
+
 def push(
     root: str | os.PathLike,
     *,
@@ -710,6 +729,8 @@ def push(
     """
     root = Path(root)
     repo, remote = _configured(root, run, namespace)
+    if not dry_run and namespace is ACQUAINT:  # another app's store keeps its own .gitignore
+        _ensure_ignored(root)
     scoped = bool(entities)
     allowed = _allowed(root, allow_markers)
     plan = _plan(root, run, _record_folders(root, run, entities), message)
