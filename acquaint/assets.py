@@ -67,8 +67,21 @@ _HASH_RE = re.compile(r"[0-9a-f]{64}")
 _VARIANT_KEYS = frozenset({"blob", "url", "alt", "name", "usage"})
 _KEYS = frozenset(
     {
-        "id", "kind", "label", "alt", "usage", "blob", "url", "name", "type", "variants",
-        "source", "recorded", "review_by", "published_at", "status",
+        "id",
+        "kind",
+        "label",
+        "alt",
+        "usage",
+        "blob",
+        "url",
+        "name",
+        "type",
+        "variants",
+        "source",
+        "recorded",
+        "review_by",
+        "published_at",
+        "status",
     }
 )
 #: Extensions of files that must not sit in an entity folder (bytes belong in the blob store).
@@ -148,7 +161,11 @@ def blob_store(
 
 def _entries(entity_text: str) -> list[dict]:
     data, errors, _ = load_yaml_audited(entity_text)
-    if errors or not isinstance(data, Mapping) or not isinstance(data.get("assets"), list):
+    if (
+        errors
+        or not isinstance(data, Mapping)
+        or not isinstance(data.get("assets"), list)
+    ):
         return []
     return [dict(e) for e in data["assets"] if isinstance(e, Mapping)]
 
@@ -184,7 +201,11 @@ def unreadable_manifests(store: Store) -> list[str]:
         if MANIFEST not in entity:
             continue
         data, errors, _ = load_yaml_audited(entity.text(MANIFEST))
-        if errors or not isinstance(data, Mapping) or not isinstance(data.get("assets"), list):
+        if (
+            errors
+            or not isinstance(data, Mapping)
+            or not isinstance(data.get("assets"), list)
+        ):
             bad.append(key)
     return bad
 
@@ -252,16 +273,23 @@ def get_asset(
         raise AcquaintError(f"no asset {asset_id!r} on {ref}")
     chosen = entry
     if variant:
-        variants = entry.get("variants") if isinstance(entry.get("variants"), Mapping) else {}
+        variants = (
+            entry.get("variants") if isinstance(entry.get("variants"), Mapping) else {}
+        )
         if variant not in variants or not isinstance(variants[variant], Mapping):
             raise AcquaintError(f"asset {asset_id!r} has no usable variant {variant!r}")
-        chosen = {**entry, **{k: v for k, v in variants[variant].items() if k in _VARIANT_KEYS}}
+        chosen = {
+            **entry,
+            **{k: v for k, v in variants[variant].items() if k in _VARIANT_KEYS},
+        }
     digest = chosen.get("blob")
     if digest is None:
         return {"entry": chosen, "bytes": None}
     key = valid_blob(digest)
     if key is None:
-        raise AcquaintError(f"asset {asset_id!r}: its blob is not a sha256 (lint says more)")
+        raise AcquaintError(
+            f"asset {asset_id!r}: its blob is not a sha256 (lint says more)"
+        )
     try:
         return {"entry": chosen, "bytes": bytes(blobs[key])}
     except KeyError:
@@ -271,7 +299,11 @@ def get_asset(
 
 
 def release_blobs(
-    store: Store, blobs: MutableMapping[str, bytes], hashes: set[str], *, keep_for: str | None = None
+    store: Store,
+    blobs: MutableMapping[str, bytes],
+    hashes: set[str],
+    *,
+    keep_for: str | None = None,
 ) -> list[str]:
     """Delete from ``blobs`` each of ``hashes`` that no other entity's manifest names; returns those deleted."""
     if bad := [k for k in unreadable_manifests(store) if k != keep_for]:
@@ -299,7 +331,13 @@ def asset_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
     if errors:
         return [("error", "unparseable", e) for e in errors]
     if not isinstance(data, Mapping) or not isinstance(data.get("assets"), list):
-        return [("error", "assets-shape", "the manifest must be a mapping with an `assets:` list")]
+        return [
+            (
+                "error",
+                "assets-shape",
+                "the manifest must be a mapping with an `assets:` list",
+            )
+        ]
     found: list[tuple[str, str, str]] = []
     seen: set[str] = set()
     for index, entry in enumerate(data["assets"], start=1):
@@ -310,41 +348,108 @@ def asset_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
         name = str(entry.get("id") or "")
         where = f"asset {name}" if _ID_RE.fullmatch(name) else where
         if not _ID_RE.fullmatch(name):
-            found.append(("error", "assets-shape", f"{where}: id is dotted words like headshot.square"))
+            found.append(
+                (
+                    "error",
+                    "assets-shape",
+                    f"{where}: id is dotted words like headshot.square",
+                )
+            )
         elif name in seen:
-            found.append(("error", "assets-duplicate", f"{where}: the id is listed twice"))
+            found.append(
+                ("error", "assets-duplicate", f"{where}: the id is listed twice")
+            )
         seen.add(name)
         for key in sorted(set(map(str, entry)) - _KEYS):
-            found.append(("error", "assets-shape", f"{where}: unknown key {key!r}" if _ID_RE.fullmatch(key) else f"{where}: unknown key"))
+            found.append(
+                (
+                    "error",
+                    "assets-shape",
+                    f"{where}: unknown key {key!r}"
+                    if _ID_RE.fullmatch(key)
+                    else f"{where}: unknown key",
+                )
+            )
         if entry.get("kind") not in KINDS:
-            found.append(("error", "assets-shape", f"{where}: kind must be one of {', '.join(KINDS)}"))
+            found.append(
+                (
+                    "error",
+                    "assets-shape",
+                    f"{where}: kind must be one of {', '.join(KINDS)}",
+                )
+            )
         if (entry.get("blob") is None) == (entry.get("url") is None):
-            found.append(("error", "assets-shape", f"{where}: give exactly one of blob and url"))
+            found.append(
+                ("error", "assets-shape", f"{where}: give exactly one of blob and url")
+            )
         if entry.get("blob") is not None and not _HASH_RE.fullmatch(str(entry["blob"])):
-            found.append(("error", "assets-shape", f"{where}: blob is a sha256 in lowercase hex"))
+            found.append(
+                ("error", "assets-shape", f"{where}: blob is a sha256 in lowercase hex")
+            )
         variants = entry.get("variants")
-        for vname, variant in (variants.items() if isinstance(variants, Mapping) else []):
+        for vname, variant in variants.items() if isinstance(variants, Mapping) else []:
             if not isinstance(variant, Mapping) or set(map(str, variant)) - _VARIANT_KEYS:
-                found.append(("error", "assets-shape", f"{where}: variant {_ID_RE.fullmatch(str(vname)) and vname or '?'} must be a mapping of {', '.join(sorted(_VARIANT_KEYS))}"))
+                found.append(
+                    (
+                        "error",
+                        "assets-shape",
+                        f"{where}: variant {_ID_RE.fullmatch(str(vname)) and vname or '?'} must be a mapping of {', '.join(sorted(_VARIANT_KEYS))}",
+                    )
+                )
             elif variant.get("blob") is not None and not valid_blob(variant["blob"]):
-                found.append(("error", "assets-shape", f"{where}: a variant's blob is a sha256 in lowercase hex"))
+                found.append(
+                    (
+                        "error",
+                        "assets-shape",
+                        f"{where}: a variant's blob is a sha256 in lowercase hex",
+                    )
+                )
         if variants is not None and not isinstance(variants, Mapping):
-            found.append(("error", "assets-shape", f"{where}: variants must be a mapping"))
+            found.append(
+                ("error", "assets-shape", f"{where}: variants must be a mapping")
+            )
         if entry.get("label") not in LABELS:
-            found.append(("error", "assets-unlabelled", f"{where}: label must be one of {', '.join(LABELS)}"))
+            found.append(
+                (
+                    "error",
+                    "assets-unlabelled",
+                    f"{where}: label must be one of {', '.join(LABELS)}",
+                )
+            )
         source = entry.get("source")
-        if not isinstance(source, str) or "]" in source or "\n" in source or source_problem(f"[source: {source}]"):
-            found.append(("error", "assets-unsourced", f"{where} has no usable source (a date alone is not one)"))
+        if (
+            not isinstance(source, str)
+            or "]" in source
+            or "\n" in source
+            or source_problem(f"[source: {source}]")
+        ):
+            found.append(
+                (
+                    "error",
+                    "assets-unsourced",
+                    f"{where} has no usable source (a date alone is not one)",
+                )
+            )
         for field in ("recorded", "review_by", "published_at"):
             if entry.get(field) is not None and not is_iso_date(str(entry[field])):
-                found.append(("error", "assets-date", f"{where}: {field} must be YYYY-MM-DD"))
+                found.append(
+                    ("error", "assets-date", f"{where}: {field} must be YYYY-MM-DD")
+                )
         if entry.get("recorded") is None:
             found.append(("error", "assets-date", f"{where} has no recorded date"))
         if entry.get("status") is not None and entry["status"] not in STATUSES:
-            found.append(("error", "assets-shape", f"{where}: status must be one of {', '.join(STATUSES)}"))
+            found.append(
+                (
+                    "error",
+                    "assets-shape",
+                    f"{where}: status must be one of {', '.join(STATUSES)}",
+                )
+            )
         review = entry.get("review_by")
         if review is not None and is_iso_date(str(review)) and str(review) < today:
-            found.append(("warning", "assets-review", f"{where} was due for review on {review}"))
+            found.append(
+                ("warning", "assets-review", f"{where} was due for review on {review}")
+            )
     return found
 
 

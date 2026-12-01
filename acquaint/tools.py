@@ -904,7 +904,11 @@ def asset_add(
         usage=usage,
         status="proposed" if proposed else "current",
     )
-    return {"ok": True, "entry": entry, "summary": f"asset {asset_id} stored ({entry['blob'][:12]}…)"}
+    return {
+        "ok": True,
+        "entry": entry,
+        "summary": f"asset {asset_id} stored ({entry['blob'][:12]}…)",
+    }
 
 
 def asset_get(
@@ -922,13 +926,19 @@ def asset_get(
     destination = Path(out).expanduser() if out else None
     if destination is not None:
         if store.root is not None and under(destination.parent, store.root):
-            raise AcquaintError("bytes are never written into the data root (a git checkout); choose another --out")
+            raise AcquaintError(
+                "bytes are never written into the data root (a git checkout); choose another --out"
+            )
         if destination.exists() and not force:
             raise AcquaintError(f"{destination} exists; pass --force to overwrite it")
         if not destination.parent.is_dir():
             raise AcquaintError(f"the folder {destination.parent} does not exist")
     got = get_asset(
-        store, _blobs(store, assets_dir), find_entity(store, person), asset_id, variant=variant
+        store,
+        _blobs(store, assets_dir),
+        find_entity(store, person),
+        asset_id,
+        variant=variant,
     )
     data = got["bytes"]
     if destination is not None and data is not None:
@@ -939,7 +949,11 @@ def asset_get(
         "size": None if data is None else len(data),
         "out": out if out and data is not None else None,
         "summary": f"asset {asset_id}: "
-        + ("a url, no bytes here" if data is None else f"{len(data)} bytes" + (f" -> {out}" if out else "")),
+        + (
+            "a url, no bytes here"
+            if data is None
+            else f"{len(data)} bytes" + (f" -> {out}" if out else "")
+        ),
     }
 
 
@@ -977,7 +991,9 @@ def forget(
         hashes = blobs_of(store, entity) if confirm else set()
     except KeyError:  # not an exact id: forget_entity refuses it with its own message
         hashes = set()
-    blobs = _blobs(store, assets_dir) if hashes else None  # an unusable blob store stops it before anything is removed
+    blobs = (
+        _blobs(store, assets_dir) if hashes else None
+    )  # an unusable blob store stops it before anything is removed
     result = forget_entity(store, entity, confirm=confirm)
     warnings: list[str] = []
     if confirm and result.get("done") and blobs is not None:
