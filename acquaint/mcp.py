@@ -34,7 +34,8 @@ __all__ = [
 ]
 
 DEFAULT_EFFECTS = ("read", "append", "create")
-HIDDEN_PARAMETERS = ("data_dir", "reactivate", "today")
+# ``confirmed_by_operator`` is the operator's own word for one read: a model cannot give it
+HIDDEN_PARAMETERS = ("data_dir", "reactivate", "today", "confirmed_by_operator", "caller")
 INSTRUCTIONS = (
     "Local profiles of the people (and projects, orgs, groups) the user works with. "
     "Use `who` for one fact about someone, `brief` before writing to someone, `check` on prose "

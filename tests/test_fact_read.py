@@ -54,7 +54,7 @@ def test_amber_needs_a_purpose_and_an_open_audience_or_the_operators_word(world)
     assert not no_purpose["ok"] and "purpose" in no_purpose["refused"]
     given = _read(world, "phone.mobile", least_clearance="amber", ceiling="named recipients", purpose="call her about the visit")
     assert given["ok"] and given["value"] == "+45 5550 1234"
-    confirmed = _read(world, "phone.mobile", least_clearance="clear", ceiling="world-readable", confirmed_by_operator=True)
+    confirmed = _read(world, "phone.mobile", least_clearance="clear", ceiling="world-readable", purpose="call her", confirmed_by_operator=True)
     assert confirmed["ok"]
 
 

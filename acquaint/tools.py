@@ -334,7 +334,7 @@ def fact(
     store = _store(data_dir)
     entity = store[find_entity(store, person)]
     today = date.today().isoformat()
-    least, ceiling, warnings = audience_clearance(
+    least, ceiling, warnings, sealed = audience_clearance(
         store, entity, ref=ref, audience=audience, today=today
     )
     result = read_fact(
@@ -343,6 +343,7 @@ def fact(
         field,
         least_clearance=least,
         ceiling=ceiling,
+        sealed=sealed,
         purpose=purpose,
         caller=caller,
         confirmed_by_operator=confirmed_by_operator,
@@ -363,6 +364,7 @@ def check(text: str, *, data_dir: str | None = None) -> dict:
     """Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (``facts_leaked``: field and label, never the value)."""
     store = _store(data_dir)
     result = check_text(store, text)
+    # the text is judged as public (clear): amber and red values written out are flagged
     result["facts_leaked"] = leaked_facts(store, text)
     lines = [
         f"CONFLATION  {c['name']} is ONE entity, written as {' / '.join(repr(f) for f in c['forms'])}: …{c['excerpt']}…"
