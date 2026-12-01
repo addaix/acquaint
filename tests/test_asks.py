@@ -1,5 +1,7 @@
 """The asks ledger and the statement register: rows, anchors, proposals, and the staleness lint."""
 
+import os
+
 import pytest
 
 from acquaint import tools
@@ -366,3 +368,72 @@ def test_the_digest_tool_serves_the_open_threads_view(tmp_path):
     tools.digest_new("ada-lovelace", REF, data_dir=data)
     tools.ask_add("ada-lovelace", "Send the numbers", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
     assert tools.digest("ada-lovelace", REF, data_dir=data)["open_threads"] == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]
+
+
+def test_many_writers_at_once_lose_no_row_and_reuse_no_id(tmp_path):
+    """The read-modify-write of asks.yaml / said.yaml is locked, ids are picked under the lock (#82)."""
+    import threading
+
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    n_threads, per_thread = 8, 12
+    errors = []
+
+    def worker(i):
+        try:
+            for j in range(per_thread):
+                tools.ask_add("ada-lovelace", f"Ask {i}-{j}", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
+                tools.said_add("ada-lovelace", ref=REF, at=T0, readers=["ada-lovelace"], claims=[f"Claim {i}-{j}"], data_dir=data)
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(n_threads)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert not errors
+    rows = tools.asks("ada-lovelace", data_dir=data)["asks"]
+    said = tools.said("ada-lovelace", data_dir=data)["said"]
+    total = n_threads * per_thread
+    assert len(rows) == total and len({r["id"] for r in rows}) == total  # no lost row, no duplicate id
+    assert len(said) == total and len({r["id"] for r in said}) == total
+    assert not [p for p in (tmp_path / "data" / "people" / "ada-lovelace").iterdir() if p.name.startswith(".")]  # no lock or temp file left
+
+
+def test_writers_in_separate_processes_do_not_collide_either(tmp_path):
+    import subprocess
+    import sys
+
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    code = (
+        "import sys\nfrom acquaint import tools\n"
+        "for j in range(10):\n"
+        f"    tools.ask_add('ada-lovelace', 'Ask ' + sys.argv[1] + '-' + str(j), sender='me', to='ada-lovelace', ref='{REF}', at='{T0}', data_dir={data!r})\n"
+    )
+    here = {**os.environ, "PYTHONPATH": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}  # this checkout
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(i)], env=here) for i in range(4)]
+    assert [p.wait(timeout=120) for p in procs] == [0, 0, 0, 0]
+    rows = tools.asks("ada-lovelace", data_dir=data)["asks"]
+    assert len(rows) == 40 and len({r["id"] for r in rows}) == 40
+
+
+def test_a_stale_lock_is_broken_and_a_live_one_is_waited_for(tmp_path):
+    import time
+
+    from acquaint.asks import ledger_lock
+    from acquaint.store import Entity, Store
+
+    store = Store(tmp_path / "data")
+    store["people/ada-lovelace"] = {"PROFILE.md": "---\nname: Ada\n---\n"}
+    ada = Entity(store, "people/ada-lovelace")
+    lock = tmp_path / "data" / "people" / "ada-lovelace" / ".asks.yaml.lock"
+    lock.write_text("")
+    old = time.time() - 3600
+    os.utime(lock, (old, old))
+    with ledger_lock(ada, "asks.yaml", timeout=1):  # a crashed writer's lock is broken
+        assert lock.exists()
+    assert not lock.exists()
+    lock.write_text("")  # a fresh one is a live writer: wait, then say so
+    with pytest.raises(AcquaintError, match="being written by someone else"):
+        with ledger_lock(ada, "asks.yaml", timeout=0.1):
+            pass
