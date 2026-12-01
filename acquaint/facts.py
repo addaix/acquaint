@@ -65,7 +65,7 @@ OPEN_LABELS = ("clear",)
 _NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*")
 _DATE_FIELDS = ("recorded", "valid_from", "valid_to", "review_by")
 _FACT_KEYS = frozenset(
-    {"value", "label", "source", "supersedes", "status", *_DATE_FIELDS}
+    {"value", "pointer", "label", "source", "supersedes", "status", *_DATE_FIELDS}
 )
 _TOP_KEYS = frozenset({"schema", "facts", "to_confirm"})
 _SCALARS = (str, int, float, bool)
@@ -127,6 +127,17 @@ def _file_problems(
     return found
 
 
+_POINTER_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s]+")
+_MAX_POINTER = 200
+
+
+def _pointer_problem(pointer: Any) -> str | None:
+    """A pointer is one short reference with a scheme (``secret:ada/token``, ``op://vault/item/field``), never the secret itself."""
+    if not isinstance(pointer, str) or len(pointer) > _MAX_POINTER or not _POINTER_RE.fullmatch(pointer):
+        return f"pointer must be one reference like secret:name or op://vault/item (no spaces, at most {_MAX_POINTER} characters)"
+    return None
+
+
 def _value_problem(value: Any) -> str | None:
     items = value if isinstance(value, list) else [value]
     if value in (None, "", []) or not all(
@@ -164,7 +175,18 @@ def _fact_problems(name: str, fact: Any) -> list[tuple[str, str, str]]:
                 else f"{where}: unknown key",
             )
         )
-    if problem := _value_problem(fact.get("value")):
+    if (fact.get("value") is None) == (fact.get("pointer") is None):
+        found.append(
+            (
+                "error",
+                "facts-shape",
+                f"{where}: give exactly one of value and pointer (a pointer names a secret that is never stored here)",
+            )
+        )
+    elif fact.get("pointer") is not None:
+        if problem := _pointer_problem(fact["pointer"]):
+            found.append(("error", "facts-shape", f"{where}: {problem}"))
+    elif problem := _value_problem(fact.get("value")):
         found.append(("error", "facts-shape", f"{where}: {problem}"))
     if fact.get("label") not in LABELS:
         found.append(
@@ -249,7 +271,7 @@ def _readable(entity: Entity, today: str) -> dict[str, dict]:
     return {
         name: fact
         for name, fact in current_facts(entity, today).items()
-        if fact.get("label") in OPEN_LABELS
+        if fact.get("label") in OPEN_LABELS and "pointer" not in fact
     }
 
 

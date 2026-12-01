@@ -119,7 +119,8 @@ def read_fact(
     label = fact["label"] if fact.get("label") in LABELS else "red"  # fail closed
 
     def settle(answer: dict[str, Any]) -> dict[str, Any]:
-        log(label, "ok" if answer["ok"] else "refused")
+        log(label, "ok" if answer["ok"] else "pointer" if answer.get("pointer_read") else "refused")
+        answer.pop("pointer_read", None)
         return answer
 
     if sealed:
@@ -161,6 +162,17 @@ def read_fact(
                 "an audience cleared for it, or the operator's own confirmation of this read",
             )
         )
+
+    if fact.get("pointer") is not None:
+        # never stored: what may be handed over is the reference, to be resolved on the operator's own surface
+        answer = {
+            "ok": False,
+            "pointer": fact["pointer"],
+            "label": label,
+            "note": "resolved only on the operator's own surface; this tool never holds the value",
+            "pointer_read": True,
+        }
+        return settle(answer)
 
     answer: dict[str, Any] = {
         "ok": True,
