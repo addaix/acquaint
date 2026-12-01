@@ -1,6 +1,7 @@
 """asset gc: sweep the blobs no manifest names (#93)."""
 
 import hashlib
+import sys
 import threading
 
 import pytest
@@ -136,6 +137,7 @@ def test_gc_keeps_a_variant_blob(tmp_path):
     assert _gc(data, assets)["deleted"] == [] and (assets / HO).exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the cross-process lock is an flock: on Windows only the process lock is held")
 def test_the_timeout_holds_when_another_process_has_the_lock(tmp_path):
     import subprocess, sys, time
 

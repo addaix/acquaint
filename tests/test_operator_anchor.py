@@ -44,6 +44,7 @@ def test_the_config_file_is_the_anchor_of_the_default_store(tmp_path, monkeypatc
     config.mkdir(parents=True)
     (config / "config.toml").write_text('self = "grace-example"\n', encoding="utf-8")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "config"))  # where Windows looks
     data = tmp_path / "data"
     _people(data)  # written without the config
     monkeypatch.setenv("ACQUAINT_DATA_DIR", str(data))
