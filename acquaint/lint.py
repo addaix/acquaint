@@ -782,17 +782,17 @@ def _keeps_person_facts(store: Store) -> bool:
     """Whether any person record carries a ``facts.yaml``, and every person record can be
     read (an unreadable one may be the marked operator: it is reported on its own, and the
     marker is not called missing beside it)."""
-    found = False
+    if store.operator_scan()[1]:
+        return False
     for key in store:
         if not key.startswith("people/"):
             continue
         try:
-            entity = store[key]
-            entity.meta  # noqa: B018 - parse the frontmatter: where the marker lives
-            found = found or FACTS_FILE in entity
+            if FACTS_FILE in store[key]:
+                return True
         except Exception:  # noqa: BLE001 - an unreadable record is linted on its own
             return False
-    return found
+    return False
 
 
 def lint_store(

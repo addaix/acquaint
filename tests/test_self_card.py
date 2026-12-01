@@ -129,3 +129,9 @@ def test_a_second_marker_is_still_an_error_not_a_warning(store, put, severity):
     found = lint_store(store, today="2026-12-01")[severity]
     rules = [f for f in found if f["rule"] == "operator-marker"]
     assert (len(rules) == 1) if severity == "errors" else (rules == [])
+
+
+def test_no_marker_warning_beside_a_person_whose_frontmatter_does_not_parse(store, put):
+    put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"}, files={"facts.yaml": FACTS})
+    store["people/grace-example"] = {"PROFILE.md": "---\nname: [unclosed\n---\n"}
+    assert _marker_warnings(store) == []  # Grace may be the operator: her record is reported on its own
