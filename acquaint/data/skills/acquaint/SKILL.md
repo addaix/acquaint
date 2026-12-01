@@ -70,6 +70,7 @@ acquaint remember ada-lovelace "email:ada@example.org" --kind identity --source 
 | Interpret a message from someone; was it AI-processed? | **acquaint-read** |
 | Build, research, update or consolidate a profile | **acquaint-profile** |
 | Process a conversation with them (a chat export, a thread, emails): what is new, takeaways, themes, an index | **acquaint-digest** |
+| Run a whole round: read the updates, update the state of things, decide what is owed, reply (one owner for the loop) | **acquaint-round** |
 | Remove machine-writing tells from any prose | **deslop** |
 | Back up or share the store across machines, privately | **acquaint-sync** |
 | File a meeting's todos as GitHub issues for a project | **acquaint-meeting-todos** |
