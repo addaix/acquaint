@@ -157,7 +157,9 @@ def _ask_correspond(ref: str, draft: Any = None) -> Any:
 
     if isinstance(draft, Mapping):
         draft = correspond.Draft(text="", **dict(draft))
-    return correspond.audience(ref, draft) if draft is not None else correspond.audience(ref)
+    return (
+        correspond.audience(ref, draft) if draft is not None else correspond.audience(ref)
+    )
 
 
 def _check_claimed_audience(record: Mapping) -> None:

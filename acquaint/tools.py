@@ -111,7 +111,9 @@ __all__ = [
 
 def _draft_fields(cc: list[str] | None, bcc: list[str] | None) -> dict | None:
     """The copies a draft adds, as the fields of a correspond ``Draft`` (``None`` when there are none)."""
-    fields = {k: [a.strip() for a in v if a.strip()] for k, v in (("cc", cc), ("bcc", bcc)) if v}
+    fields = {
+        k: [a.strip() for a in v if a.strip()] for k, v in (("cc", cc), ("bcc", bcc)) if v
+    }
     return fields or None
 
 

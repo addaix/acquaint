@@ -54,7 +54,13 @@ from acquaint.digests import swept
 from acquaint.records import split_frontmatter
 from acquaint.store import AcquaintError, Entity, Store
 
-__all__ = ["DFLT_LIMIT", "audience_fingerprint", "compose_pack", "list_local_decisions", "read_correspond"]
+__all__ = [
+    "DFLT_LIMIT",
+    "audience_fingerprint",
+    "compose_pack",
+    "list_local_decisions",
+    "read_correspond",
+]
 
 #: How many of a conversation's newest messages the pack reads.
 DFLT_LIMIT = 200
