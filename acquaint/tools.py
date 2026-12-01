@@ -342,7 +342,7 @@ def fact(
     confirmed_by_operator: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """One fact of a person (``name.full``, ``phone.mobile``) for the audience of what is being written: ``clear`` always; ``green`` for an audience cleared for it; ``amber`` with a ``purpose`` and an audience at ``open`` (or ``confirmed_by_operator``, the operator's own word); ``red`` never here (it is read on the operator's own surface). With neither ``ref`` nor ``audience`` the audience is public. An ``amber`` or ``red`` read, granted or refused, is logged without the value. Returns ``{ok, value, label, source, recorded}`` or ``{ok: false, refused, unlock}``."""
+    """One fact of a person (``name.full``, ``phone.mobile``) for the audience of what is being written: ``clear`` always; ``green`` for an audience cleared for it; ``amber`` with a ``purpose`` and an audience at ``open`` (or ``confirmed_by_operator``, the operator's own word); ``red`` never here (it is read on the operator's own surface). With neither ``ref`` nor ``audience`` the audience is public. An ``amber`` or ``red`` read, granted or refused, is logged without the value. Returns ``{ok, value, label, source, recorded}``, or ``{ok: false, refused, unlock}``, or, for a field that is never stored, ``{ok: false, pointer, label, note}`` (the reference to resolve on the operator's own surface)."""
     store = _store(data_dir)
     entity = store[find_entity(store, person)]
     today = date.today().isoformat()
@@ -366,6 +366,8 @@ def fact(
         "summary": (
             f"{field}: {result['label']} fact returned"
             if result["ok"]
+            else f"{field}: {result['label']} pointer {result['pointer']}; resolve it on the operator's own surface"
+            if result.get("pointer")
             else f"{field}: {result.get('refused', 'not available')}"
         ),
         "warnings": warnings,

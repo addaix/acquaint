@@ -119,7 +119,8 @@ def read_fact(
     label = fact["label"] if fact.get("label") in LABELS else "red"  # fail closed
 
     def settle(answer: dict[str, Any]) -> dict[str, Any]:
-        log(label, "ok" if answer["ok"] else "refused")
+        log(label, "ok" if answer["ok"] else "pointer" if answer.get("pointer_read") else "refused")
+        answer.pop("pointer_read", None)
         return answer
 
     if sealed:
@@ -161,6 +162,17 @@ def read_fact(
                 "an audience cleared for it, or the operator's own confirmation of this read",
             )
         )
+
+    if fact.get("pointer") is not None:
+        # never stored: what may be handed over is the reference, to be resolved on the operator's own surface
+        answer = {
+            "ok": False,
+            "pointer": fact["pointer"],
+            "label": label,
+            "note": "resolved only on the operator's own surface; this tool never holds the value",
+            "pointer_read": True,
+        }
+        return settle(answer)
 
     answer: dict[str, Any] = {
         "ok": True,
@@ -248,6 +260,10 @@ def leaked_facts(
             ):
                 continue
             value = fact.get("value")
+            pointer = fact.get("pointer")
+            if isinstance(pointer, str) and pointer and _in_text(pointer, flat, digits_text):
+                # a pasted reference names the secret and where it is kept: reported as such
+                found.append({"entity": entity.ref, "field": name, "label": label, "kind": "pointer"})
             for item in value if isinstance(value, list) else [value]:
                 shown = "" if item is None else str(item)
                 if (

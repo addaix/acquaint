@@ -65,7 +65,7 @@ OPEN_LABELS = ("clear",)
 _NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*")
 _DATE_FIELDS = ("recorded", "valid_from", "valid_to", "review_by")
 _FACT_KEYS = frozenset(
-    {"value", "label", "source", "supersedes", "status", *_DATE_FIELDS}
+    {"value", "pointer", "label", "source", "supersedes", "status", *_DATE_FIELDS}
 )
 _TOP_KEYS = frozenset({"schema", "facts", "to_confirm"})
 _SCALARS = (str, int, float, bool)
@@ -127,6 +127,19 @@ def _file_problems(
     return found
 
 
+#: Schemes of a reference to a secret held elsewhere; after it, only path characters (no ``@``, ``?``, ``#``, ``:``), so a credential cannot ride in a pointer.
+POINTER_SCHEMES = ("secret", "op", "keychain", "pass", "bw", "vault", "env")
+_POINTER_RE = re.compile(rf"(?:{'|'.join(POINTER_SCHEMES)}):(?://)?[A-Za-z0-9._~/%-]+")
+_MAX_POINTER = 200
+
+
+def _pointer_problem(pointer: Any) -> str | None:
+    """A pointer is one short reference with a known scheme (``secret:ada/token``, ``op://vault/item/field``), never the secret itself."""
+    if not isinstance(pointer, str) or len(pointer) > _MAX_POINTER or not _POINTER_RE.fullmatch(pointer):
+        return f"pointer must be one reference like secret:name or op://vault/item (schemes: {', '.join(POINTER_SCHEMES)}; letters, digits and . _ ~ / % - only; at most {_MAX_POINTER} characters)"
+    return None
+
+
 def _value_problem(value: Any) -> str | None:
     items = value if isinstance(value, list) else [value]
     if value in (None, "", []) or not all(
@@ -164,7 +177,20 @@ def _fact_problems(name: str, fact: Any) -> list[tuple[str, str, str]]:
                 else f"{where}: unknown key",
             )
         )
-    if problem := _value_problem(fact.get("value")):
+    if (fact.get("value") is None) == (fact.get("pointer") is None):
+        found.append(
+            (
+                "error",
+                "facts-shape",
+                f"{where}: give exactly one of value and pointer (a pointer names a secret that is never stored here)",
+            )
+        )
+    elif fact.get("pointer") is not None:
+        if problem := _pointer_problem(fact["pointer"]):
+            found.append(("error", "facts-shape", f"{where}: {problem}"))
+        if fact.get("label") == "clear":
+            found.append(("error", "facts-label", f"{where}: a field that is never stored is not `clear`"))
+    elif problem := _value_problem(fact.get("value")):
         found.append(("error", "facts-shape", f"{where}: {problem}"))
     if fact.get("label") not in LABELS:
         found.append(
@@ -249,7 +275,7 @@ def _readable(entity: Entity, today: str) -> dict[str, dict]:
     return {
         name: fact
         for name, fact in current_facts(entity, today).items()
-        if fact.get("label") in OPEN_LABELS
+        if fact.get("label") in OPEN_LABELS and fact.get("pointer") is None
     }
 
 
