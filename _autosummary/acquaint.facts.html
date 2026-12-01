@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="plum" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint.facts - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.lookup" href="acquaint.lookup.html" /><link rel="prev" title="acquaint.edit" href="acquaint.edit.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint.facts - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.lookup" href="acquaint.lookup.html" /><link rel="prev" title="acquaint.factread" href="acquaint.factread.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -70,6 +70,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.factread.html">acquaint.factread</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">acquaint.facts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
@@ -102,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#acquaint.facts.OPEN_LABELS"><code class="docutils literal notranslate"><span class="pre">OPEN_LABELS</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.brief_lines"><code class="docutils literal notranslate"><span class="pre">brief_lines()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.facts.current_facts"><code class="docutils literal notranslate"><span class="pre">current_facts()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.fact_value"><code class="docutils literal notranslate"><span class="pre">fact_value()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.facts"><code class="docutils literal notranslate"><span class="pre">facts()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.facts_problems"><code class="docutils literal notranslate"><span class="pre">facts_problems()</span></code></a></li>
@@ -193,13 +195,16 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.brief_lines" title="acquaint.facts.brief_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">brief_lines</span></code></a>(entity, *, max_chars[, today])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">name:</span> <span class="pre">value</span></code> for each readable fact, within <code class="docutils literal notranslate"><span class="pre">max_chars</span></code> (the overflow note included); what does not fit is counted, not cut mid-line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.fact_value" title="acquaint.facts.fact_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fact_value</span></code></a>(entity, name, *[, today])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.current_facts" title="acquaint.facts.current_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">current_facts</span></code></a>(entity, today)</p></td>
+<td><p>The facts in force, whatever their label: free of lint errors, <code class="docutils literal notranslate"><span class="pre">current</span></code>, and inside their validity dates; none at all from a file with a file-level error.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.fact_value" title="acquaint.facts.fact_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fact_value</span></code></a>(entity, name, *[, today])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(value,</span> <span class="pre">refusal)</span></code> of a fact by dotted name (any case): the value when it is readable, else <code class="docutils literal notranslate"><span class="pre">None</span></code> and why not (<code class="docutils literal notranslate"><span class="pre">None,</span> <span class="pre">None</span></code> when there is no such fact).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.facts" title="acquaint.facts.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a>(entity)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.facts" title="acquaint.facts.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a>(entity)</p></td>
 <td><p>The entity's facts by name; <code class="docutils literal notranslate"><span class="pre">{}</span></code> when there is no file, it does not parse, or the file as a whole has an error (lint reports that).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.facts_problems" title="acquaint.facts.facts_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts_problems</span></code></a>(text, *, today)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.facts_problems" title="acquaint.facts.facts_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts_problems</span></code></a>(text, *, today)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(severity,</span> <span class="pre">rule,</span> <span class="pre">message)</span></code> for one <code class="docutils literal notranslate"><span class="pre">facts.yaml</span></code>: shape, label, source, dates, repeated keys, a passed <code class="docutils literal notranslate"><span class="pre">review_by</span></code>.</p></td>
 </tr>
 </tbody>
@@ -218,6 +223,17 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.facts.current_facts">
+<span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">current_facts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/facts.html#current_facts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.facts.current_facts" title="Link to this definition">#</a></dt>
+<dd><p>The facts in force, whatever their label: free of lint errors, <code class="docutils literal notranslate"><span class="pre">current</span></code>, and inside their validity dates; none at all from a file with a file-level error.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -263,10 +279,10 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
   </svg>
   <span>Back to top</span>
 </button><div class="navigation flex print:hidden"><div class="navigation-prev">
-    <a href="acquaint.edit.html">
+    <a href="acquaint.factread.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
-        <span>Previous</span><div class="title">acquaint.edit</div></div>
+        <span>Previous</span><div class="title">acquaint.factread</div></div>
     </a>
   </div><div class="navigation-next">
     <a href="acquaint.lookup.html">
@@ -297,7 +313,7 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b345ff55"></script>
+      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

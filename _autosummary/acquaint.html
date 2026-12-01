@@ -70,6 +70,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.factread.html">acquaint.factread</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
@@ -204,7 +205,7 @@ files (a <code class="docutils literal notranslate"><span class="pre">dol</span>
 <td><p>Everything to know before writing to someone: card, writing style, reach, project norms, recent observations, gaps.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.check" title="acquaint.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(text, *[, data_dir])</p></td>
-<td><p>Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.</p></td>
+<td><p>Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (<code class="docutils literal notranslate"><span class="pre">facts_leaked</span></code>: field and label, never the value).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.data_dir" title="acquaint.data_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_dir</span></code></a>([data_dir])</p></td>
 <td><p>The data root: the argument, else <code class="docutils literal notranslate"><span class="pre">$ACQUAINT_DATA_DIR</span></code>, else <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> in config.toml, else <code class="docutils literal notranslate"><span class="pre">~/.local/share/acquaint</span></code>.</p></td>
@@ -602,7 +603,7 @@ config, or this argument): a marker in the repository cannot move it.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.check">
 <span class="sig-prename descclassname"><span class="pre">acquaint.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/tools.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.check" title="Link to this definition">#</a></dt>
-<dd><p>Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.</p>
+<dd><p>Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (<code class="docutils literal notranslate"><span class="pre">facts_leaked</span></code>: field and label, never the value).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -816,43 +817,46 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
 <tr class="row-even"><td><p><a class="reference internal" href="acquaint.edit.html#module-acquaint.edit" title="acquaint.edit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edit</span></code></a></p></td>
 <td><p>Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.facts.html#module-acquaint.facts" title="acquaint.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.factread.html#module-acquaint.factread" title="acquaint.factread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">factread</span></code></a></p></td>
+<td><p>Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.facts.html#module-acquaint.facts" title="acquaint.facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts</span></code></a></p></td>
 <td><p>Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.lookup.html#module-acquaint.lookup" title="acquaint.lookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.lookup.html#module-acquaint.lookup" title="acquaint.lookup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lookup</span></code></a></p></td>
 <td><p>Finding the right record: exact references, handle resolution, the conflation check, and channel choice.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.mcp.html#module-acquaint.mcp" title="acquaint.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.mcp.html#module-acquaint.mcp" title="acquaint.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.meta.html#module-acquaint.meta" title="acquaint.meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">meta</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.meta.html#module-acquaint.meta" title="acquaint.meta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">meta</span></code></a></p></td>
 <td><p>Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.pack.html#module-acquaint.pack" title="acquaint.pack"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pack</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.pack.html#module-acquaint.pack" title="acquaint.pack"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pack</span></code></a></p></td>
 <td><p>The conversation pack: everything the composer of ONE reply needs, in one call.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.records.html#module-acquaint.records" title="acquaint.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.records.html#module-acquaint.records" title="acquaint.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a></p></td>
 <td><p>The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.refresh.html#module-acquaint.refresh" title="acquaint.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.refresh.html#module-acquaint.refresh" title="acquaint.refresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refresh</span></code></a></p></td>
 <td><p>Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.render.html#module-acquaint.render" title="acquaint.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.render.html#module-acquaint.render" title="acquaint.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a></p></td>
 <td><p>Turning a tool's result into terminal output: <code class="docutils literal notranslate"><span class="pre">(stdout,</span> <span class="pre">stderr,</span> <span class="pre">exit</span> <span class="pre">code)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.resources.html#module-acquaint.resources" title="acquaint.resources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resources</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.resources.html#module-acquaint.resources" title="acquaint.resources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resources</span></code></a></p></td>
 <td><p>Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.store.html#module-acquaint.store" title="acquaint.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.store.html#module-acquaint.store" title="acquaint.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Where records live and how code reaches them: the data root, <a class="reference internal" href="#acquaint.Store" title="acquaint.Store"><code class="xref py py-class docutils literal notranslate"><span class="pre">Store</span></code></a> and <a class="reference internal" href="#acquaint.Entity" title="acquaint.Entity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Entity</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.sync.html#module-acquaint.sync" title="acquaint.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.sync.html#module-acquaint.sync" title="acquaint.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a></p></td>
 <td><p>Private-repository sync for the data root: create the repository private, refuse anything else, guard every push.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="acquaint.tools.html#module-acquaint.tools" title="acquaint.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.tools.html#module-acquaint.tools" title="acquaint.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="acquaint.trust.html#module-acquaint.trust" title="acquaint.trust"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trust</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="acquaint.trust.html#module-acquaint.trust" title="acquaint.trust"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trust</span></code></a></p></td>
 <td><p>The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier is in force.</p></td>
 </tr>
 </tbody>
@@ -900,7 +904,7 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b345ff55"></script>
+      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-01 15:29 UTC from 459557e (main) · acquaint 0.0.43. Details: build_info.json
+> built 2026-12-01 15:49 UTC from d8136af (main) · acquaint 0.0.44. Details: build_info.json
 
 # index.html.md
 
@@ -60,7 +60,8 @@ The same thirty-two functions are the Python API (`acquaint.tools`), the CLI, an
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `who NAME [-f FIELD] [-b]` (`self` names the one person marked `operator: true` in its PROFILE.md frontmatter, for commands that take a name; the ones that rewrite or remove a record need the exact id)                                                                                                                                                                                                                                          | one field (`email`, `aka`, `label`, `tier`, any frontmatter key, a dotted `clear` fact such as `name.full`), the identity block, or the whole entry file; lists candidates instead of guessing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `resolve HANDLE`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `github:octocat`, `email:…` → the person, with the evidence; a handle without its platform, a match by name only, or an inactive identity is reported, never acted on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `check TEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                       | before publishing: one person written as two (“Ada or Lovelace”), shared names, unknown names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `check TEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                       | before publishing: one person written as two (“Ada or Lovelace”), shared names, unknown names, and the literal value of a fact a public reader may not have (`facts_leaked`: field and label, never the value)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `fact ENTITY FIELD [--purpose WHY --ref REF --audience JSON --caller WHO --confirmed-by-operator]`                                                                                                                                                                                                                                                                                                                                                 | one field of `facts.yaml` held to the audience: `clear` always, `green` for an audience cleared for it, `amber` with a purpose and an `open` audience (or the operator’s own confirmation), `red` never here; a seal refuses every label; `--confirmed-by-operator` (the operator’s own word, and `--caller`, are not offered to an MCP client) stands in for the clearance, never for the purpose; no `--ref`/`--audience` means public. Refusals say what would unlock; `amber`/`red` reads are logged to `reads.jsonl` without the value                                                                                                                                                                                                                                                                                                             |
 | `reach PERSON [--purpose --urgency --project --message-type --topic]`                                                                                                                                                                                                                                                                                                                                                                              | ordered channels: the person’s own rules > the operator’s rules > project norms > observed habits > defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `brief PERSON [--purpose --project --ref CONVERSATION | --audience-json - | FILE]`                                                                                                                                                                                                                                                                                                                                                                 | card, writing style, views, reach, project norms, recent observations, reminders, and what is **not** known; with `--ref` (correspond is asked who can read it; unknown is public) or an audience record, it opens with the ceiling, the records and terms not to identify, how many lines were withheld (never their text), and what they were already told                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `remember ENTITY TEXT [--source --kind --disclosed --reactivate]`                                                                                                                                                                                                                                                                                                                                                                                  | append a dated, sourced observation (or identity, preference, view, rule); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -845,6 +846,58 @@ The tombstone matching any of these identifiers, if such an entity was forgotten
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/acquaint.factread.html.md
+
+# acquaint.factread
+
+Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).
+
+[`read_fact()`](_autosummary/acquaint.factread.html.md#acquaint.factread.read_fact) answers for one field of an entity’s `facts.yaml`, given the least
+clearance among the readers of whatever is being written (computed by
+`acquaint.brief.audience_clearance()`; an unknown audience is public, so `clear`):
+
+- A **seal** (a reader the record is sealed from) refuses every label.
+- `clear` otherwise always returns.
+- `green` returns for a clearance of `green` or better (an audience at `involved` or above).
+- `amber` returns with a `purpose` and a clearance of `amber` or better.
+- `confirmed_by_operator` (the operator’s own word for this read, a CLI flag no MCP client
+  can pass) stands in for the clearance of `green` and `amber`, never for the purpose.
+- `red` returns only to a caller listed in `red_callers` and never when the text is
+  `outgoing` (the default: fail closed).
+
+`amber` and `red` reads, granted or refused (and probes of such a field that is not
+current), add one line to the entity’s `reads.jsonl`: when, caller, field, purpose,
+audience, clearance, confirmation, result. Never the value; one read is one line.
+
+[`leaked_facts()`](_autosummary/acquaint.factread.html.md#acquaint.factread.leaked_facts) is the gate’s half: which `amber` and `red` facts have their
+literal value in a draft though the audience may not have them. It reads the raw file, so a
+fact that is expired, proposed, unsourced or in a file with an error is still guarded.
+
+### Functions
+
+| [`leaked_facts`](_autosummary/acquaint.factread.html.md#acquaint.factread.leaked_facts)(store, text, \*[, ...])    | `[{"entity", "field", "label"}]` for each `amber` (above `least_clearance`) or `red` fact whose value is written out in `text`, in any formatting; never the value.   |
+|------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`read_fact`](_autosummary/acquaint.factread.html.md#acquaint.factread.read_fact)(store, ref, field, \*[, ...]) | `{ok: True, value, label, source, recorded, stale?}` or `{ok: False, refused, unlock}` (or `missing`) for one fact of the entity at store key or ref `ref`.           |
+
+### acquaint.factread.leaked_facts(store, text, , least_clearance='clear', today=None)
+
+`[{"entity", "field", "label"}]` for each `amber` (above `least_clearance`) or `red` fact whose value is written out in `text`, in any formatting; never the value.
+
+Every fact in the file counts, whatever its status, dates or lint; an unknown label is
+read as red; a `facts.yaml` that cannot be parsed is reported as a red finding on its
+entity (the gate cannot say it is clean).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.factread.read_fact(store, ref, field, , least_clearance='clear', ceiling='world-readable', sealed=False, purpose='', caller='', confirmed_by_operator=False, red_callers=(), outgoing=True, today=None)
+
+`{ok: True, value, label, source, recorded, stale?}` or `{ok: False, refused, unlock}` (or `missing`) for one fact of the entity at store key or ref `ref`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+
 # _autosummary/acquaint.facts.html.md
 
 # acquaint.facts
@@ -893,11 +946,12 @@ duplicated, is not `current` or is outside its `valid_from`/`valid_to` is never 
 
 ### Functions
 
-| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                  |
-|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])         | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact). |
-| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                 | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                       |
-| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)               | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                       |
+| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                    |
+|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`current_facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.current_facts)(entity, today)                  | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error. |
+| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])         | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).   |
+| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                 | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                         |
+| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)               | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                         |
 
 ### acquaint.facts.OPEN_LABELS *= ('clear',)*
 
@@ -909,6 +963,13 @@ Labels a fact may be read at without knowing who reads it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.facts.current_facts(entity, today)
+
+The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### acquaint.facts.fact_value(entity, name, , today=None)
 
@@ -960,7 +1021,7 @@ files (a `dol` files store by default).
 
 | [`brief`](_autosummary/acquaint.html.md#acquaint.brief)(person, \*[, purpose, project, ref, ...])    | Everything to know before writing to someone: card, writing style, reach, project norms, recent observations, gaps.                                                                                                                                                                                                                      |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check`](_autosummary/acquaint.html.md#acquaint.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.                                                                                                                                                                                                              |
+| [`check`](_autosummary/acquaint.html.md#acquaint.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).                                                                                             |
 | [`data_dir`](_autosummary/acquaint.html.md#acquaint.data_dir)([data_dir])                               | The data root: the argument, else `$ACQUAINT_DATA_DIR`, else `data_dir` in config.toml, else `~/.local/share/acquaint`.                                                                                                                                                                                                                  |
 | [`disclosure`](_autosummary/acquaint.html.md#acquaint.disclosure)(people, \*[, projects, audience, ...])  | Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps. |
 | [`forget`](_autosummary/acquaint.html.md#acquaint.forget)(entity, \*[, confirm, data_dir])            | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                  |
@@ -1207,7 +1268,7 @@ Everything to know before writing to someone: card, writing style, reach, projec
 
 ### acquaint.check(text, , data_dir=None)
 
-Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.
+Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1349,6 +1410,7 @@ candidates and `ok: false`.
 | [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)       | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
 | [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)     | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
 | [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)           | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
+| [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)   | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
 | [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)         | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
 | [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)       | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
 | [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)             | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
@@ -2944,10 +3006,11 @@ with a [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store).
 | [`ask_add`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_add)(entity, ask, \*, sender, to, ref, at)      | Add an open row to the asks ledger: `ask` (25 words or fewer, a gist, never message text) made by `sender` to `to` ("me" is the operator) in conversation `ref` at `at` (the message time, ISO 8601 with its offset).                                                                                                                                                                                                                                                                                                                                                                                                                       |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ask_confirm`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_confirm)(entity, ask_id, \*, anchor[, ...])     | Confirm an agent's proposed row after reading the message it came from (`anchor`: that message's time or permalink).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [`fact`](_autosummary/acquaint.tools.html.md#acquaint.tools.fact)(person, field, \*[, purpose, ref, ...])       | One fact of a person (`name.full`, `phone.mobile`) for the audience of what is being written: `clear` always; `green` for an audience cleared for it; `amber` with a `purpose` and an audience at `open` (or `confirmed_by_operator`, the operator's own word); `red` never here (it is read on the operator's own surface).                                                                                                                                                                                                                                                                                                                |
 | [`ask_settle`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_settle)(entity, ask_id, \*, state, anchor)      | Change a row's state (open, answered, declined, withdrawn, superseded) with the anchor of the message that shows it (an ISO time or a permalink); refused without an anchor, and on a proposal.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [`asks`](_autosummary/acquaint.tools.html.md#acquaint.tools.asks)(entity, \*[, on, open_only, ref, ...])        | The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`brief`](_autosummary/acquaint.tools.html.md#acquaint.tools.brief)(person, \*[, purpose, project, ref, ...])    | Everything to know before writing to someone: card, writing style, reach, project norms, recent observations, gaps.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| [`check`](_autosummary/acquaint.tools.html.md#acquaint.tools.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [`check`](_autosummary/acquaint.tools.html.md#acquaint.tools.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).                                                                                                                                                                                                                                                                                                                                                                                                |
 | [`digest`](_autosummary/acquaint.tools.html.md#acquaint.tools.digest)(entity[, ref, data_dir])                    | The digests of an entity's conversations (notes on what each said, kept in `digests/`) and their watermarks: how far each was processed, per scope (`content`, `style`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`digest_append`](_autosummary/acquaint.tools.html.md#acquaint.tools.digest_append)(entity, ref, \*, heading, rows)      | Add a dated batch to a digest: a `### <heading>` block (e.g. the date range) at the end of each section named in `rows`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`digest_mark`](_autosummary/acquaint.tools.html.md#acquaint.tools.digest_mark)(entity, ref, \*[, through, ...])       | Record that a conversation has been processed through `through` (the ISO time of the last message processed), for `scope` (`content` or `style`), and/or that it was last read at `checked` (ISO time; a quiet channel has no new message, so `through` cannot say it was looked at).                                                                                                                                                                                                                                                                                                                                                       |
@@ -2986,14 +3049,14 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 An expected failure with a message meant for the person or agent that asked.
 
-### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'forget': 'destructive', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
+### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
 
 What each tool changes, for surfaces that must decide what to expose or confirm.
 `read` changes nothing and stays local; `append` adds to a log; `create` adds a
 record; `rewrite` changes existing records; `destructive` removes data;
 `external-read` queries a remote service; `external` acts on one.
 
-### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function ask_settle>, <function ask_confirm>, <function said>, <function said_add>, <function said_correct>, <function pack>]*
+### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function ask_settle>, <function ask_confirm>, <function said>, <function said_add>, <function said_correct>, <function pack>]*
 
 Every tool, in the order surfaces list them.
 
@@ -3034,7 +3097,7 @@ Everything to know before writing to someone: card, writing style, reach, projec
 
 ### acquaint.tools.check(text, , data_dir=None)
 
-Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names.
+Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3077,6 +3140,13 @@ Record a sweep of a channel (`slack`, `whatsapp`, …): stamp `checked` (ISO tim
 ### acquaint.tools.disclosure(people, , projects=None, audience=None, today=None, data_dir=None)
 
 Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps. `projects` limits the records to those plus people. Reads only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.fact(person, field, , purpose='', ref=None, audience=None, caller='', confirmed_by_operator=False, data_dir=None)
+
+One fact of a person (`name.full`, `phone.mobile`) for the audience of what is being written: `clear` always; `green` for an audience cleared for it; `amber` with a `purpose` and an audience at `open` (or `confirmed_by_operator`, the operator’s own word); `red` never here (it is read on the operator’s own surface). With neither `ref` nor `audience` the audience is public. An `amber` or `red` read, granted or refused, is logged without the value. Returns `{ok, value, label, source, recorded}` or `{ok: false, refused, unlock}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3427,18 +3497,16 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-01 15:29 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/459557e0d1151e986634fce2ef26f64abc001f95"><code>459557e</code></a> on branch <code>main</code>, for **acquaint 0.0.43** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 15:49 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/d8136af9d01e810f1f683f1a51171a2ec26e185e"><code>d8136af</code></a> on branch <code>main</code>, for **acquaint 0.0.44** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.43) is behind the latest release on PyPI (0.0.44): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/459557e0d1151e986634fce2ef26f64abc001f95"><code>459557e0d1151e986634fce2ef26f64abc001f95</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/d8136af9d01e810f1f683f1a51171a2ec26e185e"><code>d8136af9d01e810f1f683f1a51171a2ec26e185e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3449,9 +3517,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46679291910">46679291910</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46683220298">46683220298</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>459557e0d1151e986634fce2ef26f64abc001f95</code> (in the history of the built commit) |
+| Event commit | <code>d8136af9d01e810f1f683f1a51171a2ec26e185e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3476,13 +3544,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.44/">0.0.44</a>, newer than the documented version (0.0.43).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.44/">0.0.44</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 459557e0d1151e986634fce2ef26f64abc001f95
+git checkout d8136af9d01e810f1f683f1a51171a2ec26e185e
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

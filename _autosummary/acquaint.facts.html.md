@@ -44,11 +44,12 @@ duplicated, is not `current` or is outside its `valid_from`/`valid_to` is never 
 
 ### Functions
 
-| [`brief_lines`](#acquaint.facts.brief_lines)(entity, \*, max_chars[, today])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                  |
-|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`fact_value`](#acquaint.facts.fact_value)(entity, name, \*[, today])         | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact). |
-| [`facts`](#acquaint.facts.facts)(entity)                                 | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                       |
-| [`facts_problems`](#acquaint.facts.facts_problems)(text, \*, today)               | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                       |
+| [`brief_lines`](#acquaint.facts.brief_lines)(entity, \*, max_chars[, today])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                    |
+|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`current_facts`](#acquaint.facts.current_facts)(entity, today)                  | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error. |
+| [`fact_value`](#acquaint.facts.fact_value)(entity, name, \*[, today])         | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).   |
+| [`facts`](#acquaint.facts.facts)(entity)                                 | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                         |
+| [`facts_problems`](#acquaint.facts.facts_problems)(text, \*, today)               | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                         |
 
 ### acquaint.facts.OPEN_LABELS *= ('clear',)*
 
@@ -60,6 +61,13 @@ Labels a fact may be read at without knowing who reads it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.facts.current_facts(entity, today)
+
+The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### acquaint.facts.fact_value(entity, name, , today=None)
 

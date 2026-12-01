@@ -15,6 +15,7 @@ acquaint.facts
    .. autosummary::
    
       brief_lines
+      current_facts
       fact_value
       facts
       facts_problems

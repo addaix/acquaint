@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="plum" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>acquaint.factread - acquaint</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="acquaint.facts" href="acquaint.facts.html" /><link rel="prev" title="acquaint.edit" href="acquaint.edit.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="acquaint.factread"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="acquaint.factread.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>acquaint</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/acquaint" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="acquaint.html">acquaint</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="acquaint.asks.html">acquaint.asks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">acquaint.factread</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.meta.html">acquaint.meta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.pack.html">acquaint.pack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.records.html">acquaint.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.refresh.html">acquaint.refresh</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.render.html">acquaint.render</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.resources.html">acquaint.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.store.html">acquaint.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.sync.html">acquaint.sync</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.tools.html">acquaint.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.trust.html">acquaint.trust</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#acquaint.factread.leaked_facts"><code class="docutils literal notranslate"><span class="pre">leaked_facts()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.factread.read_fact"><code class="docutils literal notranslate"><span class="pre">read_fact()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">acquaint</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="acquaint.html"><span itemprop="name">acquaint</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">acquaint.factread</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-acquaint.factread">
+<span id="acquaint-factread"></span><h1>acquaint.factread<a class="headerlink" href="#module-acquaint.factread" title="Link to this heading">#</a></h1>
+<p>Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).</p>
+<p><a class="reference internal" href="#acquaint.factread.read_fact" title="acquaint.factread.read_fact"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_fact()</span></code></a> answers for one field of an entity’s <code class="docutils literal notranslate"><span class="pre">facts.yaml</span></code>, given the least
+clearance among the readers of whatever is being written (computed by
+<code class="xref py py-func docutils literal notranslate"><span class="pre">acquaint.brief.audience_clearance()</span></code>; an unknown audience is public, so <code class="docutils literal notranslate"><span class="pre">clear</span></code>):</p>
+<ul class="simple">
+<li><p>A <strong>seal</strong> (a reader the record is sealed from) refuses every label.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">clear</span></code> otherwise always returns.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">green</span></code> returns for a clearance of <code class="docutils literal notranslate"><span class="pre">green</span></code> or better (an audience at <code class="docutils literal notranslate"><span class="pre">involved</span></code> or above).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">amber</span></code> returns with a <code class="docutils literal notranslate"><span class="pre">purpose</span></code> and a clearance of <code class="docutils literal notranslate"><span class="pre">amber</span></code> or better.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">confirmed_by_operator</span></code> (the operator’s own word for this read, a CLI flag no MCP client
+can pass) stands in for the clearance of <code class="docutils literal notranslate"><span class="pre">green</span></code> and <code class="docutils literal notranslate"><span class="pre">amber</span></code>, never for the purpose.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">red</span></code> returns only to a caller listed in <code class="docutils literal notranslate"><span class="pre">red_callers</span></code> and never when the text is
+<code class="docutils literal notranslate"><span class="pre">outgoing</span></code> (the default: fail closed).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">amber</span></code> and <code class="docutils literal notranslate"><span class="pre">red</span></code> reads, granted or refused (and probes of such a field that is not
+current), add one line to the entity’s <code class="docutils literal notranslate"><span class="pre">reads.jsonl</span></code>: when, caller, field, purpose,
+audience, clearance, confirmation, result. Never the value; one read is one line.</p>
+<p><a class="reference internal" href="#acquaint.factread.leaked_facts" title="acquaint.factread.leaked_facts"><code class="xref py py-func docutils literal notranslate"><span class="pre">leaked_facts()</span></code></a> is the gate’s half: which <code class="docutils literal notranslate"><span class="pre">amber</span></code> and <code class="docutils literal notranslate"><span class="pre">red</span></code> facts have their
+literal value in a draft though the audience may not have them. It reads the raw file, so a
+fact that is expired, proposed, unsourced or in a file with an error is still guarded.</p>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.factread.leaked_facts" title="acquaint.factread.leaked_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">leaked_facts</span></code></a>(store, text, *[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[{&quot;entity&quot;,</span> <span class="pre">&quot;field&quot;,</span> <span class="pre">&quot;label&quot;}]</span></code> for each <code class="docutils literal notranslate"><span class="pre">amber</span></code> (above <code class="docutils literal notranslate"><span class="pre">least_clearance</span></code>) or <code class="docutils literal notranslate"><span class="pre">red</span></code> fact whose value is written out in <code class="docutils literal notranslate"><span class="pre">text</span></code>, in any formatting; never the value.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.factread.read_fact" title="acquaint.factread.read_fact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_fact</span></code></a>(store, ref, field, *[, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{ok:</span> <span class="pre">True,</span> <span class="pre">value,</span> <span class="pre">label,</span> <span class="pre">source,</span> <span class="pre">recorded,</span> <span class="pre">stale?}</span></code> or <code class="docutils literal notranslate"><span class="pre">{ok:</span> <span class="pre">False,</span> <span class="pre">refused,</span> <span class="pre">unlock}</span></code> (or <code class="docutils literal notranslate"><span class="pre">missing</span></code>) for one fact of the entity at store key or ref <code class="docutils literal notranslate"><span class="pre">ref</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.factread.leaked_facts">
+<span class="sig-prename descclassname"><span class="pre">acquaint.factread.</span></span><span class="sig-name descname"><span class="pre">leaked_facts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">least_clearance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'clear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/factread.html#leaked_facts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.factread.leaked_facts" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">[{&quot;entity&quot;,</span> <span class="pre">&quot;field&quot;,</span> <span class="pre">&quot;label&quot;}]</span></code> for each <code class="docutils literal notranslate"><span class="pre">amber</span></code> (above <code class="docutils literal notranslate"><span class="pre">least_clearance</span></code>) or <code class="docutils literal notranslate"><span class="pre">red</span></code> fact whose value is written out in <code class="docutils literal notranslate"><span class="pre">text</span></code>, in any formatting; never the value.</p>
+<p>Every fact in the file counts, whatever its status, dates or lint; an unknown label is
+read as red; a <code class="docutils literal notranslate"><span class="pre">facts.yaml</span></code> that cannot be parsed is reported as a red finding on its
+entity (the gate cannot say it is clean).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.factread.read_fact">
+<span class="sig-prename descclassname"><span class="pre">acquaint.factread.</span></span><span class="sig-name descname"><span class="pre">read_fact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">least_clearance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'clear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ceiling</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'world-readable'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sealed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">purpose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">confirmed_by_operator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">red_callers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outgoing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/factread.html#read_fact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.factread.read_fact" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{ok:</span> <span class="pre">True,</span> <span class="pre">value,</span> <span class="pre">label,</span> <span class="pre">source,</span> <span class="pre">recorded,</span> <span class="pre">stale?}</span></code> or <code class="docutils literal notranslate"><span class="pre">{ok:</span> <span class="pre">False,</span> <span class="pre">refused,</span> <span class="pre">unlock}</span></code> (or <code class="docutils literal notranslate"><span class="pre">missing</span></code>) for one fact of the entity at store key or ref <code class="docutils literal notranslate"><span class="pre">ref</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="acquaint.edit.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">acquaint.edit</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="acquaint.facts.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">acquaint.facts</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/acquaint" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

@@ -17,6 +17,7 @@ acquaint.tools
    
       ask_add
       ask_confirm
+      fact
       ask_settle
       asks
       brief

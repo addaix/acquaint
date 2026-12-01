@@ -1,0 +1,13 @@
+acquaint.factread
+=================
+
+.. automodule:: acquaint.factread
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      leaked_facts
+      read_fact
+   
