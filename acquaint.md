@@ -1,4 +1,4 @@
-> built 2026-12-01 15:13 UTC from 2264215 (main) · acquaint 0.0.41. Details: build_info.json
+> built 2026-12-01 15:23 UTC from fd1f68e (main) · acquaint 0.0.42. Details: build_info.json
 
 # index.html.md
 
@@ -30,6 +30,8 @@ The test for every line: would it survive being handed to the person it is about
 ## Where the data lives
 
 The data root is the first of: the `data_dir` argument, `$ACQUAINT_DATA_DIR`, `data_dir` in `~/.config/acquaint/config.toml`, `~/.local/share/acquaint`.
+
+`self = "ada-lovelace"` in the same config file anchors who the operator is **outside** the shared data: a commit to the data repository that moves `operator: true` to another person cannot move `self`, and `lint` reports a marker on anyone else as an error. Without it, the one record marked `operator: true` is the operator’s.
 
 ```default
 POLICY.md                       what may be recorded
@@ -978,9 +980,9 @@ files (a `dol` files store by default).
 
 ### Classes
 
-| [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity)(store, key)       | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
-|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| [`Store`](_autosummary/acquaint.html.md#acquaint.Store)([data_dir, files]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
+| [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity)(store, key)                | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
+|------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| [`Store`](_autosummary/acquaint.html.md#acquaint.Store)([data_dir, files, self_id]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
 
 ### Exceptions
 
@@ -1087,7 +1089,7 @@ A file’s text, or `default` when the file does not exist.
 * **Type:**
   Disclosure tiers from `trust.yaml`
 
-### *class* acquaint.Store(data_dir=None, , files=None)
+### *class* acquaint.Store(data_dir=None, , files=None, self_id=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -1106,6 +1108,13 @@ Every file under the entity’s folder, hidden ones included.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### anchored_operator()
+
+The key `self_id` names (an id or a key), or `None` without an anchor; raises when it names no person.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### append_text(key, name, text)
 
@@ -1160,12 +1169,34 @@ Move an entity’s whole folder to a new key (hidden files included).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### operator_key()
+
+The operator’s own record: the anchor outside the store when there is one, else the one record marked `operator: true`.
+
+Raises an [`AcquaintError`](_autosummary/acquaint.html.md#acquaint.AcquaintError) that says why when there is none, when several are
+marked, or when a record that cannot be read might be the marked one.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### operator_scan()
+
+`(marked, unreadable)` person keys: the records marked `operator: true`, and those whose frontmatter does not parse (one might be the marked one).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### self_id
+
+Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
+config, or this argument): a marker in the repository cannot move it.
 
 ### acquaint.brief(person, , purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
@@ -2423,9 +2454,9 @@ capitalised folder, a linked folder, `profile.md`) are listed by [`Store.misname
 
 ### Classes
 
-| [`Entity`](_autosummary/acquaint.store.html.md#acquaint.store.Entity)(store, key)       | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
-|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)([data_dir, files]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
+| [`Entity`](_autosummary/acquaint.store.html.md#acquaint.store.Entity)(store, key)                | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
+|------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)([data_dir, files, self_id]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
 
 ### Exceptions
 
@@ -2539,7 +2570,7 @@ see [`kind_dir()`](_autosummary/acquaint.store.html.md#acquaint.store.kind_dir).
 * **Type:**
   The kinds that ship, singular -> folder. The vocabulary is open
 
-### *class* acquaint.store.Store(data_dir=None, , files=None)
+### *class* acquaint.store.Store(data_dir=None, , files=None, self_id=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -2558,6 +2589,13 @@ Every file under the entity’s folder, hidden ones included.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### anchored_operator()
+
+The key `self_id` names (an id or a key), or `None` without an anchor; raises when it names no person.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### append_text(key, name, text)
 
@@ -2612,12 +2650,34 @@ Move an entity’s whole folder to a new key (hidden files included).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### operator_key()
+
+The operator’s own record: the anchor outside the store when there is one, else the one record marked `operator: true`.
+
+Raises an [`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError) that says why when there is none, when several are
+marked, or when a record that cannot be read might be the marked one.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### operator_scan()
+
+`(marked, unreadable)` person keys: the records marked `operator: true`, and those whose frontmatter does not parse (one might be the marked one).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### self_id
+
+Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
+config, or this argument): a marker in the repository cannot move it.
 
 ### acquaint.store.UNREADABLE *= '�'*
 
@@ -3367,7 +3427,7 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-01 15:13 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/226421595aebd5eb473566c5df196436233500c0"><code>2264215</code></a> on branch <code>main</code>, for **acquaint 0.0.41** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 15:23 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/fd1f68ec5162b4bd59969da1752b1377f75de2ff"><code>fd1f68e</code></a> on branch <code>main</code>, for **acquaint 0.0.42** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3376,7 +3436,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/226421595aebd5eb473566c5df196436233500c0"><code>226421595aebd5eb473566c5df196436233500c0</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/fd1f68ec5162b4bd59969da1752b1377f75de2ff"><code>fd1f68ec5162b4bd59969da1752b1377f75de2ff</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3387,9 +3447,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46676171868">46676171868</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46678058874">46678058874</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>226421595aebd5eb473566c5df196436233500c0</code> (in the history of the built commit) |
+| Event commit | <code>fd1f68ec5162b4bd59969da1752b1377f75de2ff</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3414,13 +3474,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.41/">0.0.41</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.42/">0.0.42</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 226421595aebd5eb473566c5df196436233500c0
+git checkout fd1f68ec5162b4bd59969da1752b1377f75de2ff
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

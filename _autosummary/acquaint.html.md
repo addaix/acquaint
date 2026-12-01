@@ -44,9 +44,9 @@ files (a `dol` files store by default).
 
 ### Classes
 
-| [`Entity`](#acquaint.Entity)(store, key)       | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
-|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
-| [`Store`](#acquaint.Store)([data_dir, files]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
+| [`Entity`](#acquaint.Entity)(store, key)                | One person, project, org or group: a mapping of its files (relative names to text), plus parsed views of them.   |
+|------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| [`Store`](#acquaint.Store)([data_dir, files, self_id]) | `MutableMapping[str, Entity]` over one folder per entity, keyed `"<kind dir>/<slug>"`.                           |
 
 ### Exceptions
 
@@ -153,7 +153,7 @@ A file’s text, or `default` when the file does not exist.
 * **Type:**
   Disclosure tiers from `trust.yaml`
 
-### *class* acquaint.Store(data_dir=None, , files=None)
+### *class* acquaint.Store(data_dir=None, , files=None, self_id=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -172,6 +172,13 @@ Every file under the entity’s folder, hidden ones included.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### anchored_operator()
+
+The key `self_id` names (an id or a key), or `None` without an anchor; raises when it names no person.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### append_text(key, name, text)
 
@@ -226,12 +233,34 @@ Move an entity’s whole folder to a new key (hidden files included).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### operator_key()
+
+The operator’s own record: the anchor outside the store when there is one, else the one record marked `operator: true`.
+
+Raises an [`AcquaintError`](#acquaint.AcquaintError) that says why when there is none, when several are
+marked, or when a record that cannot be read might be the marked one.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### operator_scan()
+
+`(marked, unreadable)` person keys: the records marked `operator: true`, and those whose frontmatter does not parse (one might be the marked one).
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### self_id
+
+Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
+config, or this argument): a marker in the repository cannot move it.
 
 ### acquaint.brief(person, , purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 

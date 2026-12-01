@@ -157,6 +157,7 @@ data-aria-dark="Switch to auto color mode">
 <section id="where-the-data-lives">
 <h2>Where the data lives<a class="headerlink" href="#where-the-data-lives" title="Link to this heading">#</a></h2>
 <p>The data root is the first of: the <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> argument, <code class="docutils literal notranslate"><span class="pre">$ACQUAINT_DATA_DIR</span></code>, <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> in <code class="docutils literal notranslate"><span class="pre">~/.config/acquaint/config.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">~/.local/share/acquaint</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">self</span> <span class="pre">=</span> <span class="pre">&quot;ada-lovelace&quot;</span></code> in the same config file anchors who the operator is <strong>outside</strong> the shared data: a commit to the data repository that moves <code class="docutils literal notranslate"><span class="pre">operator:</span> <span class="pre">true</span></code> to another person cannot move <code class="docutils literal notranslate"><span class="pre">self</span></code>, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> reports a marker on anyone else as an error. Without it, the one record marked <code class="docutils literal notranslate"><span class="pre">operator:</span> <span class="pre">true</span></code> is the operator’s.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1">POLICY.md                       what may be recorded
 </span><span data-line="2">people/ada-lovelace/
 </span><span data-line="3">  PROFILE.md                    entry file: identity frontmatter + Who · Reach · Write to them · Read them · Don't · Now · More
@@ -355,7 +356,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-01 15:13 UTC from <a href="https://github.com/addaix/acquaint/commit/226421595aebd5eb473566c5df196436233500c0">2264215</a> (main) · acquaint 0.0.41 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-01 15:23 UTC from <a href="https://github.com/addaix/acquaint/commit/fd1f68ec5162b4bd59969da1752b1377f75de2ff">fd1f68e</a> (main) · acquaint 0.0.42 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -390,7 +391,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=20c5f126"></script>
+      <script src="_static/documentation_options.js?v=173d7b4c"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
