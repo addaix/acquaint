@@ -42,6 +42,7 @@ dropped from the file.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, NoReturn
@@ -66,7 +67,6 @@ __all__ = [
     "OPERATOR",
     "SAID_FILE",
     "ask_problems",
-    "asks_shown",
     "confirm_ask",
     "correct_said",
     "find_row",
@@ -76,11 +76,12 @@ __all__ = [
     "new_ask",
     "new_said",
     "open_threads_view",
+    "project_ask",
+    "project_statement",
     "read_asks",
     "read_said",
     "said_to",
     "settle_ask",
-    "statements_shown",
     "store_said",
     "within_audience",
     "write_asks",
@@ -237,7 +238,7 @@ def _ask_shape(row: Mapping) -> str | None:
 
 def _said_shape(row: Mapping) -> str | None:
     lacking = [k for k in ("id", "ref", "at") if not (isinstance(row.get(k), str) and row[k].strip())]
-    if lacking or not _texts(row.get("readers")) or not _texts(row.get("claims")):
+    if lacking or not row.get("readers") or not _texts(row.get("readers")) or not _texts(row.get("claims")):
         return f"{row.get('id', '?')}: id, ref and at must be text, readers and claims lists of text"
     if "rests_on" in row and not _texts(row["rests_on"]) and row["rests_on"] != []:
         return f"{row['id']}: rests_on must be a list of text"
@@ -469,17 +470,38 @@ def _resolve(store: Any, name: str, cache: dict) -> str | None:
     if name not in cache:
         from acquaint.disclosure import person_key
 
-        from acquaint.lookup import resolve_handle
-
         try:
-            key = None if name == OPERATOR else person_key(store, name, handle_prefix=True)
+            key = None if name == OPERATOR else person_key(store, name)
             if key is None and name != OPERATOR and ("@" in name or ":" in name):
-                matches = resolve_handle(store, name)["matches"]  # an address or handle: exactly one record
-                key = matches[0]["key"] if len(matches) == 1 else None
+                key = _identity_index(store, cache).get(_handle_form(name))
             cache[name] = key
-        except Exception:  # an unreadable record must not hide the others
+        except Exception:  # an unreadable record must not hide the others: the reader stays unresolved
             cache[name] = None
     return cache[name]
+
+
+def _handle_form(handle: str) -> tuple[str | None, str]:
+    from acquaint.lookup import normalise_handle
+
+    platform, _, value = handle.partition(":") if ":" in handle else (None, "", handle)
+    platform = platform.lower() if platform else ("email" if "@" in value else None)
+    return platform, normalise_handle(platform, value)
+
+
+def _identity_index(store: Any, cache: dict) -> dict:
+    """``{(platform, handle): record key}`` for every handle exactly one record owns: built once per ``cache``, not once per reader."""
+    if "\0index" not in cache:
+        seen: dict[tuple, set] = {}
+        for key in store:
+            try:
+                identities = Entity(store, key).identities
+            except Exception:  # one unreadable record must not hide the others
+                continue
+            for identity in identities:
+                platform = str(identity.get("platform", "")).lower()
+                seen.setdefault((platform, _handle_form(f"{platform}:{identity.get('value', '')}")[1]), set()).add(key)
+        cache["\0index"] = {form: next(iter(keys)) for form, keys in seen.items() if len(keys) == 1}
+    return cache["\0index"]
 
 
 def store_said(store: Any, *, unreadable: list[str] | None = None) -> list[dict]:
@@ -518,39 +540,57 @@ def said_to(store: Any, entity: Entity, rows: Sequence[dict] | None = None) -> l
 
 def _normal(text: Any) -> str:
     """Case-, accent- and separator-blind form of a text, for matching names."""
-    import re
     import unicodedata
 
     plain = unicodedata.normalize("NFKD", str(text))
-    plain = "".join(c for c in plain if not unicodedata.combining(c)).casefold()
+    plain = "".join(
+        c for c in plain if not unicodedata.combining(c) and unicodedata.category(c) != "Cf"
+    ).casefold()
     return " ".join(re.sub(r"[-_]+", " ", plain).split())
 
 
+#: A term at least this long (or in a script written without spaces) is matched anywhere in a text, so
+#: "Herons", "HeronCorp" and "#HeronLaunch" name Heron; shorter ones ("H.", "al") only as whole words.
+_SUBSTRING_FROM = 4
+
+
 def mentions(terms: Sequence[str], *texts: Any) -> bool:
-    """Whether any of ``texts`` (strings, or lists of strings) names one of ``terms`` as a whole word, ignoring case, accents, hyphens and underscores.
+    """Whether any of ``texts`` (strings, or lists of strings) names one of ``terms``, ignoring case, accents, hyphens and underscores.
+
+    A term of four characters or more matches anywhere in a text (failing closed); a shorter one only as a whole word.
 
     >>> mentions(["Heron", "H."], "Heron ships in March", ["x"])
     True
     >>> mentions(["H."], "Launch moved to March.")
     False
+    >>> mentions(["Heron"], "#HeronLaunch and Herons")
+    True
     >>> mentions(["the bird project"], "THE-BIRD_project slipped")
     True
     >>> mentions(["José"], "ask jose")
     True
+    >>> mentions(["苍鹭"], "关于苍鹭项目")
+    True
     """
-    import re
-
     flat = [t for x in texts for t in (x if isinstance(x, (list, tuple)) else [x])]
     haystack = _normal(" ".join(map(str, flat)))
-    return any(
-        re.search(rf"(?<!\w){re.escape(n)}(?!\w)", haystack)
-        for t in terms
-        if (n := _normal(t))
-    )
+    for term in terms:
+        if not (n := _normal(term)):
+            continue
+        spaceless = any(ord(c) > 0x2E7F for c in n)  # CJK, kana, Hangul, Thai ...: no word boundaries
+        if len(n) >= _SUBSTRING_FROM or spaceless:
+            if n in haystack:
+                return True
+        elif re.search(rf"(?<!\w){re.escape(n)}(?!\w)", haystack):
+            return True
+    return False
 
 
 #: What a brief or pack knows about the audience it must stay within (see ``compose_brief``'s ``register_context``).
 Audience = Mapping[str, Any]
+
+
+_TAG_RE = re.compile(r"\[\s*(label|sealed[-_ ]?from)\b", re.IGNORECASE)
 
 
 def within_audience(
@@ -559,47 +599,58 @@ def within_audience(
     context: Audience,
     *,
     readers_of: Callable[[dict], Sequence[str]],
-    shown: Callable[[dict], Sequence[Any]],
+    project: Callable[[dict], dict],
 ) -> tuple[list[dict], int]:
-    """``(kept, left_out)``: the rows a drafter writing for this audience may be handed.
+    """``(shown, left_out)``: the rows (as ``project(row)``, an explicit allowlist of fields) a drafter writing for this audience may be handed.
 
-    A row is kept only if (1) it was said in this very conversation (``row["ref"]`` is
-    the context's ``ref``: everyone there saw it), or the audience is complete and every
-    reader of the row is one of the audience's readers (nobody else was told, and nobody
-    outside the audience is named); and (2) nothing it shows (``shown(row)``: its
-    conversation, readers, gists, what it rests on, correction notes) names a record the ceiling
-    says not to identify, or carries a label or seal tag. Everything else is left out,
-    and the caller counts it.
+    A row is shown only if (1) the audience is complete (a named list of everyone who
+    will read it) and **everyone in the audience was a reader of the row**: the row was told
+    to all of them already, so nobody learns it from the draft. A row told to fewer people,
+    or to people who are not all resolvable to records, or with no reader, is left out; the
+    conversation it was said in does not count (a thread gains readers, a mailbox is
+    everyone's). And (2) nothing it shows names a record the ceiling says not to identify
+    or carries a label or seal tag. The caller counts what is left out.
     """
     terms, audience, cache = context.get("terms", []), set(context.get("reader_keys", [])), {}
-    kept = []
+    shown = []
     for row in rows:
-        same_place = row.get("ref") == context.get("ref")
         keys = row.get("reader_keys")
         if keys is None:
-            keys = [_resolve(store, r, cache) for r in readers_of(row)]
-        inside = bool(context.get("complete")) and all(k is not None and k in audience for k in keys)
-        text = list(shown(row))
-        tagged = any("[label:" in str(t) or "[sealed-from:" in str(t) for t in text)
-        if (same_place or inside) and not tagged and not mentions(terms, *text):
-            kept.append(row)
-    return kept, len(rows) - len(kept)
+            keys = [_resolve(store, r, cache) for r in readers_of(row) if r != OPERATOR]
+        told = {k for k in keys if k is not None}
+        everyone_told = bool(context.get("complete")) and bool(audience) and audience <= told
+        view = project(row)
+        flat = [v for value in view.values() for v in (value if isinstance(value, (list, tuple)) else [value])]
+        flat += [x for v in flat if isinstance(v, Mapping) for x in v.values()]
+        if everyone_told and not any(_TAG_RE.search(str(v)) for v in flat) and not mentions(terms, *flat):
+            shown.append(view)
+    return shown, len(rows) - len(shown)
 
 
-def statements_shown(row: Mapping) -> list[Any]:
-    """Everything of a register row that a brief or pack prints."""
-    return [
-        row.get("ref", ""),
-        row.get("readers", []),
-        row.get("claims", []),
-        row.get("rests_on", []),
-        [c.get("note", "") for c in row.get("corrections", []) if isinstance(c, Mapping)],
-    ]
+def project_statement(row: Mapping) -> dict:
+    """The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown)."""
+    return {
+        "id": row["id"],
+        "at": row["at"],
+        "ref": row["ref"],
+        "readers": list(row["readers"]),
+        "claims": list(row["claims"]),
+        "rests_on": list(row.get("rests_on", [])),
+        "corrections": [
+            {"recorded": str(c.get("recorded", "")), "note": str(c.get("note", ""))}
+            for c in row.get("corrections", [])
+            if isinstance(c, Mapping)
+        ],
+    }
 
 
-def asks_shown(row: Mapping) -> list[Any]:
-    """Everything of an ask row that a pack prints."""
-    return [row.get("ref", ""), row.get("from", ""), row.get("to", ""), row.get("ask", ""), row.get("thread", "")]
+def project_ask(row: Mapping) -> dict:
+    """The fields of an ask row a pack may print, and nothing else (what is checked is what is shown)."""
+    return {
+        k: row[k]
+        for k in ("id", "kind", "from", "to", "ref", "at", "ask", "state", "next", "thread")
+        if k in row
+    }
 
 
 # ---------------------------------------------------------------------------- lint
@@ -607,8 +658,6 @@ def asks_shown(row: Mapping) -> list[Any]:
 
 def _newest_item(body: str) -> datetime | None:
     """The newest ``[at: …]`` anchor of the digest's items (a comment or a code fence does not count)."""
-    import re
-
     found = []
     for _, _, item in sectioned_items(blank_frontmatter(body)):
         for raw in re.findall(r"\[at:\s*([^\]]+?)\s*\]", item):

@@ -70,7 +70,7 @@ acquaint ask-add <id> "<ask>" --sender me --to <who> --ref <ref> --at <sent time
 acquaint remember <id> "<what was agreed or sent>" --kind interaction --disclosed <record> --source "<ref> at <time>"   # when it identified records
 ```
 
-(`self` is the record marked `operator: true`; a store with none gets `acquaint said-add <the main reader's id> ...` instead. A statement is shown in a later brief or pack only where its audience may see it: in the conversation it was said in, or to an audience made only of people it was said to. Everything else is counted as withheld.)
+(`self` is the record marked `operator: true`; a store with none gets `acquaint said-add <the main reader's id> ...` instead. A statement or ask is shown in a later brief or pack only to an audience that is named in full and was told it already, every one of them; for a public, group or unknown audience the register is withheld and only counted.)
 
 Last, stamp the sweep: `acquaint digest-sweep <id> <channel> --checked <time of step 1>`.
 

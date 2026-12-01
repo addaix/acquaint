@@ -40,11 +40,11 @@ from pathlib import Path
 from typing import Any
 
 from acquaint.asks import (
-    asks_shown,
     list_asks,
+    project_ask,
+    project_statement,
     read_asks,
     said_to,
-    statements_shown,
     store_said,
     within_audience,
 )
@@ -231,7 +231,9 @@ def _render(pack: Mapping) -> str:
         )
         lines += [f"  - CORRECTED {c.get('recorded')}: {c.get('note')}" for c in r.get("corrections", []) if isinstance(c, Mapping)]
     if pack["withheld_rows"]:
-        lines.append(f"({pack['withheld_rows']} ask/statement row(s) left out: they name records above the ceiling)")
+        lines.append(
+            f"({pack['withheld_rows']} ask/statement row(s) left out: not told to this whole audience, or naming a record above the ceiling)"
+        )
     dec = pack["decisions"]
     if dec["pointers"] or dec["listed"]:
         lines += ["", f"### Decision records to know ({dec['project']}): newer than the last sweep, or superseded; all live in {', '.join(dec['pointers'])}"]
@@ -316,15 +318,14 @@ def compose_pack(
                 said.append(row)
     context = brief["register_context"]
     parties = lambda r: [p for p in (r["from"], r["to"]) if p != "me"]  # noqa: E731
-    on_me, left_a = within_audience(store, on_me, context, readers_of=parties, shown=asks_shown)
-    on_them, left_b = within_audience(store, on_them, context, readers_of=parties, shown=asks_shown)
-    said, left_c = within_audience(store, said, context, readers_of=lambda r: r["readers"], shown=statements_shown)
+    on_me, left_a = within_audience(store, on_me, context, readers_of=parties, project=project_ask)
+    on_them, left_b = within_audience(store, on_them, context, readers_of=parties, project=project_ask)
+    said, left_c = within_audience(store, said, context, readers_of=lambda r: r["readers"], project=project_statement)
     withheld_rows = left_a + left_b + left_c
     if topic:
         needle = topic.lower()
         said = [r for r in said if any(needle in c.lower() for c in r["claims"])]
     said.sort(key=lambda r: _when(r["at"]) or datetime.max.astimezone())
-    said = [{k: v for k, v in r.items() if k not in ("stored_on", "reader_keys")} for r in said]  # internal locators
 
     since = _last_sweep(store[key])
     decisions = _decisions(

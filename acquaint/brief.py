@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
-from acquaint.asks import said_to, statements_shown, store_said, within_audience
+from acquaint.asks import project_statement, said_to, store_said, within_audience
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
@@ -285,7 +285,8 @@ def _ceiling(
         "warnings": [*warnings, *answer["warnings"]],
         "keep": keep,
         "reader_keys": sorted(readers),
-        "complete": not unlisted,
+        # a register row is shown only to a named audience that lists everyone who will read it
+        "complete": not unlisted and record.get("complete") is True and record.get("scope") == "named",
     }
 
 
@@ -455,7 +456,7 @@ def compose_brief(
             )
         said, left_out = within_audience(
             store, said_to(store, entity, register), context,
-            readers_of=lambda r: r["readers"], shown=statements_shown,
+            readers_of=lambda r: r["readers"], project=project_statement,
         )
         if left_out:
             at_write_time["withheld"].append({"entity": "statements", "count": left_out})
@@ -463,15 +464,7 @@ def compose_brief(
         at_write_time["already_said_older"] = len(said) - len(newest)
         at_write_time["register_context"] = context
         at_write_time["already_said"] = [
-            {
-                "id": r["id"],
-                "at": r["at"],
-                "ref": r["ref"],
-                "claims": r["claims"],
-                "rests_on": r.get("rests_on", []),
-                "corrected": bool(r.get("corrections")),
-            }
-            for r in newest
+            {**r, "corrected": bool(r["corrections"])} for r in newest
         ]
 
     result = {
@@ -518,7 +511,11 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         for row in brief["do_not_identify"]
     ] or ["Nothing above the ceiling."]
     withheld = [
-        f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
+        (
+            f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
+            if row["entity"] == "statements"
+            else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
+        )
         for row in brief["withheld"]
     ] or ["Nothing."]
     already_told = [
@@ -528,11 +525,11 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     already_told += [
         f"- said {row['at']} in {row['ref']} ({row['id']}): {'; '.join(row['claims'])}"
         + (f" (rests on {', '.join(row['rests_on'])})" if row["rests_on"] else "")
-        + (" [corrected since: see `acquaint said`]" if row["corrected"] else "")
+        + "".join(f" [corrected {c['recorded']}: {c['note']}]" for c in row["corrections"])
         for row in brief["already_said"]
     ]
     if brief["already_said_older"]:
-        already_told.append(f"- ({brief['already_said_older']} older statement(s): `acquaint said <id>`)")
+        already_told.append(f"- ({brief['already_said_older']} older statement(s) not listed)")
     already_told = already_told or ["Nothing recorded."]
     return [
         (
