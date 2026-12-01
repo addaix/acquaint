@@ -27,7 +27,7 @@ files (a `dol` files store by default).
 | [`check`](#acquaint.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).                                                                                             |
 | [`data_dir`](#acquaint.data_dir)([data_dir])                               | The data root: the argument, else `$ACQUAINT_DATA_DIR`, else `data_dir` in config.toml, else `~/.local/share/acquaint`.                                                                                                                                                                                                                  |
 | [`disclosure`](#acquaint.disclosure)(people, \*[, projects, audience, ...])  | Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps. |
-| [`forget`](#acquaint.forget)(entity, \*[, confirm, data_dir])            | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                  |
+| [`forget`](#acquaint.forget)(entity, \*[, confirm, data_dir, ...])       | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                  |
 | [`lint`](#acquaint.lint)([entity, data_dir])                           | Check records: every preference, view and rule sourced; tiers, labels and seals set by the operator; nothing POLICY.md forbids; files parse; entry files within budget.                                                                                                                                                                  |
 | [`new`](#acquaint.new)(kind, name, \*[, qualifier, description, ...]) | Create a person, project, org or group from its template (a readable slug id; `qualifier` separates two of the same name).                                                                                                                                                                                                               |
 | [`reach`](#acquaint.reach)(person, \*[, purpose, urgency, ...])         | Ordered channels for reaching someone in a context.                                                                                                                                                                                                                                                                                      |
@@ -299,9 +299,9 @@ Who may be told what, before writing to a set of readers (ids or channel identit
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.forget(entity, , confirm=False, data_dir=None)
+### acquaint.forget(entity, , confirm=False, data_dir=None, assets_dir=None)
 
-Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed.
+Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed. Its asset bytes go too, unless another record’s manifest names the same bytes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -410,6 +410,7 @@ candidates and `ok: false`.
 
 | [`asks`](acquaint.asks.html.md#module-acquaint.asks)           | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
 |--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`assets`](acquaint.assets.html.md#module-acquaint.assets)       | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
 | [`deslop`](acquaint.deslop.html.md#module-acquaint.deslop)       | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
 | [`digests`](acquaint.digests.html.md#module-acquaint.digests)     | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
 | [`edit`](acquaint.edit.html.md#module-acquaint.edit)           | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |

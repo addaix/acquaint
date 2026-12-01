@@ -1,4 +1,4 @@
-> built 2026-12-01 15:49 UTC from d8136af (main) · acquaint 0.0.44. Details: build_info.json
+> built 2026-12-01 15:57 UTC from 4f39adb (main) · acquaint 0.0.45. Details: build_info.json
 
 # index.html.md
 
@@ -62,6 +62,7 @@ The same thirty-two functions are the Python API (`acquaint.tools`), the CLI, an
 | `resolve HANDLE`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `github:octocat`, `email:…` → the person, with the evidence; a handle without its platform, a match by name only, or an inactive identity is reported, never acted on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `check TEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                       | before publishing: one person written as two (“Ada or Lovelace”), shared names, unknown names, and the literal value of a fact a public reader may not have (`facts_leaked`: field and label, never the value)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `fact ENTITY FIELD [--purpose WHY --ref REF --audience JSON --caller WHO --confirmed-by-operator]`                                                                                                                                                                                                                                                                                                                                                 | one field of `facts.yaml` held to the audience: `clear` always, `green` for an audience cleared for it, `amber` with a purpose and an `open` audience (or the operator’s own confirmation), `red` never here; a seal refuses every label; `--confirmed-by-operator` (the operator’s own word, and `--caller`, are not offered to an MCP client) stands in for the clearance, never for the purpose; no `--ref`/`--audience` means public. Refusals say what would unlock; `amber`/`red` reads are logged to `reads.jsonl` without the value                                                                                                                                                                                                                                                                                                             |
+| `asset-add ENTITY ID FILE --kind photo|logo|sound|document|template --label L --source S [--alt --usage --proposed --assets-dir]` · `asset-get ENTITY ID [--variant V --out PATH]` · `asset-ls ENTITY`                                                                                                                                                                                                                                             | pictures, logos, documents and templates: the manifest `assets/manifest.yaml` on the record names each by a stable id and a sha256; the bytes live in a blob store outside the git data root (`assets_dir` in the config, `$ACQUAINT_ASSETS_DIR`, else `~/.local/share/acquaint-assets`; any `MutableMapping[str, bytes]` swaps in). `lint` fails an unlabelled or unsourced entry and a binary committed in an entity folder; `forget` removes the entity’s bytes unless another record names them                                                                                                                                                                                                                                                                                                                                                     |
 | `reach PERSON [--purpose --urgency --project --message-type --topic]`                                                                                                                                                                                                                                                                                                                                                                              | ordered channels: the person’s own rules > the operator’s rules > project norms > observed habits > defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `brief PERSON [--purpose --project --ref CONVERSATION | --audience-json - | FILE]`                                                                                                                                                                                                                                                                                                                                                                 | card, writing style, views, reach, project norms, recent observations, reminders, and what is **not** known; with `--ref` (correspond is asked who can read it; unknown is public) or an audience record, it opens with the ceiling, the records and terms not to identify, how many lines were withheld (never their text), and what they were already told                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `remember ENTITY TEXT [--source --kind --disclosed --reactivate]`                                                                                                                                                                                                                                                                                                                                                                                  | append a dated, sourced observation (or identity, preference, view, rule); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -476,6 +477,115 @@ or carries a label or seal tag. The caller counts what is left out.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+
+# _autosummary/acquaint.assets.html.md
+
+# acquaint.assets
+
+Assets: a record’s pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).
+
+An entity folder may hold `assets/manifest.yaml`:
+
+```yaml
+assets:
+  - id: headshot.square          # the stable key a reader asks for
+    kind: photo                  # photo | logo | sound | document | template
+    label: clear                 # the disclosure label, as for a fact
+    alt: Ada, head and shoulders
+    usage: profile pictures
+    blob: 3f2a...                # sha256 of the bytes in the blob store; or ``url`` for a public one
+    source: operator
+    recorded: 2026-11-09
+    review_by: 2027-05-09        # optional
+    status: current              # current | proposed | retired
+```
+
+The git data repository never holds the bytes (binaries grow history for ever and survive
+deletion in every clone). They live in a blob store keyed by sha256, any
+`MutableMapping[str, bytes]`: by default a `dol` folder named by `assets_dir` (the
+argument, `$ACQUAINT_ASSETS_DIR`, `assets_dir` in the config file, else
+`~/.local/share/acquaint-assets`), refused when inside the data root. An S3 or in-memory
+mapping swaps in without any manifest changing, because a manifest names a hash, not a place.
+
+### Functions
+
+| [`add_asset`](_autosummary/acquaint.assets.html.md#acquaint.assets.add_asset)(store, blobs, ref, asset_id, data, ...)   | Store `data` in `blobs` under its sha256 and write (or replace) the manifest entry `asset_id`; returns the entry.                                                                                                    |
+|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`asset_problems`](_autosummary/acquaint.assets.html.md#acquaint.assets.asset_problems)(text, \*, today)                     | `(severity, rule, message)` for one `assets/manifest.yaml`: shape, ids, kind, exactly one of blob/url, label, source, dates.                                                                                         |
+| [`assets_dir`](_autosummary/acquaint.assets.html.md#acquaint.assets.assets_dir)([path, data_root, from_config])          | The blob folder: the argument, else `$ACQUAINT_ASSETS_DIR`, else `assets_dir` in the config, else `~/.local/share/acquaint-assets`; never inside the data root (or holding it).                                      |
+| [`blob_store`](_autosummary/acquaint.assets.html.md#acquaint.assets.blob_store)([path, data_root])                       | The default blob store: a `dol` folder of bytes named by sha256 (made on first write).                                                                                                                               |
+| [`binary_files`](_autosummary/acquaint.assets.html.md#acquaint.assets.binary_files)(names[, read])                         | The entries of `names` (file names inside an entity folder) that look like binaries: by suffix, or (with `read`, a name -> text function) by a NUL or replacement character in a file that is not a known text type. |
+| [`blobs_of`](_autosummary/acquaint.assets.html.md#acquaint.assets.blobs_of)(store, ref)                                | The valid blob hashes an entity's manifest names, variants included.                                                                                                                                                 |
+| [`get_asset`](_autosummary/acquaint.assets.html.md#acquaint.assets.get_asset)(store, blobs, ref, asset_id, \*[, ...])   | `{"entry", "bytes"}` of an asset by id (`variant` picks one named in the entry's `variants`); a `url` asset has no bytes here.                                                                                       |
+| [`list_assets`](_autosummary/acquaint.assets.html.md#acquaint.assets.list_assets)(store, ref)                             | The manifest entries of an entity (`[]` when it has none or it does not parse; lint says why).                                                                                                                       |
+| [`release_blobs`](_autosummary/acquaint.assets.html.md#acquaint.assets.release_blobs)(store, blobs, hashes, \*[, ...])      | Delete from `blobs` each of `hashes` that no other entity's manifest names; returns those deleted.                                                                                                                   |
+
+### acquaint.assets.add_asset(store, blobs, ref, asset_id, data, , kind, label, source, alt='', usage='', name='', status='current', today=None)
+
+Store `data` in `blobs` under its sha256 and write (or replace) the manifest entry `asset_id`; returns the entry.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.assets.asset_problems(text, , today)
+
+`(severity, rule, message)` for one `assets/manifest.yaml`: shape, ids, kind, exactly one of blob/url, label, source, dates.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.assets.assets_dir(path=None, , data_root=None, from_config=False)
+
+The blob folder: the argument, else `$ACQUAINT_ASSETS_DIR`, else `assets_dir` in the config, else `~/.local/share/acquaint-assets`; never inside the data root (or holding it).
+
+The environment variable and the config must hold absolute paths (`from_config`
+applies that rule to a value given directly, for tests).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### acquaint.assets.binary_files(names, read=None)
+
+The entries of `names` (file names inside an entity folder) that look like binaries: by suffix, or (with `read`, a name -> text function) by a NUL or replacement character in a file that is not a known text type.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.assets.blob_store(path=None, , data_root=None)
+
+The default blob store: a `dol` folder of bytes named by sha256 (made on first write).
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]
+
+### acquaint.assets.blobs_of(store, ref)
+
+The valid blob hashes an entity’s manifest names, variants included.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.assets.get_asset(store, blobs, ref, asset_id, , variant=None)
+
+`{"entry", "bytes"}` of an asset by id (`variant` picks one named in the entry’s `variants`); a `url` asset has no bytes here.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.assets.list_assets(store, ref)
+
+The manifest entries of an entity (`[]` when it has none or it does not parse; lint says why).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.assets.release_blobs(store, blobs, hashes, , keep_for=None)
+
+Delete from `blobs` each of `hashes` that no other entity’s manifest names; returns those deleted.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/acquaint.deslop.html.md
@@ -1024,7 +1134,7 @@ files (a `dol` files store by default).
 | [`check`](_autosummary/acquaint.html.md#acquaint.check)(text, \*[, data_dir])                        | Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).                                                                                             |
 | [`data_dir`](_autosummary/acquaint.html.md#acquaint.data_dir)([data_dir])                               | The data root: the argument, else `$ACQUAINT_DATA_DIR`, else `data_dir` in config.toml, else `~/.local/share/acquaint`.                                                                                                                                                                                                                  |
 | [`disclosure`](_autosummary/acquaint.html.md#acquaint.disclosure)(people, \*[, projects, audience, ...])  | Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps. |
-| [`forget`](_autosummary/acquaint.html.md#acquaint.forget)(entity, \*[, confirm, data_dir])            | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                  |
+| [`forget`](_autosummary/acquaint.html.md#acquaint.forget)(entity, \*[, confirm, data_dir, ...])       | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                  |
 | [`lint`](_autosummary/acquaint.html.md#acquaint.lint)([entity, data_dir])                           | Check records: every preference, view and rule sourced; tiers, labels and seals set by the operator; nothing POLICY.md forbids; files parse; entry files within budget.                                                                                                                                                                  |
 | [`new`](_autosummary/acquaint.html.md#acquaint.new)(kind, name, \*[, qualifier, description, ...]) | Create a person, project, org or group from its template (a readable slug id; `qualifier` separates two of the same name).                                                                                                                                                                                                               |
 | [`reach`](_autosummary/acquaint.html.md#acquaint.reach)(person, \*[, purpose, urgency, ...])         | Ordered channels for reaching someone in a context.                                                                                                                                                                                                                                                                                      |
@@ -1296,9 +1406,9 @@ Who may be told what, before writing to a set of readers (ids or channel identit
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.forget(entity, , confirm=False, data_dir=None)
+### acquaint.forget(entity, , confirm=False, data_dir=None, assets_dir=None)
 
-Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed.
+Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed. Its asset bytes go too, unless another record’s manifest names the same bytes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1407,6 +1517,7 @@ candidates and `ok: false`.
 
 | [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)           | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
 |--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)       | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
 | [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)       | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
 | [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)     | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
 | [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)           | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
@@ -3005,6 +3116,9 @@ with a [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store).
 
 | [`ask_add`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_add)(entity, ask, \*, sender, to, ref, at)      | Add an open row to the asks ledger: `ask` (25 words or fewer, a gist, never message text) made by `sender` to `to` ("me" is the operator) in conversation `ref` at `at` (the message time, ISO 8601 with its offset).                                                                                                                                                                                                                                                                                                                                                                                                                       |
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`asset_add`](_autosummary/acquaint.tools.html.md#acquaint.tools.asset_add)(person, asset_id, file, \*, kind, ...)   | Store a local file in the blob store (outside the data root, by sha256) and write its manifest entry on the record: `id` is the stable key, `kind` photo|logo|sound|document|template, `label` the disclosure label, `source` where it came from.                                                                                                                                                                                                                                                                                                                                                                                           |
+| [`asset_get`](_autosummary/acquaint.tools.html.md#acquaint.tools.asset_get)(person, asset_id, \*[, variant, ...])    | One asset's manifest entry and, with `out`, its bytes written to that path (a `url` asset has none: the entry says where).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`asset_ls`](_autosummary/acquaint.tools.html.md#acquaint.tools.asset_ls)(person, \*[, data_dir])                   | The assets listed on a record's manifest, no bytes: id, kind, label and status for every asset, and the rest (alt, usage, url, source) only for a `clear` one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`ask_confirm`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_confirm)(entity, ask_id, \*, anchor[, ...])     | Confirm an agent's proposed row after reading the message it came from (`anchor`: that message's time or permalink).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`fact`](_autosummary/acquaint.tools.html.md#acquaint.tools.fact)(person, field, \*[, purpose, ref, ...])       | One fact of a person (`name.full`, `phone.mobile`) for the audience of what is being written: `clear` always; `green` for an audience cleared for it; `amber` with a `purpose` and an audience at `open` (or `confirmed_by_operator`, the operator's own word); `red` never here (it is read on the operator's own surface).                                                                                                                                                                                                                                                                                                                |
 | [`ask_settle`](_autosummary/acquaint.tools.html.md#acquaint.tools.ask_settle)(entity, ask_id, \*, state, anchor)      | Change a row's state (open, answered, declined, withdrawn, superseded) with the anchor of the message that shows it (an ISO time or a permalink); refused without an anchor, and on a proposal.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -3017,7 +3131,7 @@ with a [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store).
 | [`digest_new`](_autosummary/acquaint.tools.html.md#acquaint.tools.digest_new)(entity, ref, \*[, archive, data_dir])   | Create the digest of one conversation (`ref`, a correspond reference) for an entity, from the template: Orientation, Takeaways, Themes, Index, Open threads, and an empty watermark.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`digest_sweep`](_autosummary/acquaint.tools.html.md#acquaint.tools.digest_sweep)(entity, channel, \*, checked[, ...])  | Record a sweep of a channel (`slack`, `whatsapp`, ...): stamp `checked` (ISO time with an offset, when the sweep read them) on the digests it read, quiet ones included.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | [`disclosure`](_autosummary/acquaint.tools.html.md#acquaint.tools.disclosure)(people, \*[, projects, audience, ...])  | Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps.                                                                                                                                                                                                                                                                                                    |
-| [`forget`](_autosummary/acquaint.tools.html.md#acquaint.tools.forget)(entity, \*[, confirm, data_dir])            | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| [`forget`](_autosummary/acquaint.tools.html.md#acquaint.tools.forget)(entity, \*[, confirm, data_dir, ...])       | Remove an entity's folder and leave a salted tombstone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [`lint`](_autosummary/acquaint.tools.html.md#acquaint.tools.lint)([entity, data_dir])                           | Check records: every preference, view and rule sourced; tiers, labels and seals set by the operator; nothing POLICY.md forbids; files parse; entry files within budget.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | [`new`](_autosummary/acquaint.tools.html.md#acquaint.tools.new)(kind, name, \*[, qualifier, description, ...]) | Create a person, project, org or group from its template (a readable slug id; `qualifier` separates two of the same name).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [`pack`](_autosummary/acquaint.tools.html.md#acquaint.tools.pack)(person, ref, \*[, purpose, project, ...])     | Everything the composer of ONE reply needs (`cc` and `bcc`: the copies the draft adds, counted in the audience; the pack records a hash of the audience it was built for): today's brief for `person` held to the audience of the conversation `ref`, plus the thread in full and the channel around it since the thread's last message (read through correspond), the open asks in both directions, what the operator already said to these readers (gists, never text), pointers to the decision records of `project` in force, the last message time seen in each conversation (for the send-time check), and what could not be fetched. |
@@ -3049,14 +3163,14 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 An expected failure with a message meant for the person or agent that asked.
 
-### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
+### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'asset_add': 'external', 'asset_get': 'external', 'asset_ls': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
 
 What each tool changes, for surfaces that must decide what to expose or confirm.
 `read` changes nothing and stays local; `append` adds to a log; `create` adds a
 record; `rewrite` changes existing records; `destructive` removes data;
 `external-read` queries a remote service; `external` acts on one.
 
-### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function ask_settle>, <function ask_confirm>, <function said>, <function said_add>, <function said_correct>, <function pack>]*
+### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function asset_add>, <function asset_get>, <function asset_ls>, <function ask_settle>, <function ask_confirm>, <function said>, <function said_add>, <function said_correct>, <function pack>]*
 
 Every tool, in the order surfaces list them.
 
@@ -3084,6 +3198,27 @@ Change a row’s state (open, answered, declined, withdrawn, superseded) with th
 ### acquaint.tools.asks(entity, , on=None, open_only=False, ref=None, thread=None, data_dir=None)
 
 The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. `on` is `me` (waiting on the operator) or `them` (open, waiting on someone else); `open_only` hides settled rows; `ref` or `thread` narrows to one conversation or exchange (with `ref`, `open_threads` is the ledger written as that conversation digest’s Open threads lines). A row marked proposed is an agent’s guess until a round confirms it. Rows a hand edit left malformed are not listed (`lint` reports them). Reads only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.asset_add(person, asset_id, file, , kind, label, source, alt='', usage='', proposed=False, data_dir=None, assets_dir=None)
+
+Store a local file in the blob store (outside the data root, by sha256) and write its manifest entry on the record: `id` is the stable key, `kind` photo|logo|sound|document|template, `label` the disclosure label, `source` where it came from. `proposed` marks the entry for the operator to confirm.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.asset_get(person, asset_id, , variant=None, out=None, force=False, data_dir=None, assets_dir=None)
+
+One asset’s manifest entry and, with `out`, its bytes written to that path (a `url` asset has none: the entry says where). `out` may not be inside the data root, may not exist (unless `force`), and needs its folder. Without `out` the size is reported, never the bytes.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.asset_ls(person, , data_dir=None)
+
+The assets listed on a record’s manifest, no bytes: id, kind, label and status for every asset, and the rest (alt, usage, url, source) only for a `clear` one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3151,9 +3286,9 @@ One fact of a person (`name.full`, `phone.mobile`) for the audience of what is b
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.tools.forget(entity, , confirm=False, data_dir=None)
+### acquaint.tools.forget(entity, , confirm=False, data_dir=None, assets_dir=None)
 
-Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed.
+Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed. Its asset bytes go too, unless another record’s manifest names the same bytes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3497,16 +3632,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-01 15:49 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/d8136af9d01e810f1f683f1a51171a2ec26e185e"><code>d8136af</code></a> on branch <code>main</code>, for **acquaint 0.0.44** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 15:57 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/4f39adb09464370522cc75fc00bbcceeabfa5096"><code>4f39adb</code></a> on branch <code>main</code>, for **acquaint 0.0.45** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.45) is behind the latest release on PyPI (0.0.46): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/d8136af9d01e810f1f683f1a51171a2ec26e185e"><code>d8136af9d01e810f1f683f1a51171a2ec26e185e</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/4f39adb09464370522cc75fc00bbcceeabfa5096"><code>4f39adb09464370522cc75fc00bbcceeabfa5096</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3517,9 +3654,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46683220298">46683220298</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46684683904">46684683904</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d8136af9d01e810f1f683f1a51171a2ec26e185e</code> (in the history of the built commit) |
+| Event commit | <code>4f39adb09464370522cc75fc00bbcceeabfa5096</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3544,13 +3681,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.44/">0.0.44</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.46/">0.0.46</a>, newer than the documented version (0.0.45).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout d8136af9d01e810f1f683f1a51171a2ec26e185e
+git checkout 4f39adb09464370522cc75fc00bbcceeabfa5096
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

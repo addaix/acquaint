@@ -16,6 +16,9 @@ acquaint.tools
    .. autosummary::
    
       ask_add
+      asset_add
+      asset_get
+      asset_ls
       ask_confirm
       fact
       ask_settle

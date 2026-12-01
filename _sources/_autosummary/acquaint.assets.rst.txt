@@ -1,0 +1,20 @@
+acquaint.assets
+===============
+
+.. automodule:: acquaint.assets
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add_asset
+      asset_problems
+      assets_dir
+      blob_store
+      binary_files
+      blobs_of
+      get_asset
+      list_assets
+      release_blobs
+   
