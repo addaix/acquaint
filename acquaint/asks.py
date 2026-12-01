@@ -225,9 +225,13 @@ def ledger_lock(
     store = entity.store
     if store.root is None:
         with _process_locks_guard:
-            lock = _process_locks.setdefault((id(store.files), entity.key, file), threading.Lock())
+            lock = _process_locks.setdefault(
+                (id(store.files), entity.key, file), threading.Lock()
+            )
         if not lock.acquire(timeout=timeout):
-            raise AcquaintError(f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)")
+            raise AcquaintError(
+                f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)"
+            )
         try:
             yield
         finally:
@@ -281,14 +285,18 @@ def write_said(entity: Entity, rows: Sequence[dict]) -> None:
     _write_text(entity, SAID_FILE, dump_yaml({"said": list(rows)}))
 
 
-def update_rows(entity: Entity, file: str, change: Callable[[list[dict]], tuple[list[dict], Any]]) -> Any:
+def update_rows(
+    entity: Entity, file: str, change: Callable[[list[dict]], tuple[list[dict], Any]]
+) -> Any:
     """Change ``file`` (``asks.yaml`` or ``said.yaml``) of ``entity`` safely against other writers.
 
     Under :func:`ledger_lock`, the rows are read, ``change(rows)`` returns ``(new_rows,
     result)`` (pick ids from ``rows`` inside it: they are current), the rows are written
     whole, and ``result`` is returned. Nothing is written when ``change`` raises.
     """
-    reader, writer = (read_asks, write_asks) if file == ASKS_FILE else (read_said, write_said)
+    reader, writer = (
+        (read_asks, write_asks) if file == ASKS_FILE else (read_said, write_said)
+    )
     with ledger_lock(entity, file):
         rows = reader(entity)
         new_rows, result = change(rows)
