@@ -146,11 +146,38 @@ def _recent_observations(entity, limit: int) -> list[dict]:
 # ------------------------------------------------------------------ the audience
 
 
-def _ask_correspond(ref: str) -> Any:
-    """The default audience reader: ``correspond.audience(ref)``."""
+def _ask_correspond(ref: str, draft: Any = None) -> Any:
+    """The default audience reader: ``correspond.audience(ref, draft)``.
+
+    ``draft`` is what is about to be sent: a correspond ``Draft`` or a mapping of its fields
+    (``cc``, ``bcc``, ``notify``): the copies a draft adds are readers too, and a ceiling
+    computed without them is held to a narrower audience than the message will have.
+    """
     import correspond
 
-    return correspond.audience(ref)
+    if isinstance(draft, Mapping):
+        draft = correspond.Draft(text="", **dict(draft))
+    return correspond.audience(ref, draft) if draft is not None else correspond.audience(ref)
+
+
+def _check_claimed_audience(record: Mapping) -> None:
+    """Refuse a caller-built audience that claims completeness it does not show.
+
+    ``complete: true`` lets the register be shown to this audience, so it must be a real
+    boolean on a named audience that lists its readers; anything else is refused, not
+    guessed at (an audience correspond computed is trusted, a hand-written one is checked).
+    """
+    complete = record.get("complete", False)
+    if not isinstance(complete, bool):
+        raise AcquaintError(
+            f"the audience's `complete` must be true or false, not {complete!r}"
+        )
+    if complete:
+        readers = record.get("readers")
+        if record.get("scope") != "named" or not isinstance(readers, list) or not readers:
+            raise AcquaintError(
+                "an audience cannot be `complete` unless it is a named audience that lists its readers"
+            )
 
 
 def _as_record(found: Any) -> tuple[dict, str | None]:
@@ -168,7 +195,10 @@ def _as_record(found: Any) -> tuple[dict, str | None]:
 
 
 def _audience_record(
-    ref: str | None, audience: Any, reader: Callable[[str], Any] | None
+    ref: str | None,
+    audience: Any,
+    reader: Callable[..., Any] | None,
+    draft: Any = None,
 ) -> tuple[dict, str | None, list[str]]:
     """``(record, words, warnings)`` for the audience given, or the one ``reader`` finds for ``ref``; unknown is public."""
     if ref is not None and audience is not None:
@@ -181,9 +211,16 @@ def _audience_record(
                 audience = json.loads(audience)
             except json.JSONDecodeError as error:
                 raise AcquaintError(f"the audience is not valid JSON: {error}") from error
-        return (*_as_record(audience), [])
+        record, words = _as_record(audience)
+        _check_claimed_audience(record)
+        return record, words, []
     try:
-        return (*_as_record((reader or _ask_correspond)(ref)), [])
+        found = (
+            (reader or _ask_correspond)(ref, draft)
+            if draft is not None
+            else (reader or _ask_correspond)(ref)
+        )
+        return (*_as_record(found), [])
     except Exception as error:  # correspond missing or failing: an audience nobody could compute is public
         reason = (
             "correspond is not installed"
@@ -221,10 +258,11 @@ def _ceiling(
     audience: Any,
     project_key: str | None,
     today: str,
-    audience_reader: Callable[[str], Any] | None,
+    audience_reader: Callable[..., Any] | None,
+    draft: Any = None,
 ) -> dict[str, Any]:
     """The write-time additions to a brief, and ``keep``: whether one line of the record may stay in it."""
-    record, words, warnings = _audience_record(ref, audience, audience_reader)
+    record, words, warnings = _audience_record(ref, audience, audience_reader, draft)
     answer = disclose(
         store,
         [entity.ref],
@@ -303,8 +341,9 @@ def compose_brief(
     ref: str | None = None,
     audience: Mapping | str | None = None,
     today: str | None = None,
-    audience_reader: Callable[[str], Any] | None = None,
+    audience_reader: Callable[..., Any] | None = None,
     statements: Sequence[dict] | None = None,
+    draft: Any = None,
 ) -> dict[str, Any]:
     """Assemble the brief for writing to one entity, as data plus a Markdown ``text`` rendering.
 
@@ -313,7 +352,10 @@ def compose_brief(
 
     With ``ref`` (a conversation reference) or ``audience`` (an audience record, or its
     JSON), the brief is held to that audience's ceiling (see the module docstring).
-    ``audience_reader`` finds the audience for a ``ref``: ``correspond.audience`` by default.
+    ``audience_reader`` finds the audience for a ``ref``: ``correspond.audience`` by default
+    (called ``reader(ref, draft)`` when a ``draft`` is given, else ``reader(ref)``). ``draft``
+    is what is about to be sent, a correspond ``Draft`` or a mapping of its ``cc``, ``bcc`` and
+    ``notify``: the copies it adds are readers, and the ceiling must count them.
     """
     today = today or date.today().isoformat()
     entity = store[key]
@@ -411,6 +453,7 @@ def compose_brief(
             project_key=project_key,
             today=today,
             audience_reader=audience_reader,
+            draft=draft,
         )
         keep = at_write_time.pop("keep")
         reader_keys = at_write_time.pop("reader_keys")
