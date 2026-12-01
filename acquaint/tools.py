@@ -35,6 +35,7 @@ from acquaint.asks import (
     read_asks,
     read_said,
     settle_ask,
+    store_said,
     write_asks,
     write_said,
 )
@@ -956,8 +957,15 @@ def todo_preflight(project: str, people: str, *, data_dir: str | None = None) ->
 # ------------------------------------------------------------------------ digests
 
 
+def _open_threads(entity: Entity, ref: str) -> list[str]:
+    try:
+        return open_threads_view(read_asks(entity), ref)
+    except AcquaintError:  # a broken ledger must not make the digest unreadable (lint reports it)
+        return []
+
+
 def digest(entity: str, ref: str | None = None, *, data_dir: str | None = None) -> dict:
-    """The digests of an entity's conversations (notes on what each said, kept in ``digests/``) and their watermarks: how far each was processed, per scope (``content``, ``style``). With ``ref`` (a correspond reference, e.g. ``whatsapp:ada-lovelace``), that one digest and ``since``, the time to hand to ``correspond read <ref> --since`` for what is new. Reads only."""
+    """The digests of an entity's conversations (notes on what each said, kept in ``digests/``) and their watermarks: how far each was processed, per scope (``content``, ``style``). With ``ref`` (a correspond reference, e.g. ``whatsapp:ada-lovelace``), that one digest and ``since``, the time to hand to ``correspond read <ref> --since`` for what is new, and ``open_threads``: the asks ledger written as that conversation's Open threads (the view that replaces bullets kept in the digest). Reads only."""
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
     if ref is None:
@@ -989,6 +997,7 @@ def digest(entity: str, ref: str | None = None, *, data_dir: str | None = None) 
         "id": found.slug,
         **one,
         "since": since,
+        "open_threads": _open_threads(found, ref),
         "summary": f"{ref}: content through {since or '(nothing)'}; style through {one['through'].get('style', '(nothing)')} · {one['path']}",
     }
 
@@ -1206,30 +1215,33 @@ def ask_confirm(
 
 
 def said(
-    entity: str,
+    entity: str | None = None,
     *,
     to: str | None = None,
     rests_on: str | None = None,
     since: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """What the operator already said to an entity's conversations: one row per message sent (gists of its asks and claims, never the text) with its readers and what it rests on. ``to`` keeps one reader, ``rests_on`` one reference (exact, or a prefix such as ``issue:owner/repo``), ``since`` a time. When a finding turns out wrong, ``said --rests-on <it>`` lists the messages to correct. Reads only."""
+    """What the operator already said: the statement register, one query across the whole store (a message to a group is stored once, wherever it was recorded; each row says where, in ``stored_on``). One row per message sent (gists of its asks and claims, never the text) with its readers and what it rests on. ``entity`` keeps the statements to that record (or stored on it), ``to`` one reader, ``rests_on`` one reference (exact, or a prefix such as ``issue:owner/repo``), ``since`` a time. When a finding turns out wrong, ``said --rests-on <it>`` lists every message to correct, whoever it went to (correct one with ``said-correct`` on the record in ``stored_on``). Reads only."""
     store = _store(data_dir)
-    found = Entity(store, find_entity(store, entity))
-    rows = read_said(found)
+    found = Entity(store, find_entity(store, entity)) if entity else None
+    everything = store_said(store)
+    names = {found.slug, found.key, found.ref} if found else set()
+    rows = [r for r in everything if not found or r["stored_on"] == found.key or names & set(r["readers"])]
     chosen = list_said(rows, to=to, rests_on=rests_on, since=since)
     lines = [
-        f"{r['id']} {r['at']} {r['ref']} -> {', '.join(r['readers'])}: {'; '.join(r['claims'])}"
+        f"{r['stored_on']}#{r['id']} {r['at']} {r['ref']} -> {', '.join(r['readers'])}: {'; '.join(r['claims'])}"
         + (f" · rests on {', '.join(r['rests_on'])}" if r.get("rests_on") else "")
         + (f" · {len(r['corrections'])} correction(s)" if r.get("corrections") else "")
         for r in chosen
     ]
+    scope = found.slug if found else "the store"
     return {
         "ok": True,
-        "id": found.slug,
+        "id": found.slug if found else None,
         "said": chosen,
-        "summary": f"{len(chosen)} of {len(rows)} statement(s) for {found.slug}",
-        "text": "\n".join(lines) or f"nothing recorded as said in {found.slug}",
+        "summary": f"{len(chosen)} of {len(rows)} statement(s) for {scope}",
+        "text": "\n".join(lines) or f"nothing recorded as said for {scope}",
     }
 
 
@@ -1243,7 +1255,7 @@ def said_add(
     rests_on: list[str] | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Record a message the operator sent: the conversation ``ref``, the time ``at`` (ISO 8601), its ``readers``, the asks and claims it made (up to 10 gists of 25 words or fewer, never the message text) and what the message rests on (``rests_on``: a decision record, an issue, a report, a measurement)."""
+    """Record a message the operator sent, on the record ``entity`` (by convention the operator's own, ``self``: one register for every conversation, found again by its readers): the conversation ``ref``, the time ``at`` (ISO 8601), its ``readers``, the asks and claims it made (up to 10 gists of 25 words or fewer, never the message text) and what the message rests on (``rests_on``: a decision record, an issue, a report, a measurement)."""
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
     rows = read_said(found)

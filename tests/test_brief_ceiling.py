@@ -25,7 +25,7 @@ ONLY_ADA = {
     "complete": True,
     "readers": [{"channel": "email", "native_id": "ada@example.org"}],
 }
-NEW_KEYS = {"ceiling", "do_not_identify", "withheld", "already_told"}
+NEW_KEYS = {"ceiling", "do_not_identify", "withheld", "already_told", "already_said"}
 
 
 def _fixture(store, put):

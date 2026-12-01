@@ -33,6 +33,7 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any
 
+from acquaint.asks import said_to, within_ceiling
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
@@ -428,6 +429,21 @@ def compose_brief(
             )
         observations = shown
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
+        # What the operator already said to them (the statement register), minus rows that
+        # name a record above the ceiling.
+        terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
+        said, _ = within_ceiling(said_to(store, entity), terms, "claims", "rests_on")
+        at_write_time["already_said"] = [
+            {
+                "id": r["id"],
+                "at": r["at"],
+                "ref": r["ref"],
+                "claims": r["claims"],
+                "rests_on": r.get("rests_on", []),
+                "corrected": bool(r.get("corrections")),
+            }
+            for r in said
+        ]
 
     result = {
         "id": entity.slug,
@@ -479,7 +495,14 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     already_told = [
         f"- {row['entity']} ({row['date']}, {row['entry']})"
         for row in brief["already_told"]
-    ] or ["Nothing recorded."]
+    ]
+    already_told += [
+        f"- said {row['at']} in {row['ref']} ({row['id']}): {'; '.join(row['claims'])}"
+        + (f" (rests on {', '.join(row['rests_on'])})" if row["rests_on"] else "")
+        + (" [corrected since: see `acquaint said`]" if row["corrected"] else "")
+        for row in brief["already_said"]
+    ]
+    already_told = already_told or ["Nothing recorded."]
     return [
         (
             "Ceiling",

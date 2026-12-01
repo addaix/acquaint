@@ -237,3 +237,56 @@ def test_asks_with_a_ref_return_the_open_threads_view(tmp_path):
     out = tools.asks("ada-lovelace", ref=REF, data_dir=data)
     assert out["open_threads"] == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]
     assert tools.asks("ada-lovelace", data_dir=data)["open_threads"] is None
+
+
+def test_the_register_is_one_query_across_the_store(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.new("person", "Alan Turing", data_dir=data)
+    tools.new("person", "Grace Hopper", data_dir=data)
+    # one message to a group, stored once, on a third record
+    tools.said_add("grace-hopper", ref=REF, at=T0, readers=["ada-lovelace", "alan-turing"], claims=["The build is 20% faster"], rests_on=["measurement:bench-3"], data_dir=data)
+    tools.said_add("ada-lovelace", ref="slack:other", at="2026-11-04T10:00:00+01:00", readers=["ada-lovelace"], claims=["We ship Friday"], data_dir=data)
+    assert [r["stored_on"] for r in tools.said(rests_on="measurement:bench-3", data_dir=data)["said"]] == ["people/grace-hopper"]
+    assert [r["id"] for r in tools.said("alan-turing", data_dir=data)["said"]] == ["s1"]  # found by its readers, not where it is stored
+    assert len(tools.said(data_dir=data)["said"]) == 2
+    assert len(tools.said("grace-hopper", data_dir=data)["said"]) == 1
+
+
+def test_the_brief_already_told_reads_the_register_within_the_ceiling(store, put):
+    from test_brief_ceiling import PUBLIC as PUBLIC_AUDIENCE, _fixture
+    from test_disclosure_schema import ADA, TODAY
+    from acquaint.asks import new_said, write_said
+    from acquaint.brief import compose_brief
+
+    _fixture(store, put)
+    write_said(store[ADA], [
+        new_said([], ref=REF, at=T0, readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
+        {**new_said([], ref=REF, at="2026-11-04T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], rests_on=["decision:adr-7"], recorded="2026-11-04"), "id": "s2"},
+    ])
+    brief = compose_brief(store, ADA, ref="github:example/app#12", audience_reader=lambda ref: PUBLIC_AUDIENCE, today=TODAY)
+    assert [r["id"] for r in brief["already_said"]] == ["s2"]  # the row naming a record above the ceiling is left out
+    assert "We ship Friday" in brief["text"] and "Heron ships" not in brief["text"]
+    assert "already_said" not in compose_brief(store, ADA, today=TODAY)
+
+
+def test_open_threads_in_the_digest_and_the_ledger_are_flagged_and_the_view_is_served(store, put, tmp_path):
+    from acquaint.digests import append_batch
+
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    new_digest(ada, REF, today="2026-11-04")
+    append_batch(ada, REF, heading="Nov", rows={"Open threads": [f"Send the numbers [at: {T0}]"]}, through=T0)
+    assert not any(rule == "open-threads-in-two-places" for _, _, rule, _ in ask_problems(ada, today="2026-11-05"))
+    ada["asks.yaml"] = (
+        "asks:\n"
+        f"- {{id: a1, kind: request, from: me, to: ada-lovelace, ref: '{REF}', at: '{T0}', ask: Send the numbers, state: open, next: ada-lovelace, history: [{{state: open, anchor: '{T0}', recorded: '2026-11-03'}}]}}\n"
+    )
+    assert any(rule == "open-threads-in-two-places" for _, _, rule, _ in ask_problems(ada, today="2026-11-05"))
+
+
+def test_the_digest_tool_serves_the_open_threads_view(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.digest_new("ada-lovelace", REF, data_dir=data)
+    tools.ask_add("ada-lovelace", "Send the numbers", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
+    assert tools.digest("ada-lovelace", REF, data_dir=data)["open_threads"] == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]

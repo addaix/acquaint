@@ -39,7 +39,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from acquaint.asks import list_asks, list_said, read_asks, read_said
+from acquaint.asks import list_asks, read_asks, said_to, within_ceiling
 from acquaint.brief import compose_brief
 from acquaint.digests import swept
 from acquaint.records import split_frontmatter
@@ -192,11 +192,6 @@ def _decisions(
     return out
 
 
-def _mentions(terms: Sequence[str], *texts: Any) -> bool:
-    haystack = " ".join(map(str, texts)).lower()
-    return any(t.lower() in haystack for t in terms)
-
-
 def _indented(text: Any) -> str:
     return "\n".join("    " + line for line in str(text).splitlines()) or "    "
 
@@ -299,23 +294,16 @@ def compose_pack(
             rows = read_asks(entity)
             on_me += [{**r, "entity": entity.slug} for r in list_asks(rows, on="me")]
             on_them += [{**r, "entity": entity.slug} for r in list_asks(rows, on="them")]
-            said += [{**r, "entity": entity.slug} for r in list_said(read_said(entity))]
         except AcquaintError as error:
-            not_fetched.append(f"asks/said of {entity.slug}: {error}")
+            not_fetched.append(f"asks of {entity.slug}: {error}")
+        for row in said_to(store, entity):  # the register is store-wide: wherever it was recorded
+            if (row["stored_on"], row["id"]) not in {(r["stored_on"], r["id"]) for r in said}:
+                said.append(row)
     terms = [t for row in brief.get("do_not_identify", []) for t in row.get("terms", [])]
-    withheld_rows = 0
-
-    def allowed(rows: list[dict], *fields: str) -> list[dict]:
-        nonlocal withheld_rows
-        kept = [
-            r for r in rows
-            if not _mentions(terms, *(x for f in fields for x in (r.get(f) if isinstance(r.get(f), list) else [r.get(f, "")])))
-        ]
-        withheld_rows += len(rows) - len(kept)
-        return kept
-
-    on_me, on_them = allowed(on_me, "ask", "thread"), allowed(on_them, "ask", "thread")
-    said = allowed(said, "claims", "rests_on")
+    on_me, left_a = within_ceiling(on_me, terms, "ask", "thread")
+    on_them, left_b = within_ceiling(on_them, terms, "ask", "thread")
+    said, left_c = within_ceiling(said, terms, "claims", "rests_on")
+    withheld_rows = left_a + left_b + left_c
     if topic:
         needle = topic.lower()
         said = [r for r in said if any(needle in c.lower() for c in r["claims"])]

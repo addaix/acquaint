@@ -76,7 +76,11 @@ __all__ = [
     "open_threads_view",
     "read_asks",
     "read_said",
+    "mentions",
+    "said_to",
     "settle_ask",
+    "store_said",
+    "within_ceiling",
     "write_asks",
     "write_said",
 ]
@@ -458,6 +462,45 @@ def list_said(
     return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
 
 
+def store_said(store: Any) -> list[dict]:
+    """Every well-formed statement of every record of ``store``, oldest first, each marked with the record (``stored_on``) that holds it.
+
+    The register is one query across the store, wherever each message was recorded: a
+    message to a group is stored once, on any record (by convention the operator's own),
+    and found by its readers. A record whose file does not parse is skipped here and
+    reported by :func:`ask_problems`.
+    """
+    found = []
+    for key in store:
+        try:
+            rows = read_said(Entity(store, key))
+        except AcquaintError:
+            continue
+        found += [{**r, "stored_on": key} for r in list_said(rows)]
+    return sorted(found, key=lambda r: _moment(r["at"], "at"))
+
+
+def said_to(store: Any, entity: Entity) -> list[dict]:
+    """The statements (from any record of the store) whose readers include ``entity``, by its id, key or reference."""
+    names = {entity.slug, entity.key, entity.ref}
+    return [r for r in store_said(store) if names & set(r["readers"])]
+
+
+def mentions(terms: Sequence[str], *texts: Any) -> bool:
+    """Whether any of ``texts`` (strings, or lists of strings) contains one of ``terms``, ignoring case."""
+    flat = [t for x in texts for t in (x if isinstance(x, list) else [x])]
+    haystack = " ".join(map(str, flat)).lower()
+    return any(t.lower() in haystack for t in terms if t)
+
+
+def within_ceiling(
+    rows: Sequence[dict], terms: Sequence[str], *fields: str
+) -> tuple[list[dict], int]:
+    """``(kept, left_out)``: the rows none of whose ``fields`` name a term the brief's ceiling says not to identify."""
+    kept = [r for r in rows if not mentions(terms, *(r.get(f, "") for f in fields))]
+    return kept, len(rows) - len(kept)
+
+
 # ---------------------------------------------------------------------------- lint
 
 
@@ -546,7 +589,15 @@ def ask_problems(
             add("warning", ASKS_FILE, "settled-elsewhere", f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}")
 
     open_refs = {r["ref"] for r in asks if r["state"] == "open"}
+    ledger_refs = {r["ref"] for r in asks}
     for d in digests(entity):
+        if d["ref"] in ledger_refs and d["file"] in entity:
+            bullets = [
+                item for section, _, item in sectioned_items(blank_frontmatter(entity[d["file"]]))
+                if section == "Open threads"
+            ]
+            if bullets:
+                add("warning", d["file"], "open-threads-in-two-places", f"{len(bullets)} bullet(s) under Open threads, but the asks ledger holds this conversation's asks: keep them in the ledger only (`acquaint asks <id> --ref {d['ref']}` is the view)")
         newest = _newest_item(entity[d["file"]]) if d["file"] in entity else None
         through = (d["through"] or {}).get("content")
         try:

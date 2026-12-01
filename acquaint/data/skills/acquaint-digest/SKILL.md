@@ -43,7 +43,7 @@ The watermark is the time of the **last message processed**, so `--since` repeat
 - **Takeaways**: decisions, agreements, asks, commitments, facts the operator will need. One line each.
 - **Themes**: the recurring subjects, each with the times where it comes up.
 - **Index**: the conversation cut into dated sections an agent can jump to: `- 2026-07-03 14:02 → 16:40 · the cost model · 48 messages [at: 2026-07-03T14:02:11+02:00]`. Cut at long silences and at changes of subject.
-- **Open threads**: what is waiting, on whom, since when.
+- **Open threads**: what is waiting, on whom, since when. When the entity keeps an asks ledger (§5), leave this section empty: `acquaint asks <id> --ref <ref>` (and the `open_threads` of `acquaint digest <id> <ref>`) is its view, and `acquaint lint` warns about a bullet kept in both places.
 
 Every item under Takeaways, Themes, Index and Open threads ends with `[at: <ISO time of the message>]` (the time as the archive writes it, so `rg -n '^<time>' <transcript>` finds it) or a `[source: …]`. A later batch goes at the end of each section under a `### <date range>` heading, in one call: `acquaint digest-append <id> <ref> --heading '<date range>' --rows '<JSON or rows>' | @<file> [--through <time>]` (it refuses an unanchored line and writes nothing); earlier lines are corrected by marking them superseded, never by deleting them.
 
