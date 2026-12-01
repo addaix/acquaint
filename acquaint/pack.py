@@ -182,7 +182,12 @@ def _decisions(
     folders or its titles: the count of what was left out is in ``left_out``); of the
     rest, a record whose title, reference or folder names such a record is left out too.
     """
-    out: dict[str, Any] = {"project": project, "pointers": [], "listed": [], "left_out": 0}
+    out: dict[str, Any] = {
+        "project": project,
+        "pointers": [],
+        "listed": [],
+        "left_out": 0,
+    }
     if not project:
         return out
     if project not in store:
@@ -217,7 +222,9 @@ def _decisions(
             not_fetched.append(f"decisions: {location} not listed")
             continue
         for record in records:
-            if mentions(terms, record.get("title"), record.get("ref"), record.get("status")):
+            if mentions(
+                terms, record.get("title"), record.get("ref"), record.get("status")
+            ):
                 out["left_out"] += 1
                 continue
             superseded = bool(_SUPERSEDED_RE.match(str(record.get("status") or "")))
@@ -274,7 +281,10 @@ def _render(pack: Mapping) -> str:
             _DATA_NOTICE,
         ]
         for m in part["messages"]:
-            lines += [f"- {_flat(m.get('sent_at'))} {_who(m)}:", _indented(m.get("text") or "")]
+            lines += [
+                f"- {_flat(m.get('sent_at'))} {_who(m)}:",
+                _indented(m.get("text") or ""),
+            ]
     asks = pack["asks"]
     lines += [
         "",
@@ -317,7 +327,9 @@ def _render(pack: Mapping) -> str:
         "",
         "### Send-time check (re-read every conversation listed; stop if a message was sent or edited after its time)",
     ]
-    lines += [f"- {_flat(ref)}: last seen {_flat(at)}" for ref, at in pack["last_seen"].items()]
+    lines += [
+        f"- {_flat(ref)}: last seen {_flat(at)}" for ref, at in pack["last_seen"].items()
+    ]
     if pack["not_fetched"]:
         lines += ["", "### Not fetched", *[f"- {_flat(n)}" for n in pack["not_fetched"]]]
     return "\n".join(lines).rstrip() + "\n"
@@ -415,7 +427,9 @@ def compose_pack(
             ]
             on_me += [{**r, "entity": entity.slug} for r in list_asks(rows, on="me")]
             on_them += [{**r, "entity": entity.slug} for r in list_asks(rows, on="them")]
-        except AcquaintError:  # the parser's message quotes the offending line: say nothing of it
+        except (
+            AcquaintError
+        ):  # the parser's message quotes the offending line: say nothing of it
             not_fetched.append(
                 f"asks of {entity.slug}: the ledger does not parse (see `acquaint lint`)"
             )
@@ -453,7 +467,8 @@ def compose_pack(
         terms=terms,
         above_ceiling=bool(project)
         and project in store
-        and store[project].ref in {row["entity"] for row in brief.get("do_not_identify", [])},
+        and store[project].ref
+        in {row["entity"] for row in brief.get("do_not_identify", [])},
     )
     withheld_rows += decisions.pop("left_out", 0)
     pack = {

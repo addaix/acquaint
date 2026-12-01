@@ -729,7 +729,9 @@ def push(
     """
     root = Path(root)
     repo, remote = _configured(root, run, namespace)
-    if not dry_run and namespace is ACQUAINT:  # another app's store keeps its own .gitignore
+    if (
+        not dry_run and namespace is ACQUAINT
+    ):  # another app's store keeps its own .gitignore
         _ensure_ignored(root)
     scoped = bool(entities)
     allowed = _allowed(root, allow_markers)

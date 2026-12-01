@@ -537,7 +537,11 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     ]
     already_told += [
         f"- said {row['at']} in {row['ref']} ({row['id']}): {'; '.join(row['claims'])}"
-        + (f" (rests on {row['rests_on_count']} reference(s))" if row["rests_on_count"] else "")
+        + (
+            f" (rests on {row['rests_on_count']} reference(s))"
+            if row["rests_on_count"]
+            else ""
+        )
         + "".join(
             f" [corrected {c['recorded']}: {c['note']}]" for c in row["corrections"]
         )

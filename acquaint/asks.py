@@ -254,7 +254,9 @@ def ledger_lock(
             lock.release()
         return
     path = store.root / entity.key / f".{file}.lock"
-    fd = os.open(path, os.O_CREAT | os.O_RDWR)  # a persistent file: the lock is on it, not its existence
+    fd = os.open(
+        path, os.O_CREAT | os.O_RDWR
+    )  # a persistent file: the lock is on it, not its existence
     try:
         deadline = time.monotonic() + timeout
         while True:
@@ -615,7 +617,9 @@ def new_said(
         raise AcquaintError(
             f"more than {MAX_ROW_WORDS} words of claims in all: a gist of the message, not the message"
         )
-    for ref_text in rests_on:  # a reference is a token (a record, an issue, a report id), not prose
+    for (
+        ref_text
+    ) in rests_on:  # a reference is a token (a record, an issue, a report id), not prose
         if len(str(ref_text).split()) > 1 or len(str(ref_text)) > MAX_REF_CHARS:
             raise AcquaintError(
                 f"a rests-on reference is one word of at most {MAX_REF_CHARS} characters (issue:owner/repo#4), not {str(ref_text)[:30]!r}..."
@@ -1001,7 +1005,9 @@ def ask_problems(
         history = row.get("history") or []
         last = (history[-1].get("anchor") if history else None) or row["at"]
         days = age_days(last)
-        if days is None:  # a permalink anchor has no time: the day it was recorded stands in
+        if (
+            days is None
+        ):  # a permalink anchor has no time: the day it was recorded stands in
             recorded = history[-1].get("recorded") if history else None
             days = age_days(f"{str(recorded)[:10]}T00:00:00+00:00") if recorded else None
         if days is not None and days > stale_days:
