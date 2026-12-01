@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-01 15:23 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/fd1f68ec5162b4bd59969da1752b1377f75de2ff"><code>fd1f68e</code></a> on branch <code>main</code>, for **acquaint 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 15:29 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/459557e0d1151e986634fce2ef26f64abc001f95"><code>459557e</code></a> on branch <code>main</code>, for **acquaint 0.0.43** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.43) is behind the latest release on PyPI (0.0.44): `pip install acquaint` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/acquaint/commit/fd1f68ec5162b4bd59969da1752b1377f75de2ff"><code>fd1f68ec5162b4bd59969da1752b1377f75de2ff</code></a> |
+| Commit | <a href="https://github.com/addaix/acquaint/commit/459557e0d1151e986634fce2ef26f64abc001f95"><code>459557e0d1151e986634fce2ef26f64abc001f95</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/acquaint</code> |
-| Run | <a href="https://github.com/addaix/acquaint/actions/runs/46678058874">46678058874</a> |
+| Run | <a href="https://github.com/addaix/acquaint/actions/runs/46679291910">46679291910</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>fd1f68ec5162b4bd59969da1752b1377f75de2ff</code> (in the history of the built commit) |
+| Event commit | <code>459557e0d1151e986634fce2ef26f64abc001f95</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.42/">0.0.42</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.44/">0.0.44</a>, newer than the documented version (0.0.43).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout fd1f68ec5162b4bd59969da1752b1377f75de2ff
+git checkout 459557e0d1151e986634fce2ef26f64abc001f95
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
