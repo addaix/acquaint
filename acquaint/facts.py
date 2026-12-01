@@ -314,7 +314,12 @@ def brief_lines(
     }
     # the person's own name first: it is what a reader most needs if the budget bites
     ordered = sorted(
-        readable.items(), key=lambda item: (not item[0].startswith("name."), item[0])
+        readable.items(),
+        key=lambda item: (
+            not item[0].startswith("name."),
+            item[1].get("label") != "clear",  # clear facts first: a budget that bites drops green ones
+            item[0],
+        ),
     )
     lines = [f"- {name}: {_render(fact['value'])}" for name, fact in ordered]
     note = lambda n: f"- (+{n} more: `acquaint who {entity.slug} -f <name>`)"  # noqa: E731
