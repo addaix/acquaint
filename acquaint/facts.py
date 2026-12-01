@@ -51,6 +51,7 @@ __all__ = [
     "SCHEMA",
     "STATUSES",
     "brief_lines",
+    "current_facts",
     "fact_value",
     "facts",
     "facts_problems",
@@ -229,8 +230,8 @@ def facts(entity: Entity) -> dict[str, dict]:
     return {str(n): dict(f) for n, f in data["facts"].items() if isinstance(f, Mapping)}
 
 
-def _readable(entity: Entity, today: str) -> dict[str, dict]:
-    """The facts that may be shown as exact: ``clear``, free of lint errors, ``current``, and inside their validity dates; none at all from a file with a file-level error."""
+def current_facts(entity: Entity, today: str) -> dict[str, dict]:
+    """The facts in force, whatever their label: free of lint errors, ``current``, and inside their validity dates; none at all from a file with a file-level error."""
     found = {}
     for name, fact in facts(entity).items():
         if any(sev == "error" for sev, _, _ in _fact_problems(name, fact)):
@@ -238,13 +239,18 @@ def _readable(entity: Entity, today: str) -> dict[str, dict]:
         inside = (not fact.get("valid_from") or str(fact["valid_from"]) <= today) and (
             not fact.get("valid_to") or str(fact["valid_to"]) >= today
         )
-        if (
-            fact.get("label") in OPEN_LABELS
-            and (fact.get("status") or "current") == "current"
-            and inside
-        ):
+        if (fact.get("status") or "current") == "current" and inside:
             found[name] = fact
     return found
+
+
+def _readable(entity: Entity, today: str) -> dict[str, dict]:
+    """The facts that may be shown as exact without knowing the reader: those in force whose label is open."""
+    return {
+        name: fact
+        for name, fact in current_facts(entity, today).items()
+        if fact.get("label") in OPEN_LABELS
+    }
 
 
 def _render(value: Any) -> str:

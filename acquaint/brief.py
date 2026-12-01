@@ -261,6 +261,23 @@ def _words(record: Mapping) -> str:
     return words
 
 
+def audience_clearance(
+    store: Store,
+    entity,
+    *,
+    ref: str | None = None,
+    audience: Any = None,
+    audience_reader: Callable[..., Any] | None = None,
+    today: str,
+) -> tuple[str, str, list[str]]:
+    """``(least_clearance, audience in words, warnings)`` for what is to be written to ``entity`` for ``ref`` or ``audience``; with neither, the audience is public (``clear``)."""
+    if ref is None and audience is None:
+        return "clear", _SCOPE_WORDS["public"], []
+    record, words, warnings = _audience_record(ref, audience, audience_reader)
+    answer = disclose(store, [entity.ref], audience=record, today=today)
+    return answer["least_clearance"], words or _words(record), warnings
+
+
 def _ceiling(
     store: Store,
     entity,
