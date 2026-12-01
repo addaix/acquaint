@@ -4,9 +4,13 @@
 # recipient needs comes from their own records, which always outrank these lines.
 # `relational: true` marks messages the operator writes themself.
 # `sections: [...]` shows only those sections of the brief (names in
-# acquaint.brief.BRIEF_SECTIONS; the ceiling sections and a lint failure always show).
+# acquaint.brief.BRIEF_SECTIONS; the ceiling sections and a lint failure always show;
+# `Description` is the record's free-text `description:` line under the title).
 # `default_reminders: false` drops the `default` reminders, for a purpose that is not
 # a message at all.
+# `max_chars: N` holds the whole brief text to N characters: the facts give way first
+# (fewer lines, and a note naming how many more there are); the ceiling and a lint
+# failure are never cut, so a brief can only exceed N for them, and then it says so.
 
 default:
   reminders:
@@ -57,6 +61,18 @@ purposes:
     relational: true
     reminders:
       - "Performance feedback is the operator's to write. Supply observations with sources."
+  intro:
+    # Who someone is, in their own exact facts: the operator's own card (issue #39,
+    # `acquaint brief self --purpose intro`), loaded by a session instead of the whole
+    # preference brief, or an introduction of anyone else. Clear facts only (green for
+    # an audience cleared for them); never amber or red.
+    default_reminders: false
+    sections:
+      - Facts
+      - For this message
+    max_chars: 1000
+    reminders:
+      - "Quote these facts exactly as written; ask before stating any other."
   verdict:
     # Not a message: the brief feeds a decision verdict (acquaint-write § Mode C), so it
     # keeps what predicts how the person receives a recommendation and drops the
@@ -65,6 +81,7 @@ purposes:
     # is a silent record, which Mode C reports as coverage.
     default_reminders: false
     sections:
+      - Description
       - Who
       - Read them
       - Don't

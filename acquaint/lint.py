@@ -33,6 +33,7 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   or an item under Takeaways, Themes, Index or Open threads without an ``[at: …]`` or
   ``[source: …]`` anchor (**error**); a quote longer than 25 words in one (**warning**);
 - ``operator:`` anywhere but as ``true`` on a person, or on more than one record (**error**); ``acquaint.lookup.SELF`` then names that one record;
+  no record marked in a store that keeps typed facts (a person's ``facts.yaml``) and has no anchor in the local config (**warning**): the operator's own card has nothing to read;
 - a ``facts.yaml`` (:mod:`acquaint.facts`) whose facts lack a value, a known label, a usable source or a ``YYYY-MM-DD`` ``recorded`` date (**error**), or whose ``review_by`` has passed (**warning**);
 - a file that does not parse, or is not valid UTF-8, an entry file the store cannot
   address (a capitalised or linked folder, ``profile.md``), and a broken
@@ -759,7 +760,39 @@ def _operator_findings(store: Store) -> list[dict]:
                 f"{len(marked)} records are marked `operator: true` ({', '.join(names)}); exactly one is the operator's own"
             )
         ]
+    if not marked and _keeps_person_facts(store):
+        # Only where the operator card has something to serve (#39): a store with no typed
+        # facts on anyone is not asked to mark anything.
+        return [
+            _finding(
+                "warning",
+                "",
+                "",
+                None,
+                "operator-marker",
+                "no record is marked `operator: true`, so `self` and the operator's card "
+                "(`acquaint brief self --purpose intro`) have nothing to read: add "
+                "`operator: true` to the frontmatter of the operator's own person record",
+            )
+        ]
     return []
+
+
+def _keeps_person_facts(store: Store) -> bool:
+    """Whether any person record carries a ``facts.yaml``, and every person record can be
+    read (an unreadable one may be the marked operator: it is reported on its own, and the
+    marker is not called missing beside it)."""
+    if store.operator_scan()[1]:
+        return False
+    for key in store:
+        if not key.startswith("people/"):
+            continue
+        try:
+            if FACTS_FILE in store[key]:
+                return True
+        except Exception:  # noqa: BLE001 - an unreadable record is linted on its own
+            return False
+    return False
 
 
 def lint_store(
