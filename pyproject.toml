@@ -9,8 +9,19 @@ name = "acquaint"
 version = "0.0.41"
 description = "People, and what they are involved in, for AI agents: who someone is, how to reach them, how to read them, how to write to them."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 keywords = ["people", "profiles", "contacts", "agents", "claude-code", "writing", "deslop"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Text Processing",
+]
 authors = [
     { name = "Thor Whalen" },
 ]
@@ -28,9 +39,6 @@ dependencies = [
     # because tests/test_deslop.py asserts it is no longer a finding.
     "ductus>=0.0.8",
 ]
-
-[project.license]
-text = "mit"
 
 [project.urls]
 Homepage = "https://github.com/addaix/acquaint"
