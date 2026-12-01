@@ -52,6 +52,7 @@ CARD_SECTIONS = ("Who", "Write to them", "Read them", "Don't", "Now")
 #: Every section a brief can show, by the name a purpose's ``sections`` list uses
 #: (``purposes.yaml``). A purpose that lists them shows only those, plus ALWAYS_SHOWN.
 BRIEF_SECTIONS = (
+    "Description",
     "Ceiling",
     "Do not identify",
     "Withheld",
@@ -654,33 +655,67 @@ def compose_brief(
 def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budget: int,
              labels) -> None:  # fmt: skip
     """Hold ``result["text"]`` to ``cap`` characters by giving the facts a smaller budget (a
-    purpose's ``max_chars``): fewer fact lines, and the note that counts the rest. What
-    bounds the audience and a lint failure are never cut; when they alone exceed ``cap``,
-    a warning says so."""
-    over = len(result["text"]) - cap
-    if over <= 0:
+    purpose's ``max_chars``): fewer fact lines, and the note that counts the rest.
+
+    What is never cut (the title, what bounds the audience, a lint failure) is the floor.
+    When the floor alone exceeds ``cap``, the facts keep their first line (the name) and
+    the note, and a warning says why the card is long: trimming them further would lose the
+    card for nothing. The note never stands without the line before it."""
+    if len(result["text"]) <= cap:
         return
-    result["facts"] = _fact_lines(
-        entity, max_chars=max(0, facts_budget - over), today=today, labels=labels
-    )
-    result["text"] = _render(entity, result)
-    while len(result["text"]) > cap and result["facts"]:
-        # a note longer than the line it replaces, or headings that come and go: tighten
-        result["facts"] = _fact_lines(
-            entity,
-            max_chars=max(0, sum(len(line) + 1 for line in result["facts"]) - 1 - (len(result["text"]) - cap)),
-            today=today,
-            labels=labels,
-        )
+    full = result["facts"]
+    floor = len(_render(entity, {**result, "facts": []}))
+    if floor >= cap:
+        result["facts"] = _name_and_count(full, entity)
         result["text"] = _render(entity, result)
-        if len(result["text"]) > cap and len(result["facts"]) <= 1:
-            result["facts"] = []
-            result["text"] = _render(entity, result)
-    if len(result["text"]) > cap:
         result["warnings"].append(
             f"the brief is {len(result['text'])} characters, over this purpose's {cap}: "
-            "what bounds the audience and the lint failure are never cut"
+            f"what is never cut (its title, what bounds the audience, a lint failure) "
+            f"takes {floor} alone"
         )
+        return
+    budget = facts_budget
+    while len(result["text"]) > cap and budget > 0:
+        budget -= len(result["text"]) - cap
+        result["facts"] = _with_name(
+            _fact_lines(entity, max_chars=max(0, budget), today=today, labels=labels),
+            full, entity, today=today, labels=labels,
+        )  # fmt: skip
+        result["text"] = _render(entity, result)
+    if len(result["text"]) > cap:  # not even the name and the count fit: keep the name
+        named = _name_and_count(full, entity)
+        result["facts"] = named[:1] if len(_render(entity, {**result, "facts": named[:1]})) <= cap else named
+        result["text"] = _render(entity, result)
+        if len(result["text"]) > cap:
+            result["warnings"].append(
+                f"the brief is {len(result['text'])} characters, over this purpose's {cap}: "
+                "its name line is kept whatever the cap"
+            )
+
+
+def _with_name(kept: list[str], full: list[str], entity, *, today: str, labels) -> list[str]:
+    """``kept`` with its first line the first of ``full`` (the name) whenever ``kept`` would
+    otherwise be the count note alone; the note recounted for what is left out."""
+    if not full or (kept and not kept[0].startswith("- (+")):
+        return kept
+    return _name_and_count(full, entity)
+
+
+def _name_and_count(full: list[str], entity) -> list[str]:
+    """The first fact line of ``full`` (the name) and a note counting every other one."""
+    lines = [line for line in full if not line.startswith("- (+")]
+    if not lines:
+        return list(full)
+    left = len(lines) - 1 + _counted(full[-1])
+    note = f"- (+{left} more: `acquaint who {entity.slug} -f <name>`)"
+    return [lines[0], note] if left else [lines[0]]
+
+
+def _counted(line: str) -> int:
+    """How many facts a ``- (+N more…)`` note counts (0 for any other line)."""
+    if line.startswith("- (+"):
+        return int(line[4:].split(" ", 1)[0])
+    return 0
 
 
 def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
@@ -911,7 +946,11 @@ def _render(entity, brief: dict[str, Any]) -> str:
         )
     )
     out = [title + (f", {scope}" if scope else ""), ""]
-    if description := entity.meta.get("description"):
+    wanted = brief.get("sections")
+    description = entity.meta.get("description")
+    if description and (wanted is None or "Description" in wanted):
+        # free text, not a labelled fact: a purpose that lists its sections shows it only
+        # when it names it (the operator's card does not, #39)
         out += [str(description), ""]
     if brief["relational"]:
         out += [

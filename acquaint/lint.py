@@ -779,16 +779,20 @@ def _operator_findings(store: Store) -> list[dict]:
 
 
 def _keeps_person_facts(store: Store) -> bool:
-    """Whether any person record carries a ``facts.yaml``."""
+    """Whether any person record carries a ``facts.yaml``, and every person record can be
+    read (an unreadable one may be the marked operator: it is reported on its own, and the
+    marker is not called missing beside it)."""
+    found = False
     for key in store:
         if not key.startswith("people/"):
             continue
         try:
-            if FACTS_FILE in store[key]:
-                return True
+            entity = store[key]
+            entity.meta  # noqa: B018 - parse the frontmatter: where the marker lives
+            found = found or FACTS_FILE in entity
         except Exception:  # noqa: BLE001 - an unreadable record is linted on its own
-            continue
-    return False
+            return False
+    return found
 
 
 def lint_store(

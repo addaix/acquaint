@@ -4,7 +4,8 @@
 # recipient needs comes from their own records, which always outrank these lines.
 # `relational: true` marks messages the operator writes themself.
 # `sections: [...]` shows only those sections of the brief (names in
-# acquaint.brief.BRIEF_SECTIONS; the ceiling sections and a lint failure always show).
+# acquaint.brief.BRIEF_SECTIONS; the ceiling sections and a lint failure always show;
+# `Description` is the record's free-text `description:` line under the title).
 # `default_reminders: false` drops the `default` reminders, for a purpose that is not
 # a message at all.
 # `max_chars: N` holds the whole brief text to N characters: the facts give way first
@@ -80,6 +81,7 @@ purposes:
     # is a silent record, which Mode C reports as coverage.
     default_reminders: false
     sections:
+      - Description
       - Who
       - Read them
       - Don't
