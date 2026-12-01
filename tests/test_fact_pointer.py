@@ -77,7 +77,7 @@ def test_a_pointer_read_is_logged_for_amber_and_red(world):
 
 @pytest.mark.parametrize(
     "bad",
-    ["ada:hunter2", "https://ada:hunter2@bank.example/acct", "op://vault/item?token=sk_live_abc", "secret:a\x1b[2Jb", "secret:a‮b", "data:text/plain,hunter2", "secret:a:b"],
+    ["ada:hunter2", "https://ada:hunter2@example.org/acct", "op://vault/item?token=sk_live_abc", "secret:a\x1b[2Jb", "secret:a‮b", "data:text/plain,hunter2", "secret:a:b"],
 )
 def test_a_pointer_cannot_carry_credentials_or_control_characters(bad):
     data = copy.deepcopy(FACTS)
