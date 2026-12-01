@@ -885,19 +885,23 @@ def _blob_lock(store: Store, assets_dir: str | None):
 def asset_gc(
     *,
     dry_run: bool = False,
-    older_than_days: float = 14.0,
+    older_than_days: str = "14",
     data_dir: str | None = None,
     assets_dir: str | None = None,
 ) -> dict:
     """Sweep the blob store: delete the sha256-keyed blobs that no file of the data names (a hash written anywhere counts, damaged manifests included) and that are older than ``older_than_days`` (another clone may have added bytes whose manifest has not arrived; 0 turns the grace off). ``dry_run`` only lists them. Nothing is swept while any manifest cannot be read; other files in the folder are never touched."""
     store = _store(data_dir)
+    try:
+        grace = max(0.0, float(older_than_days)) * 86400
+    except ValueError:
+        raise AcquaintError(f"older_than_days is a number of days, got {older_than_days!r}") from None
     folder = assets_folder(assets_dir, data_root=store.root)
     with _blob_lock(store, assets_dir):
         result = gc_assets(
             store,
             _blobs(store, assets_dir),
             dry_run=dry_run,
-            min_age=max(0.0, older_than_days) * 86400,
+            min_age=grace,
             mtime=lambda key: (folder / key).stat().st_mtime,
         )
     verb = "would delete" if dry_run else "deleted"
