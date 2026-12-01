@@ -1,4 +1,4 @@
-> built 2026-12-01 16:38 UTC from d5cf569 (main) · acquaint 0.0.47. Details: build_info.json
+> built 2026-12-01 16:54 UTC from 551c9a3 (main) · acquaint 0.0.48. Details: build_info.json
 
 # index.html.md
 
@@ -1078,20 +1078,23 @@ duplicated, is not `current` or is outside its `valid_from`/`valid_to` is never 
 
 ### Functions
 
-| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                    |
-|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`current_facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.current_facts)(entity, today)                  | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error. |
-| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])         | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).   |
-| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                 | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                         |
-| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)               | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                         |
+| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today, ...])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                    |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`current_facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.current_facts)(entity, today)                       | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error. |
+| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])              | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).   |
+| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                      | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                         |
+| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)                    | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                         |
 
 ### acquaint.facts.OPEN_LABELS *= ('clear',)*
 
 Labels a fact may be read at without knowing who reads it.
 
-### acquaint.facts.brief_lines(entity, , max_chars, today=None)
+### acquaint.facts.brief_lines(entity, , max_chars, today=None, labels=('clear',))
 
 `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.
+
+`labels` are the labels shown: `clear` unless the caller knows the reader is cleared
+for more (`green`). Never `amber` or `red`, whatever is passed.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -3662,18 +3665,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-01 16:38 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/d5cf569deed7ea205c0ccd0037e08a369129950c"><code>d5cf569</code></a> on branch <code>main</code>, for **acquaint 0.0.47** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 16:54 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/551c9a301336ab968eaab9b863d1e722282acb32"><code>551c9a3</code></a> on branch <code>main</code>, for **acquaint 0.0.48** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.47) is behind the latest release on PyPI (0.0.48): `pip install acquaint` gives newer code than these docs describe.
+- The documented version (0.0.48) is behind the latest release on PyPI (0.0.49): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/d5cf569deed7ea205c0ccd0037e08a369129950c"><code>d5cf569deed7ea205c0ccd0037e08a369129950c</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/551c9a301336ab968eaab9b863d1e722282acb32"><code>551c9a301336ab968eaab9b863d1e722282acb32</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3684,9 +3687,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46693066666">46693066666</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46696335708">46696335708</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d5cf569deed7ea205c0ccd0037e08a369129950c</code> (in the history of the built commit) |
+| Event commit | <code>551c9a301336ab968eaab9b863d1e722282acb32</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3711,13 +3714,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.48/">0.0.48</a>, newer than the documented version (0.0.47).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.49/">0.0.49</a>, newer than the documented version (0.0.48).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout d5cf569deed7ea205c0ccd0037e08a369129950c
+git checkout 551c9a301336ab968eaab9b863d1e722282acb32
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

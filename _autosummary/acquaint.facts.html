@@ -193,7 +193,7 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.brief_lines" title="acquaint.facts.brief_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">brief_lines</span></code></a>(entity, *, max_chars[, today])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.brief_lines" title="acquaint.facts.brief_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">brief_lines</span></code></a>(entity, *, max_chars[, today, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">name:</span> <span class="pre">value</span></code> for each readable fact, within <code class="docutils literal notranslate"><span class="pre">max_chars</span></code> (the overflow note included); what does not fit is counted, not cut mid-line.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.current_facts" title="acquaint.facts.current_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">current_facts</span></code></a>(entity, today)</p></td>
@@ -219,8 +219,10 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.facts.brief_lines">
-<span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">brief_lines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/facts.html#brief_lines"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.facts.brief_lines" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">brief_lines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('clear',)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/facts.html#brief_lines"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.facts.brief_lines" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">name:</span> <span class="pre">value</span></code> for each readable fact, within <code class="docutils literal notranslate"><span class="pre">max_chars</span></code> (the overflow note included); what does not fit is counted, not cut mid-line.</p>
+<p><code class="docutils literal notranslate"><span class="pre">labels</span></code> are the labels shown: <code class="docutils literal notranslate"><span class="pre">clear</span></code> unless the caller knows the reader is cleared
+for more (<code class="docutils literal notranslate"><span class="pre">green</span></code>). Never <code class="docutils literal notranslate"><span class="pre">amber</span></code> or <code class="docutils literal notranslate"><span class="pre">red</span></code>, whatever is passed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -314,7 +316,7 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4f34e5f2"></script>
+      <script src="../_static/documentation_options.js?v=a72e4630"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
