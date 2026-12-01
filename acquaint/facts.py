@@ -37,7 +37,7 @@ duplicated, is not ``current`` or is outside its ``valid_from``/``valid_to`` is 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import date
 from typing import Any
 
@@ -294,12 +294,32 @@ def _render(value: Any) -> str:
     return " ".join(", ".join(map(str, items)).split())
 
 
-def brief_lines(entity: Entity, *, max_chars: int, today: str | None = None) -> list[str]:
-    """``- name: value`` for each readable fact, within ``max_chars`` (the overflow note included); what does not fit is counted, not cut mid-line."""
-    readable = _readable(entity, today or date.today().isoformat())
+def brief_lines(
+    entity: Entity,
+    *,
+    max_chars: int,
+    today: str | None = None,
+    labels: Collection[str] = OPEN_LABELS,
+) -> list[str]:
+    """``- name: value`` for each readable fact, within ``max_chars`` (the overflow note included); what does not fit is counted, not cut mid-line.
+
+    ``labels`` are the labels shown: ``clear`` unless the caller knows the reader is cleared
+    for more (``green``). Never ``amber`` or ``red``, whatever is passed.
+    """
+    shown = {label for label in labels if label in ("clear", "green")}
+    readable = {
+        name: fact
+        for name, fact in current_facts(entity, today or date.today().isoformat()).items()
+        if fact.get("label") in shown and fact.get("pointer") is None
+    }
     # the person's own name first: it is what a reader most needs if the budget bites
     ordered = sorted(
-        readable.items(), key=lambda item: (not item[0].startswith("name."), item[0])
+        readable.items(),
+        key=lambda item: (
+            not item[0].startswith("name."),
+            item[1].get("label") != "clear",  # clear facts first: a budget that bites drops green ones
+            item[0],
+        ),
     )
     lines = [f"- {name}: {_render(fact['value'])}" for name, fact in ordered]
     note = lambda n: f"- (+{n} more: `acquaint who {entity.slug} -f <name>`)"  # noqa: E731

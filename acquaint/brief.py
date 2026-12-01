@@ -224,6 +224,18 @@ def _audience_record(
                 raise AcquaintError(f"the audience is not valid JSON: {error}") from error
         record, words = _as_record(audience)
         _check_claimed_audience(record)
+        if draft:
+            # the copies the draft adds are readers too: a given audience record does not know them
+            extra = [
+                {"channel": "email", "native_id": str(address).strip()}
+                for key in ("cc", "bcc")
+                for address in (draft.get(key) or [])
+                if str(address).strip()
+            ]
+            if extra:
+                record = {**record, "readers": [*(record.get("readers") or []), *extra]}
+                if record.get("scope") == "operator":  # no longer the operator alone: judge by the readers named
+                    record = {**record, "scope": "named", "complete": True}
         return record, words, []
     try:
         found = (
@@ -359,6 +371,14 @@ def _ceiling(
         "already_told": answer["people"].get(entity.slug, {}).get("already_told", []),
         "warnings": [*warnings, *answer["warnings"]],
         "keep": keep,
+        # the record may be shown to every reader: none is sealed from it or short of its label,
+        # and no record or seal could not be read (nothing then shows the record to be cleared)
+        "record_open": not (
+            (answer["entities"].get(entity.ref) or {}).get("not_cleared", True)
+            or (answer["entities"].get(entity.ref) or {}).get("above_unlisted_readers", True)
+            or answer["gaps"]["unreadable"]
+            or answer["gaps"]["unresolved_seals"]
+        ),
         "reader_keys": sorted(readers),
         # a register row is shown only to a named audience that lists everyone who will read it
         # (and nobody can join later and read the history: any widening makes it open-ended)
@@ -480,6 +500,7 @@ def compose_brief(
         gaps.append(f"no project {project!r} in the store, so no project norms")
 
     at_write_time: dict[str, Any] = {}
+    record_open = False
     warnings = list(writing["warnings"])
     if purpose and str(purpose).lower() not in purposes["purposes"]:
         warnings.append(
@@ -498,6 +519,7 @@ def compose_brief(
             draft=draft,
         )
         keep = at_write_time.pop("keep")
+        record_open = at_write_time.pop("record_open")
         reader_keys = at_write_time.pop("reader_keys")
         complete = at_write_time.pop("complete")
         warnings += at_write_time.pop("warnings")
@@ -595,7 +617,12 @@ def compose_brief(
         "style": style_text,
         "views": views_text,
         "project_norms": norms,
-        "facts": _fact_lines(entity, max_chars=budgets["brief_facts_chars"], today=today),
+        "facts": _fact_lines(
+            entity,
+            max_chars=budgets["brief_facts_chars"],
+            today=today,
+            labels=_fact_labels(at_write_time, record_open),
+        ),
         "affiliations": affiliations,
         "observations": observations,
         "reminders": reminders,
@@ -666,6 +693,14 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         ("Withheld", withheld),
         ("Already told", already_told),
     ]
+
+
+def _fact_labels(at_write_time: dict[str, Any], record_open: bool) -> tuple[str, ...]:
+    """The fact labels the brief may show: ``clear``, plus ``green`` when an audience is known, its least clearance reaches ``green`` and the record itself is open to every reader (none sealed from it or short of its label, nothing unreadable)."""
+    ceiling = at_write_time.get("ceiling")
+    if not ceiling or not record_open or not may_see(ceiling["least_clearance"], "green"):
+        return ("clear",)
+    return ("clear", "green")
 
 
 def _org_norms(
