@@ -43,6 +43,7 @@ from acquaint.asks import (
 )
 from acquaint.assets import (
     add_asset,
+    under,
     blob_store,
     blobs_of,
     get_asset,
@@ -898,7 +899,6 @@ def asset_add(
         source=source,
         alt=alt,
         usage=usage,
-        name=path.name,
         status="proposed" if proposed else "current",
     )
     return {"ok": True, "entry": entry, "summary": f"asset {asset_id} stored ({entry['blob'][:12]}…)"}
@@ -910,17 +910,26 @@ def asset_get(
     *,
     variant: str | None = None,
     out: str | None = None,
+    force: bool = False,
     data_dir: str | None = None,
     assets_dir: str | None = None,
 ) -> dict:
-    """One asset's manifest entry and, with ``out``, its bytes written to that path (a ``url`` asset has none: the entry says where). Without ``out`` the size is reported, never the bytes."""
+    """One asset's manifest entry and, with ``out``, its bytes written to that path (a ``url`` asset has none: the entry says where). ``out`` may not be inside the data root, may not exist (unless ``force``), and needs its folder. Without ``out`` the size is reported, never the bytes."""
     store = _store(data_dir)
+    destination = Path(out).expanduser() if out else None
+    if destination is not None:
+        if store.root is not None and under(destination.parent, store.root):
+            raise AcquaintError("bytes are never written into the data root (a git checkout); choose another --out")
+        if destination.exists() and not force:
+            raise AcquaintError(f"{destination} exists; pass --force to overwrite it")
+        if not destination.parent.is_dir():
+            raise AcquaintError(f"the folder {destination.parent} does not exist")
     got = get_asset(
         store, _blobs(store, assets_dir), find_entity(store, person), asset_id, variant=variant
     )
     data = got["bytes"]
-    if out and data is not None:
-        Path(out).expanduser().write_bytes(data)
+    if destination is not None and data is not None:
+        destination.write_bytes(data)
     return {
         "ok": True,
         "entry": got["entry"],
@@ -932,9 +941,14 @@ def asset_get(
 
 
 def asset_ls(person: str, *, data_dir: str | None = None) -> dict:
-    """The assets listed on a record's manifest (id, kind, label, alt, status), no bytes."""
+    """The assets listed on a record's manifest, no bytes: id, kind, label and status for every asset, and the rest (alt, usage, url, source) only for a ``clear`` one."""
     store = _store(data_dir)
-    rows = list_assets(store, find_entity(store, person))
+    rows = [
+        r
+        if r.get("label") == "clear"
+        else {k: r.get(k) for k in ("id", "kind", "label", "status") if k in r}
+        for r in list_assets(store, find_entity(store, person))
+    ]
     return {
         "ok": True,
         "assets": rows,
@@ -960,9 +974,15 @@ def forget(
         hashes = blobs_of(store, entity) if confirm else set()
     except KeyError:  # not an exact id: forget_entity refuses it with its own message
         hashes = set()
+    blobs = _blobs(store, assets_dir) if hashes else None  # an unusable blob store stops it before anything is removed
     result = forget_entity(store, entity, confirm=confirm)
-    if confirm and result.get("done") and hashes:
-        release_blobs(store, _blobs(store, assets_dir), hashes)
+    warnings: list[str] = []
+    if confirm and result.get("done") and blobs is not None:
+        try:
+            release_blobs(store, blobs, hashes)
+        except AcquaintError as problem:
+            warnings.append(str(problem))
+    result["warnings"] = warnings
     mentions = [
         f"still mentioned in {r['file']} ({', '.join(r['mentions'])})"
         for r in result["references"]

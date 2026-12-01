@@ -443,7 +443,7 @@ def _lint_entity(
     if MANIFEST in entity:
         for severity, rule, message in asset_problems(entity[MANIFEST], today=today):
             add(severity, MANIFEST, None, rule, message)
-    for name in binary_files(store.all_files(key)):
+    for name in binary_files(store.all_files(key), lambda n: store.files[f"{key}/{n}"]):
         add(
             "error",
             name,

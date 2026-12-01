@@ -64,6 +64,7 @@ KINDS = ("photo", "logo", "sound", "document", "template")
 STATUSES = ("current", "proposed", "retired")
 _ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*")
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
+_VARIANT_KEYS = frozenset({"blob", "url", "alt", "name", "usage"})
 _KEYS = frozenset(
     {
         "id", "kind", "label", "alt", "usage", "blob", "url", "name", "type", "variants",
@@ -73,24 +74,61 @@ _KEYS = frozenset(
 #: Extensions of files that must not sit in an entity folder (bytes belong in the blob store).
 _BINARY_SUFFIXES = frozenset(
     ".png .jpg .jpeg .gif .webp .heic .bmp .tiff .ico .pdf .zip .gz .tar .7z .mp3 .wav .m4a "
-    ".flac .ogg .mp4 .mov .webm .mkv .woff .woff2 .ttf .otf .docx .xlsx .pptx .key .psd".split()
+    ".flac .ogg .mp4 .mov .webm .mkv .woff .woff2 .ttf .otf .docx .xlsx .pptx .key .psd "
+    ".tif .doc .xls .ppt .avif .heif .odt .rtf .epub".split()
 )
 
 
-def assets_dir(path: str | os.PathLike | None = None, *, data_root: Path | None = None) -> Path:
-    """The blob folder: the argument, else ``$ACQUAINT_ASSETS_DIR``, else ``assets_dir`` in the config, else ``~/.local/share/acquaint-assets``; never inside the data root."""
-    chosen: Any = path or os.environ.get(ASSETS_DIR_ENVVAR) or _configured_value("assets_dir")
+def under(path: str | os.PathLike, root: str | os.PathLike) -> bool:
+    """Whether ``path`` is ``root`` or somewhere below it (symlinks resolved)."""
+    a, b = Path(path).expanduser().resolve(), Path(root).expanduser().resolve()
+    return a == b or b in a.parents
+
+
+def inside(path: str | os.PathLike, root: str | os.PathLike) -> bool:
+    """Whether ``path`` is ``root`` or under it, or ``root`` is under ``path``: symlinks resolved, case-insensitive filesystems compared by identity."""
+    a, b = Path(path).expanduser().resolve(), Path(root).expanduser().resolve()
+    if a == b or b in a.parents or a in b.parents:
+        return True
+    for low, high in ((a, b), (b, a)):  # same file under another spelling (case, bind)
+        for parent in (high, *high.parents):
+            try:
+                if low.exists() and parent.exists() and os.path.samefile(low, parent):
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def assets_dir(
+    path: str | os.PathLike | None = None,
+    *,
+    data_root: Path | None = None,
+    from_config: bool = False,
+) -> Path:
+    """The blob folder: the argument, else ``$ACQUAINT_ASSETS_DIR``, else ``assets_dir`` in the config, else ``~/.local/share/acquaint-assets``; never inside the data root (or holding it).
+
+    The environment variable and the config must hold absolute paths (``from_config``
+    applies that rule to a value given directly, for tests).
+    """
+    given = path
+    chosen: Any = given
+    absolute_only = from_config
+    if not chosen:
+        chosen, absolute_only = os.environ.get(ASSETS_DIR_ENVVAR), True
+    if not chosen:
+        chosen = _configured_value("assets_dir")
+    if chosen and absolute_only and not os.path.isabs(os.path.expanduser(str(chosen))):
+        raise AcquaintError(f"the asset folder must be an absolute path, got {chosen!r}")
     folder = (
         Path(os.path.abspath(os.path.expanduser(str(chosen))))
         if chosen
         else _xdg_dir("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA") / "acquaint-assets"
     )
-    if data_root is not None:
-        root = Path(os.path.abspath(data_root))
-        if folder == root or root in folder.parents:
-            raise AcquaintError(
-                f"the asset folder {folder} is inside the data root {root}, which is a git checkout: bytes never go there; choose another `assets_dir`"
-            )
+    if data_root is not None and inside(folder, data_root):
+        raise AcquaintError(
+            f"the asset folder {folder} and the data root {data_root} overlap, and the data root is a git checkout: bytes never go there; choose another `assets_dir`"
+        )
     return folder
 
 
@@ -121,9 +159,34 @@ def list_assets(store: Store, ref: str) -> list[dict]:
     return _entries(entity.text(MANIFEST))
 
 
+def valid_blob(value: Any) -> str | None:
+    """``value`` as a blob key when it is exactly a lowercase sha256, else ``None``: never a path, never another spelling of a hash."""
+    return value if isinstance(value, str) and _HASH_RE.fullmatch(value) else None
+
+
 def blobs_of(store: Store, ref: str) -> set[str]:
-    """The blob hashes an entity's manifest names."""
-    return {str(e["blob"]) for e in list_assets(store, ref) if e.get("blob")}
+    """The valid blob hashes an entity's manifest names, variants included."""
+    found = set()
+    for entry in list_assets(store, ref):
+        names = [entry.get("blob")]
+        variants = entry.get("variants")
+        if isinstance(variants, Mapping):
+            names += [v.get("blob") for v in variants.values() if isinstance(v, Mapping)]
+        found |= {h for h in map(valid_blob, names) if h}
+    return found
+
+
+def unreadable_manifests(store: Store) -> list[str]:
+    """Store keys whose manifest cannot be read: while any exists, no blob can be shown to be unused."""
+    bad = []
+    for key in store:
+        entity = store[key]
+        if MANIFEST not in entity:
+            continue
+        data, errors, _ = load_yaml_audited(entity.text(MANIFEST))
+        if errors or not isinstance(data, Mapping) or not isinstance(data.get("assets"), list):
+            bad.append(key)
+    return bad
 
 
 def _write(store: Store, key: str, entries: list[dict]) -> None:
@@ -190,17 +253,20 @@ def get_asset(
     chosen = entry
     if variant:
         variants = entry.get("variants") if isinstance(entry.get("variants"), Mapping) else {}
-        if variant not in variants:
-            raise AcquaintError(f"asset {asset_id!r} has no variant {variant!r}")
-        chosen = {**entry, **dict(variants[variant])}
+        if variant not in variants or not isinstance(variants[variant], Mapping):
+            raise AcquaintError(f"asset {asset_id!r} has no usable variant {variant!r}")
+        chosen = {**entry, **{k: v for k, v in variants[variant].items() if k in _VARIANT_KEYS}}
     digest = chosen.get("blob")
-    if not digest:
+    if digest is None:
         return {"entry": chosen, "bytes": None}
+    key = valid_blob(digest)
+    if key is None:
+        raise AcquaintError(f"asset {asset_id!r}: its blob is not a sha256 (lint says more)")
     try:
-        return {"entry": chosen, "bytes": bytes(blobs[str(digest)])}
+        return {"entry": chosen, "bytes": bytes(blobs[key])}
     except KeyError:
         raise AcquaintError(
-            f"asset {asset_id!r}: the bytes ({str(digest)[:12]}…) are not in this blob store"
+            f"asset {asset_id!r}: the bytes ({key[:12]}…) are not in this blob store"
         ) from None
 
 
@@ -208,12 +274,16 @@ def release_blobs(
     store: Store, blobs: MutableMapping[str, bytes], hashes: set[str], *, keep_for: str | None = None
 ) -> list[str]:
     """Delete from ``blobs`` each of ``hashes`` that no other entity's manifest names; returns those deleted."""
+    if bad := [k for k in unreadable_manifests(store) if k != keep_for]:
+        raise AcquaintError(
+            f"the bytes are kept: the manifest of {', '.join(bad)} cannot be read, so they cannot be shown to be unused; fix it and run forget's cleanup again"
+        )
     still = set()
     for key in store:
         if key != keep_for:
             still |= blobs_of(store, key)
     gone = []
-    for digest in sorted(hashes - still):
+    for digest in sorted(h for h in hashes - still if valid_blob(h)):
         if digest in blobs:
             del blobs[digest]
             gone.append(digest)
@@ -252,6 +322,14 @@ def asset_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
             found.append(("error", "assets-shape", f"{where}: give exactly one of blob and url"))
         if entry.get("blob") is not None and not _HASH_RE.fullmatch(str(entry["blob"])):
             found.append(("error", "assets-shape", f"{where}: blob is a sha256 in lowercase hex"))
+        variants = entry.get("variants")
+        for vname, variant in (variants.items() if isinstance(variants, Mapping) else []):
+            if not isinstance(variant, Mapping) or set(map(str, variant)) - _VARIANT_KEYS:
+                found.append(("error", "assets-shape", f"{where}: variant {_ID_RE.fullmatch(str(vname)) and vname or '?'} must be a mapping of {', '.join(sorted(_VARIANT_KEYS))}"))
+            elif variant.get("blob") is not None and not valid_blob(variant["blob"]):
+                found.append(("error", "assets-shape", f"{where}: a variant's blob is a sha256 in lowercase hex"))
+        if variants is not None and not isinstance(variants, Mapping):
+            found.append(("error", "assets-shape", f"{where}: variants must be a mapping"))
         if entry.get("label") not in LABELS:
             found.append(("error", "assets-unlabelled", f"{where}: label must be one of {', '.join(LABELS)}"))
         source = entry.get("source")
@@ -270,6 +348,22 @@ def asset_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
     return found
 
 
-def binary_files(names: list[str]) -> list[str]:
-    """The entries of ``names`` (file names inside an entity folder) that look like binaries."""
-    return [n for n in names if Path(n).suffix.lower() in _BINARY_SUFFIXES]
+_TEXT_SUFFIXES = frozenset(".md .yaml .yml .json .jsonl .txt .toml .csv".split())
+
+
+def binary_files(names: list[str], read: Any = None) -> list[str]:
+    """The entries of ``names`` (file names inside an entity folder) that look like binaries: by suffix, or (with ``read``, a name -> text function) by a NUL or replacement character in a file that is not a known text type."""
+    found = []
+    for n in names:
+        suffix = Path(n).suffix.lower()
+        if suffix in _BINARY_SUFFIXES:
+            found.append(n)
+        elif read is not None and suffix not in _TEXT_SUFFIXES:
+            try:
+                head = read(n)[:4096]
+            except Exception:  # noqa: BLE001 - unreadable counts as suspicious
+                found.append(n)
+                continue
+            if "\x00" in head or "�" in head:
+                found.append(n)
+    return found
