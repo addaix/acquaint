@@ -684,7 +684,11 @@ def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budg
         result["text"] = _render(entity, result)
     if len(result["text"]) > cap:  # not even the name and the count fit: keep the name
         named = _name_and_count(full, entity)
-        result["facts"] = named[:1] if len(_render(entity, {**result, "facts": named[:1]})) <= cap else named
+        result["facts"] = (
+            named[:1]
+            if len(_render(entity, {**result, "facts": named[:1]})) <= cap
+            else named
+        )
         result["text"] = _render(entity, result)
         if len(result["text"]) > cap:
             result["warnings"].append(
@@ -693,7 +697,9 @@ def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budg
             )
 
 
-def _with_name(kept: list[str], full: list[str], entity, *, today: str, labels) -> list[str]:
+def _with_name(
+    kept: list[str], full: list[str], entity, *, today: str, labels
+) -> list[str]:
     """``kept`` with its first line the first of ``full`` (the name) whenever ``kept`` would
     otherwise be the count note alone; the note recounted for what is left out."""
     if not full or (kept and not kept[0].startswith("- (+")):
