@@ -416,6 +416,11 @@ def compose_brief(
         except (KeyError, AcquaintError):
             project_key = None
 
+    # The person's own guidance on where to write to them, and the norms of the orgs they
+    # belong to (a channel-routing convention agreed in a team has no other place to surface).
+    reach_notes = _visible(profile.get("reach", ""))
+    org_norms = _org_norms(store, entity, today)
+
     affiliations = [
         " · ".join(str(link[k]) for k in ("to", "relation", "role") if link.get(k))
         for link in entity.links
@@ -482,6 +487,15 @@ def compose_brief(
                 norms = ""
             else:
                 norms = minimised(norms, project_ref)
+        reach_notes = minimised(reach_notes, entity.ref)
+        hidden_orgs = {row["entity"] for row in at_write_time["do_not_identify"]}
+        shown_orgs = []
+        for org in org_norms:
+            if org["org"] in hidden_orgs:  # an org above the ceiling: none of its norms reach the drafter
+                counts[org["org"]] = counts.get(org["org"], 0) + len(item_blocks(org["norms"]))
+            else:
+                shown_orgs.append({**org, "norms": minimised(org["norms"], org["org"])})
+        org_norms = [o for o in shown_orgs if o["norms"]]
         shown = [entry for entry in observations if keep(entry["text"])]
         if len(shown) < len(observations):
             counts[entity.ref] = (
@@ -536,6 +550,8 @@ def compose_brief(
         "ai_tolerance": tolerance,
         "disclosure": " ".join(str(disclosure).split()),
         "reach": reach,
+        "reach_notes": reach_notes,
+        "org_norms": org_norms,
         "card": card,
         "style": style_text,
         "views": views_text,
@@ -608,9 +624,31 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     ]
 
 
+def _org_norms(store: Store, entity, today: str) -> list[dict[str, str]]:
+    """``[{"org": ref, "norms": text}]`` for each org the person is linked to now, from the org's own ``## Norms``."""
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for link in entity.links:
+        until = str(link.get("until") or "")
+        if until and until[:10] < today:
+            continue  # a link that ended
+        try:
+            key = store.find(str(link.get("to") or ""))
+        except (KeyError, AcquaintError):
+            continue
+        if key in seen or store[key].kind != "org":
+            continue
+        seen.add(key)
+        norms = _visible(_by_title(store[key].sections).get("norms", ""))
+        if norms:
+            found.append({"org": store[key].ref, "norms": norms})
+    return found
+
+
 def _reach_lines(brief: dict[str, Any]) -> list[str]:
+    notes = [brief["reach_notes"]] if brief.get("reach_notes") else []
     if not brief["reach"]:
-        return ["No active identities or channel rules recorded."]
+        return ["No active identities or channel rules recorded.", *notes]
     lines = []
     for n, ch in enumerate(brief["reach"], start=1):
         what = ch["channel"] or ch["instruction"] or NO_CHANNEL_NAMED
@@ -625,7 +663,7 @@ def _reach_lines(brief: dict[str, Any]) -> list[str]:
         source = f"; source: {ch['source']}" if ch.get("source") else ""
         note = f"; {ch['note']}" if ch.get("note") else ""
         lines.append(f"{n}. {what}{where} ({why}{source}{note})")
-    return lines
+    return [*lines, *notes]
 
 
 def _sections(entity, brief: dict[str, Any]) -> list[tuple[str, str | None, list[str]]]:
@@ -673,6 +711,8 @@ def _sections(entity, brief: dict[str, Any]) -> list[tuple[str, str | None, list
         )
     if brief["project_norms"]:
         out.append(("Norms", f"Norms of {brief['project']}", [brief["project_norms"]]))
+    for org in brief.get("org_norms", []):
+        out.append(("Norms", f"Norms of {org['org']}", [org["norms"]]))
     if brief["digests"]:
         out.append(
             (
