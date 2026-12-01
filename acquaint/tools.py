@@ -1651,8 +1651,9 @@ SIDE_EFFECTS = {
     "refresh_due": "read",
     "asks": "read",
     "ask_add": "append",
-    "asset_add": "append",
-    "asset_get": "read",
+    # bytes cross the data root (a local file in, a local file out): CLI only, not offered to an MCP client
+    "asset_add": "external",
+    "asset_get": "external",
     "asset_ls": "read",
     "ask_settle": "rewrite",
     "ask_confirm": "rewrite",
