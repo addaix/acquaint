@@ -39,16 +39,36 @@ anything older.
 
 ### Functions
 
-| [`compose_pack`](#acquaint.pack.compose_pack)(store, key, \*, ref[, purpose, ...])   | The pack for one reply to the conversation `ref` (see the module docstring).                                         |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`list_local_decisions`](#acquaint.pack.list_local_decisions)(location)                      | The default `decision_lister`: `{ref, date, status, title}` for each `*.md` file of a local folder.                  |
-| [`read_correspond`](#acquaint.pack.read_correspond)(ref, \*[, since, limit])            | The default `conversation_reader`: `correspond`'s messages for `ref` (slimmed) and the ref of the channel around it. |
+| [`audience_fingerprint`](#acquaint.pack.audience_fingerprint)(record)                      | A short hash of who can read a conversation (its scope, whether the list is complete, its readers and the ways it can widen), in a form that does not depend on their order.   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`compose_pack`](#acquaint.pack.compose_pack)(store, key, \*, ref[, purpose, ...]) | The pack for one reply to the conversation `ref` (see the module docstring).                                                                                                   |
+| [`list_local_decisions`](#acquaint.pack.list_local_decisions)(location)                    | The default `decision_lister`: `{ref, date, status, title}` for each `*.md` file of a local folder.                                                                            |
+| [`read_correspond`](#acquaint.pack.read_correspond)(ref, \*[, since, limit])          | The default `conversation_reader`: `correspond`'s messages for `ref` (slimmed) and the ref of the channel around it.                                                           |
 
 ### acquaint.pack.DFLT_LIMIT *= 200*
 
 How many of a conversation’s newest messages the pack reads.
 
-### acquaint.pack.compose_pack(store, key, , ref, purpose=None, project=None, readers=(), topic=None, limit=200, today=None, conversation_reader=None, decision_lister=None, audience_reader=None)
+### acquaint.pack.audience_fingerprint(record)
+
+A short hash of who can read a conversation (its scope, whether the list is complete, its readers and the ways it can widen), in a form that does not depend on their order.
+
+The pack records it so the send step can tell whether the audience changed after the pack
+was built (a Cc added, a channel opened to a group): a different hash means the pack no
+longer fits.
+
+```pycon
+>>> a = {"scope": "named", "complete": True, "readers": [{"channel": "email", "native_id": "a@example.org"}]}
+>>> audience_fingerprint(a) == audience_fingerprint({**a, "readers": list(a["readers"])})
+True
+>>> audience_fingerprint(a) != audience_fingerprint({**a, "complete": False})
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### acquaint.pack.compose_pack(store, key, , ref, purpose=None, project=None, readers=(), topic=None, limit=200, today=None, conversation_reader=None, decision_lister=None, audience_reader=None, draft=None)
 
 The pack for one reply to the conversation `ref` (see the module docstring).
 
