@@ -261,6 +261,32 @@ def _words(record: Mapping) -> str:
     return words
 
 
+def audience_clearance(
+    store: Store,
+    entity,
+    *,
+    ref: str | None = None,
+    audience: Any = None,
+    audience_reader: Callable[..., Any] | None = None,
+    today: str,
+) -> tuple[str, str, list[str], bool]:
+    """``(least_clearance, audience in words, warnings, sealed)`` for what is to be written to ``entity`` for ``ref`` or ``audience``; with neither, the audience is public (``clear``).
+
+    ``sealed`` is true when a reader is sealed from the entity, or when a seal or a record
+    could not be read (nobody can then be shown to be cleared): every label is refused.
+    """
+    if ref is None and audience is None:
+        return "clear", _SCOPE_WORDS["public"], [], False
+    record, words, warnings = _audience_record(ref, audience, audience_reader)
+    answer = disclose(store, [entity.ref], audience=record, today=today)
+    sealed = (
+        any(s["entity"] == entity.ref for s in answer["seals"])
+        or bool(answer["gaps"]["unreadable"])
+        or any(g.startswith(f"{entity.ref}:") for g in answer["gaps"]["unresolved_seals"])
+    )
+    return answer["least_clearance"], words or _words(record), warnings, sealed
+
+
 def _ceiling(
     store: Store,
     entity,

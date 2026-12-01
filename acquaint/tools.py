@@ -41,7 +41,8 @@ from acquaint.asks import (
     store_said,
     update_rows,
 )
-from acquaint.brief import compose_brief
+from acquaint.brief import audience_clearance, compose_brief
+from acquaint.factread import leaked_facts, read_fact
 from acquaint.deslop import lint_text, recipient_card
 from acquaint.facts import fact_value
 from acquaint.digests import digests as _digests
@@ -76,6 +77,7 @@ __all__ = [
     "TOOLS",
     "ask_add",
     "ask_confirm",
+    "fact",
     "ask_settle",
     "asks",
     "brief",
@@ -317,9 +319,53 @@ def resolve(handle: str, *, data_dir: str | None = None) -> dict:
     }
 
 
+def fact(
+    person: str,
+    field: str,
+    *,
+    purpose: str = "",
+    ref: str | None = None,
+    audience: str | None = None,
+    caller: str = "",
+    confirmed_by_operator: bool = False,
+    data_dir: str | None = None,
+) -> dict:
+    """One fact of a person (``name.full``, ``phone.mobile``) for the audience of what is being written: ``clear`` always; ``green`` for an audience cleared for it; ``amber`` with a ``purpose`` and an audience at ``open`` (or ``confirmed_by_operator``, the operator's own word); ``red`` never here (it is read on the operator's own surface). With neither ``ref`` nor ``audience`` the audience is public. An ``amber`` or ``red`` read, granted or refused, is logged without the value. Returns ``{ok, value, label, source, recorded}`` or ``{ok: false, refused, unlock}``."""
+    store = _store(data_dir)
+    entity = store[find_entity(store, person)]
+    today = date.today().isoformat()
+    least, ceiling, warnings, sealed = audience_clearance(
+        store, entity, ref=ref, audience=audience, today=today
+    )
+    result = read_fact(
+        store,
+        entity.key,
+        field,
+        least_clearance=least,
+        ceiling=ceiling,
+        sealed=sealed,
+        purpose=purpose,
+        caller=caller,
+        confirmed_by_operator=confirmed_by_operator,
+        today=today,
+    )
+    return {
+        **result,
+        "summary": (
+            f"{field}: {result['label']} fact returned"
+            if result["ok"]
+            else f"{field}: {result.get('refused', 'not available')}"
+        ),
+        "warnings": warnings,
+    }
+
+
 def check(text: str, *, data_dir: str | None = None) -> dict:
-    """Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names."""
-    result = check_text(_store(data_dir), text)
+    """Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (``facts_leaked``: field and label, never the value)."""
+    store = _store(data_dir)
+    result = check_text(store, text)
+    # the text is judged as public (clear): amber and red values written out are flagged
+    result["facts_leaked"] = leaked_facts(store, text)
     lines = [
         f"CONFLATION  {c['name']} is ONE entity, written as {' / '.join(repr(f) for f in c['forms'])}: …{c['excerpt']}…"
         for c in result["conflations"]
@@ -334,8 +380,17 @@ def check(text: str, *, data_dir: str | None = None) -> dict:
         )
     if result["mentioned"]:
         lines.append(f"mentioned   {', '.join(result['mentioned'])}")
-    ok = not result["conflations"]
-    summary = "no conflations" if ok else f"{len(result['conflations'])} conflation(s)"
+    lines += [
+        f"FACT        {f['label']} fact {f['field']} of {f['entity']} is written out in the text"
+        for f in result["facts_leaked"]
+    ]
+    ok = not result["conflations"] and not result["facts_leaked"]
+    problems = [
+        f"{len(result[k])} {what}"
+        for k, what in (("conflations", "conflation(s)"), ("facts_leaked", "fact value(s) written out"))
+        if result[k]
+    ]
+    summary = "no conflations" if ok else ", ".join(problems)
     return {
         "ok": ok,
         **result,
@@ -1423,6 +1478,7 @@ TOOLS = [
     who,
     resolve,
     check,
+    fact,
     reach,
     brief,
     remember,
@@ -1491,4 +1547,5 @@ SIDE_EFFECTS = {
     "said_add": "append",
     "said_correct": "rewrite",
     "pack": "external-read",
+    "fact": "append",  # an amber or red read adds a line (never the value) to the read log
 }
