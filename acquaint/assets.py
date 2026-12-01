@@ -26,10 +26,13 @@ mapping swaps in without any manifest changing, because a manifest names a hash,
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
-from collections.abc import Mapping, MutableMapping
+import threading
+import time
+from collections.abc import Callable, Mapping, MutableMapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -52,7 +55,9 @@ __all__ = [
     "assets_dir",
     "blob_store",
     "binary_files",
+    "blob_lock",
     "blobs_of",
+    "gc_assets",
     "get_asset",
     "list_assets",
     "release_blobs",
@@ -320,6 +325,108 @@ def release_blobs(
             del blobs[digest]
             gone.append(digest)
     return gone
+
+
+_ANY_HASH = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+
+
+def _hashes_anywhere(store: Store) -> set[str]:
+    """Every sha256-looking token (any case) in any file of the data, whatever folder it sits in or how damaged its manifest: a blob so named is kept. Errs only toward keeping."""
+    found: set[str] = set()
+    for name in list(store.files):
+        if name.startswith(".git/") or "/.git/" in name:
+            continue
+        try:
+            found |= {m.lower() for m in _ANY_HASH.findall(store.files[name])}
+        except Exception:  # noqa: BLE001 - a file that cannot be read cannot clear a blob; keep scanning
+            continue
+    return found
+
+
+def gc_assets(
+    store: Store,
+    blobs: MutableMapping[str, bytes],
+    *,
+    dry_run: bool = False,
+    min_age: float = 0.0,
+    mtime: Callable[[str], float] | None = None,
+    now: float | None = None,
+) -> dict[str, list[str]]:
+    """``{"unreferenced", "deleted"}``: the sha256-keyed blobs no file of the data names, and those removed (none on ``dry_run``).
+
+    A hash named anywhere in the data counts (so a damaged or unaddressable record keeps
+    its bytes); keys that are not hashes are never touched; a manifest that cannot be
+    read stops the sweep. ``min_age`` (seconds) spares blobs younger than that, judged by
+    ``mtime(key)``: another clone may have added bytes whose manifest has not reached
+    this one. A mapping with no ``mtime`` needs ``min_age=0``.
+    """
+    if bad := unreadable_manifests(store):
+        raise AcquaintError(
+            f"nothing is swept: the manifest of {', '.join(bad)} cannot be read, so no blob can be shown to be unused; fix it first"
+        )
+    if min_age > 0 and mtime is None:
+        raise AcquaintError(
+            "this blob store has no age for its blobs: pass min_age=0 (older_than_days 0) to sweep it anyway"
+        )
+    named = _hashes_anywhere(store)
+    current = time.time() if now is None else now
+    unreferenced = sorted(
+        k
+        for k in blobs
+        if valid_blob(k)
+        and k not in named
+        and (min_age <= 0 or current - mtime(k) >= min_age)
+    )
+    deleted = []
+    if not dry_run:
+        for digest in unreferenced:
+            del blobs[digest]
+            deleted.append(digest)
+    return {"unreferenced": unreferenced, "deleted": deleted}
+
+
+_process_locks: dict[str, threading.Lock] = {}
+_process_locks_guard = threading.Lock()
+
+
+@contextlib.contextmanager
+def blob_lock(folder: str | os.PathLike | None, *, timeout: float = 30.0):
+    """Hold the exclusive right to add or sweep blobs in ``folder`` (an OS lock on ``.blobs.lock`` there; a process lock when there is no folder, e.g. an in-memory store).
+
+    An add writes the bytes and then the manifest entry; a sweep holding this lock cannot
+    run in between and delete the bytes as unreferenced.
+    """
+    name = str(Path(folder).resolve()) if folder is not None else "(memory)"
+    with _process_locks_guard:
+        guard = _process_locks.setdefault(name, threading.Lock())
+    if not guard.acquire(timeout=timeout):
+        raise AcquaintError(f"the blob store {name} is busy (waited {timeout:g}s)")
+    handle = None
+    try:
+        if folder is not None:
+            try:
+                import fcntl
+            except ImportError:  # Windows: the process lock only (another process is not excluded there)
+                fcntl = None
+            if fcntl is not None:
+                Path(folder).mkdir(parents=True, exist_ok=True)
+                handle = open(Path(folder) / ".blobs.lock", "a")
+                deadline = time.monotonic() + timeout
+                while True:
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise AcquaintError(
+                                f"the blob store {name} is busy (another process holds it; waited {timeout:g}s)"
+                            ) from None
+                        time.sleep(0.05)
+        yield
+    finally:
+        if handle is not None:
+            handle.close()  # closing releases the flock
+        guard.release()
 
 
 # --------------------------------------------------------------------------- lint
