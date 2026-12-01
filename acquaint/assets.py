@@ -406,7 +406,9 @@ def blob_lock(folder: str | os.PathLike | None, *, timeout: float = 30.0):
         if folder is not None:
             try:
                 import fcntl
-            except ImportError:  # Windows: the process lock only (another process is not excluded there)
+            except (
+                ImportError
+            ):  # Windows: the process lock only (another process is not excluded there)
                 fcntl = None
             if fcntl is not None:
                 Path(folder).mkdir(parents=True, exist_ok=True)

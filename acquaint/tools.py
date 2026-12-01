@@ -894,7 +894,9 @@ def asset_gc(
     try:
         grace = max(0.0, float(older_than_days)) * 86400
     except ValueError:
-        raise AcquaintError(f"older_than_days is a number of days, got {older_than_days!r}") from None
+        raise AcquaintError(
+            f"older_than_days is a number of days, got {older_than_days!r}"
+        ) from None
     folder = assets_folder(assets_dir, data_root=store.root)
     with _blob_lock(store, assets_dir):
         result = gc_assets(
@@ -928,7 +930,9 @@ def asset_add(
     path = Path(file).expanduser()
     if not path.is_file():
         raise AcquaintError(f"no file {file!r}")
-    with _blob_lock(store, assets_dir):  # a sweep cannot run between the bytes and the entry
+    with _blob_lock(
+        store, assets_dir
+    ):  # a sweep cannot run between the bytes and the entry
         entry = add_asset(
             store,
             _blobs(store, assets_dir),
