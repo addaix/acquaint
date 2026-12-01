@@ -11,6 +11,7 @@ acquaint.asks
       OPERATOR
       MAX_WORDS
       DFLT_STALE_DAYS
+      DFLT_LOCK_TIMEOUT
    
    .. rubric:: Functions
 
@@ -20,6 +21,7 @@ acquaint.asks
       confirm_ask
       correct_said
       find_row
+      ledger_lock
       list_asks
       list_said
       mentions
@@ -33,6 +35,7 @@ acquaint.asks
       said_to
       settle_ask
       store_said
+      update_rows
       within_audience
       write_asks
       write_said

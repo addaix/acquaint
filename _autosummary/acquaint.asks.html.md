@@ -45,10 +45,11 @@ dropped from the file.
 
 ### Module Attributes
 
-| [`OPERATOR`](#acquaint.asks.OPERATOR)        | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
-|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)       | more words, characters or claims than these is refused.                                                                    |
-| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS) | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)). |
+| [`OPERATOR`](#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                                                  |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                                        |
+| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)).                     |
+| [`DFLT_LOCK_TIMEOUT`](#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock, and after how long a lock left behind by a crashed writer is broken (a write takes milliseconds). |
 
 ### Functions
 
@@ -57,6 +58,7 @@ dropped from the file.
 | [`confirm_ask`](#acquaint.asks.confirm_ask)(row, \*, anchor[, recorded])           | Turn an agent's proposed row into a confirmed one; `anchor` is the message the round read.                                                                               |
 | [`correct_said`](#acquaint.asks.correct_said)(row, \*, note, anchor[, recorded])    | Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.                                                 |
 | [`find_row`](#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                              |
+| [`ledger_lock`](#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.                                                                                        |
 | [`list_asks`](#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, thread])  | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else. |
 | [`list_said`](#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.           |
 | [`mentions`](#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                             |
@@ -70,9 +72,15 @@ dropped from the file.
 | [`said_to`](#acquaint.asks.said_to)(store, entity[, rows])                     | The statements whose readers include `entity` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.                                |
 | [`settle_ask`](#acquaint.asks.settle_ask)(row, \*, state, anchor[, rows, ...])    | Change a row's state and keep the old one in `history`.                                                                                                                  |
 | [`store_said`](#acquaint.asks.store_said)(store, \*[, unreadable])                | Every well-formed statement of every record of `store`, oldest first.                                                                                                    |
+| [`update_rows`](#acquaint.asks.update_rows)(entity, file, change)                  | Change `file` (`asks.yaml` or `said.yaml`) of `entity` safely against other writers.                                                                                     |
 | [`within_audience`](#acquaint.asks.within_audience)(store, rows, context, \*, ...)     | `(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.                                    |
 | `write_asks`(entity, rows)                                                                          |                                                                                                                                                                          |
 | `write_said`(entity, rows)                                                                          |                                                                                                                                                                          |
+
+### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
+
+How long a writer waits for the file’s lock, and after how long a lock left behind by a
+crashed writer is broken (a write takes milliseconds).
 
 ### acquaint.asks.DFLT_STALE_DAYS *= 14*
 
@@ -123,6 +131,19 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=60.0)
+
+Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
+
+On disk: a lock file beside the data (`.<file>.lock`, created with `O_EXCL`, so it
+works across processes and threads on every platform), retried for `timeout` seconds
+and broken when older than `stale` seconds. In memory (a `dict` store): a process
+lock. Read, change and write the file inside it, or two writers can pick the same id or
+lose each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### acquaint.asks.list_asks(rows, , on=None, open_only=False, ref=None, thread=None)
 
@@ -256,6 +277,17 @@ whose file does not parse is skipped, and its key is appended to `unreadable` wh
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.asks.update_rows(entity, file, change)
+
+Change `file` (`asks.yaml` or `said.yaml`) of `entity` safely against other writers.
+
+Under [`ledger_lock()`](#acquaint.asks.ledger_lock), the rows are read, `change(rows)` returns `(new_rows,
+result)` (pick ids from `rows` inside it: they are current), the rows are written
+whole, and `result` is returned. Nothing is written when `change` raises.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
 ### acquaint.asks.within_audience(store, rows, context, , readers_of, project)
 
