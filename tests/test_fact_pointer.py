@@ -70,5 +70,67 @@ def test_a_pointer_read_is_logged_for_amber_and_red(world):
     assert "bank.account" in world[ADA].text("reads.jsonl")
 
 
-def test_the_gate_has_nothing_to_scan_for_but_does_not_break(world):
-    assert leaked_facts(world, "the token is secret:ada/api-token", today=TODAY) == []
+
+
+# ---- findings of the independent review
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["ada:hunter2", "https://ada:hunter2@bank.example/acct", "op://vault/item?token=sk_live_abc", "secret:a\x1b[2Jb", "secret:a‮b", "data:text/plain,hunter2", "secret:a:b"],
+)
+def test_a_pointer_cannot_carry_credentials_or_control_characters(bad):
+    data = copy.deepcopy(FACTS)
+    data["facts"]["api.token"]["pointer"] = bad
+    assert "facts-shape" in _problems(data)
+
+
+def test_a_never_stored_field_is_not_clear():
+    data = copy.deepcopy(FACTS)
+    data["facts"]["api.token"]["label"] = "clear"
+    assert _problems(data) != []
+
+
+def test_a_clear_pointer_never_breaks_nor_enters_the_brief(world):
+    data = copy.deepcopy(FACTS)
+    data["facts"]["api.token"]["label"] = "clear"
+    world.files[f"{ADA}/facts.yaml"] = dump_yaml(data)
+    assert all("api.token" not in line for line in brief_lines(world[ADA], max_chars=2000, today=TODAY))
+
+
+def test_the_internal_flag_never_reaches_a_caller(world):
+    out = read_fact(world, ADA, "bank.account", least_clearance="amber", ceiling="named", purpose="pay", today=TODAY)
+    assert set(out) == {"ok", "pointer", "label", "note"}
+
+
+def test_a_red_pointer_is_refused_to_an_unlisted_caller_and_for_an_outgoing_text(world):
+    kw = dict(least_clearance="red", ceiling="x", purpose="p", today=TODAY)
+    assert "pointer" not in read_fact(world, ADA, "api.token", caller="other", red_callers=("mine",), outgoing=False, **kw)
+    assert "pointer" not in read_fact(world, ADA, "api.token", caller="mine", red_callers=("mine",), outgoing=True, **kw)
+
+
+def test_a_pointer_read_logs_the_result_never_the_reference(world):
+    import json
+
+    read_fact(world, ADA, "bank.account", least_clearance="amber", ceiling="named", purpose="pay", caller="a1", today=TODAY)
+    row = json.loads(world[ADA].text("reads.jsonl").splitlines()[-1])
+    assert row["result"] == "pointer" and "op://" not in json.dumps(row)
+
+
+def test_the_fact_summary_says_a_pointer_was_handed_over(world, monkeypatch):
+    monkeypatch.setattr(tools, "_store", lambda _: world)
+    out = tools.fact(ADA, "bank.account", purpose="pay", confirmed_by_operator=True)
+    assert out["pointer"] and "not available" not in out["summary"]
+
+
+def test_an_explicit_null_pointer_does_not_hide_a_clear_value(world):
+    data = copy.deepcopy(FACTS)
+    data["facts"]["name.full"]["pointer"] = None
+    world.files[f"{ADA}/facts.yaml"] = dump_yaml(data)
+    assert any("name.full" in line for line in brief_lines(world[ADA], max_chars=2000, today=TODAY))
+
+
+def test_the_gate_flags_a_pasted_reference_of_a_guarded_pointer(world):
+    found = leaked_facts(world, "the token is secret:ada/api-token", today=TODAY)
+    assert [(f["field"], f.get("kind")) for f in found] == [("api.token", "pointer")]
+    assert "secret:ada" not in str(found)

@@ -260,6 +260,10 @@ def leaked_facts(
             ):
                 continue
             value = fact.get("value")
+            pointer = fact.get("pointer")
+            if isinstance(pointer, str) and pointer and _in_text(pointer, flat, digits_text):
+                # a pasted reference names the secret and where it is kept: reported as such
+                found.append({"entity": entity.ref, "field": name, "label": label, "kind": "pointer"})
             for item in value if isinstance(value, list) else [value]:
                 shown = "" if item is None else str(item)
                 if (
