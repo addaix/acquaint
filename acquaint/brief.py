@@ -29,11 +29,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
-from acquaint.asks import said_to, within_ceiling
+from acquaint.asks import said_to, statements_shown, store_said, within_audience
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
@@ -94,6 +94,8 @@ _CEILING_ADVICE = {
 #: Disclosure gaps that mean a reader could not be pinned to one person.
 _STRANGER_GAPS = ("unrecorded", "ambiguous", "not_a_person")
 _UNKNOWN_AUDIENCE_WARNING = "audience unknown; treated as public"
+#: How many of the newest statements a brief lists under "Already told" (the rest: ``acquaint said``).
+DFLT_SAID_SHOWN = 20
 
 
 def _visible(text: str) -> str:
@@ -282,6 +284,8 @@ def _ceiling(
         "already_told": answer["people"].get(entity.slug, {}).get("already_told", []),
         "warnings": [*warnings, *answer["warnings"]],
         "keep": keep,
+        "reader_keys": sorted(readers),
+        "complete": not unlisted,
     }
 
 
@@ -295,8 +299,12 @@ def compose_brief(
     audience: Mapping | str | None = None,
     today: str | None = None,
     audience_reader: Callable[[str], Any] | None = None,
+    statements: Sequence[dict] | None = None,
 ) -> dict[str, Any]:
     """Assemble the brief for writing to one entity, as data plus a Markdown ``text`` rendering.
+
+    ``statements`` is the statement register already read (:func:`acquaint.asks.store_said`),
+    for a caller that reads it once for several briefs; omitted, it is read here.
 
     With ``ref`` (a conversation reference) or ``audience`` (an audience record, or its
     JSON), the brief is held to that audience's ceiling (see the module docstring).
@@ -400,6 +408,8 @@ def compose_brief(
             audience_reader=audience_reader,
         )
         keep = at_write_time.pop("keep")
+        reader_keys = at_write_time.pop("reader_keys")
+        complete = at_write_time.pop("complete")
         warnings += at_write_time.pop("warnings")
         counts: dict[str, int] = {}
 
@@ -429,10 +439,29 @@ def compose_brief(
             )
         observations = shown
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
-        # What the operator already said to them (the statement register), minus rows that
-        # name a record above the ceiling.
-        terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
-        said, _ = within_ceiling(said_to(store, entity), terms, "claims", "rests_on")
+        # What the operator already said to them (the statement register): only what the
+        # audience may be handed (see ``within_audience``); the rest is counted, never shown.
+        context = {
+            "ref": ref,
+            "reader_keys": reader_keys,
+            "complete": complete,
+            "terms": [t for row in at_write_time["do_not_identify"] for t in row["terms"]],
+        }
+        unreadable: list[str] = []
+        register = statements if statements is not None else store_said(store, unreadable=unreadable)
+        if unreadable:
+            warnings.append(
+                f"the statement register could not be read on {', '.join(unreadable)}: what was already said may be incomplete (see `acquaint lint`)"
+            )
+        said, left_out = within_audience(
+            store, said_to(store, entity, register), context,
+            readers_of=lambda r: r["readers"], shown=statements_shown,
+        )
+        if left_out:
+            at_write_time["withheld"].append({"entity": "statements", "count": left_out})
+        newest = said[-DFLT_SAID_SHOWN:]
+        at_write_time["already_said_older"] = len(said) - len(newest)
+        at_write_time["register_context"] = context
         at_write_time["already_said"] = [
             {
                 "id": r["id"],
@@ -442,7 +471,7 @@ def compose_brief(
                 "rests_on": r.get("rests_on", []),
                 "corrected": bool(r.get("corrections")),
             }
-            for r in said
+            for r in newest
         ]
 
     result = {
@@ -502,6 +531,8 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         + (" [corrected since: see `acquaint said`]" if row["corrected"] else "")
         for row in brief["already_said"]
     ]
+    if brief["already_said_older"]:
+        already_told.append(f"- ({brief['already_said_older']} older statement(s): `acquaint said <id>`)")
     already_told = already_told or ["Nothing recorded."]
     return [
         (

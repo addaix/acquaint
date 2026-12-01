@@ -39,7 +39,15 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from acquaint.asks import list_asks, read_asks, said_to, within_ceiling
+from acquaint.asks import (
+    asks_shown,
+    list_asks,
+    read_asks,
+    said_to,
+    statements_shown,
+    store_said,
+    within_audience,
+)
 from acquaint.brief import compose_brief
 from acquaint.digests import swept
 from acquaint.records import split_frontmatter
@@ -258,10 +266,15 @@ def compose_pack(
     """
     today = today or date.today().isoformat()
     read = conversation_reader or read_correspond
+    unreadable: list[str] = []
+    register = store_said(store, unreadable=unreadable)  # once: the brief and the pack share it
     brief = compose_brief(
-        store, key, purpose=purpose, project=project, ref=ref, today=today, audience_reader=audience_reader
+        store, key, purpose=purpose, project=project, ref=ref, today=today,
+        audience_reader=audience_reader, statements=register,
     )
-    not_fetched: list[str] = []
+    not_fetched: list[str] = [
+        f"statement register unreadable on {k}: what was already said may be incomplete" for k in unreadable
+    ]
     last_seen: dict[str, str] = {}
 
     def fetch(target: str, since: str | None = None) -> dict | None:
@@ -289,6 +302,7 @@ def compose_pack(
     on_me: list[dict] = []
     on_them: list[dict] = []
     said: list[dict] = []
+    seen: set[tuple[str, str]] = set()
     for entity in entities:
         try:
             rows = read_asks(entity)
@@ -296,18 +310,21 @@ def compose_pack(
             on_them += [{**r, "entity": entity.slug} for r in list_asks(rows, on="them")]
         except AcquaintError as error:
             not_fetched.append(f"asks of {entity.slug}: {error}")
-        for row in said_to(store, entity):  # the register is store-wide: wherever it was recorded
-            if (row["stored_on"], row["id"]) not in {(r["stored_on"], r["id"]) for r in said}:
+        for row in said_to(store, entity, register):  # the register is store-wide: wherever it was recorded
+            if (row["stored_on"], row["id"]) not in seen:
+                seen.add((row["stored_on"], row["id"]))
                 said.append(row)
-    terms = [t for row in brief.get("do_not_identify", []) for t in row.get("terms", [])]
-    on_me, left_a = within_ceiling(on_me, terms, "ask", "thread")
-    on_them, left_b = within_ceiling(on_them, terms, "ask", "thread")
-    said, left_c = within_ceiling(said, terms, "claims", "rests_on")
+    context = brief["register_context"]
+    parties = lambda r: [p for p in (r["from"], r["to"]) if p != "me"]  # noqa: E731
+    on_me, left_a = within_audience(store, on_me, context, readers_of=parties, shown=asks_shown)
+    on_them, left_b = within_audience(store, on_them, context, readers_of=parties, shown=asks_shown)
+    said, left_c = within_audience(store, said, context, readers_of=lambda r: r["readers"], shown=statements_shown)
     withheld_rows = left_a + left_b + left_c
     if topic:
         needle = topic.lower()
         said = [r for r in said if any(needle in c.lower() for c in r["claims"])]
     said.sort(key=lambda r: _when(r["at"]) or datetime.max.astimezone())
+    said = [{k: v for k, v in r.items() if k not in ("stored_on", "reader_keys")} for r in said]  # internal locators
 
     since = _last_sweep(store[key])
     decisions = _decisions(

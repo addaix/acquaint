@@ -34,6 +34,7 @@ from acquaint.asks import (
     open_threads_view,
     read_asks,
     read_said,
+    said_to,
     settle_ask,
     store_said,
     write_asks,
@@ -1225,10 +1226,13 @@ def said(
     """What the operator already said: the statement register, one query across the whole store (a message to a group is stored once, wherever it was recorded; each row says where, in ``stored_on``). One row per message sent (gists of its asks and claims, never the text) with its readers and what it rests on. ``entity`` keeps the statements to that record (or stored on it), ``to`` one reader, ``rests_on`` one reference (exact, or a prefix such as ``issue:owner/repo``), ``since`` a time. When a finding turns out wrong, ``said --rests-on <it>`` lists every message to correct, whoever it went to (correct one with ``said-correct`` on the record in ``stored_on``). Reads only."""
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity)) if entity else None
-    everything = store_said(store)
-    names = {found.slug, found.key, found.ref} if found else set()
-    rows = [r for r in everything if not found or r["stored_on"] == found.key or names & set(r["readers"])]
-    chosen = list_said(rows, to=to, rests_on=rests_on, since=since)
+    unreadable: list[str] = []
+    everything = store_said(store, unreadable=unreadable)
+    rows = said_to(store, found, everything) if found else everything
+    chosen = [
+        {k: v for k, v in r.items() if k != "reader_keys"}
+        for r in list_said(rows, to=to, rests_on=rests_on, since=since)
+    ]
     lines = [
         f"{r['stored_on']}#{r['id']} {r['at']} {r['ref']} -> {', '.join(r['readers'])}: {'; '.join(r['claims'])}"
         + (f" · rests on {', '.join(r['rests_on'])}" if r.get("rests_on") else "")
@@ -1236,12 +1240,14 @@ def said(
         for r in chosen
     ]
     scope = found.slug if found else "the store"
+    warning = f"; the register could not be read on {', '.join(unreadable)}" if unreadable else ""
     return {
         "ok": True,
         "id": found.slug if found else None,
         "said": chosen,
-        "summary": f"{len(chosen)} of {len(rows)} statement(s) for {scope}",
-        "text": "\n".join(lines) or f"nothing recorded as said for {scope}",
+        "unreadable": unreadable,
+        "summary": f"{len(chosen)} of {len(rows)} statement(s) for {scope}{warning}",
+        "text": "\n".join(lines) or f"nothing recorded as said for {scope}{warning}",
     }
 
 
@@ -1272,8 +1278,11 @@ def said_correct(
     anchor: str,
     data_dir: str | None = None,
 ) -> dict:
-    """Mark a recorded statement as corrected or withdrawn: ``note`` (25 words or fewer) and the ``anchor`` of the message that corrected it are appended to the row; the row itself is never rewritten."""
+    """Mark a recorded statement as corrected or withdrawn: ``note`` (25 words or fewer) and the ``anchor`` of the message that corrected it are appended to the row; the row itself is never rewritten. Ids repeat from one record to the next: write ``record#id`` as ``said`` lists it (``people/ada-lovelace#s1``) and the record in it is the one corrected, whatever ``entity`` says."""
     store = _store(data_dir)
+    if "#" in said_id:
+        holder, _, said_id = said_id.rpartition("#")
+        entity = holder
     found = Entity(store, find_entity(store, entity))
     rows = read_said(found)
     target = find_row(rows, said_id, "statement")

@@ -259,15 +259,63 @@ def test_the_brief_already_told_reads_the_register_within_the_ceiling(store, put
     from acquaint.asks import new_said, write_said
     from acquaint.brief import compose_brief
 
+    here = "github:example/app#12"
     _fixture(store, put)
     write_said(store[ADA], [
-        new_said([], ref=REF, at=T0, readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
-        {**new_said([], ref=REF, at="2026-11-04T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], rests_on=["decision:adr-7"], recorded="2026-11-04"), "id": "s2"},
+        new_said([], ref=here, at=T0, readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
+        {**new_said([], ref=here, at="2026-11-04T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], rests_on=["decision:adr-7"], recorded="2026-11-04"), "id": "s2"},
+        # said elsewhere, privately: a public audience is not handed it
+        {**new_said([], ref="whatsapp:ada", at="2026-11-05T10:00:00+01:00", readers=["ada"], claims=["Privately: I may leave the team"], recorded="2026-11-05"), "id": "s3"},
+        # the conversation's own name is above the ceiling
+        {**new_said([], ref="github:example/heron-private#3", at="2026-11-06T10:00:00+01:00", readers=["ada"], claims=["Fine"], recorded="2026-11-06"), "id": "s4"},
     ])
-    brief = compose_brief(store, ADA, ref="github:example/app#12", audience_reader=lambda ref: PUBLIC_AUDIENCE, today=TODAY)
-    assert [r["id"] for r in brief["already_said"]] == ["s2"]  # the row naming a record above the ceiling is left out
-    assert "We ship Friday" in brief["text"] and "Heron ships" not in brief["text"]
+    brief = compose_brief(store, ADA, ref=here, audience_reader=lambda ref: PUBLIC_AUDIENCE, today=TODAY)
+    assert [r["id"] for r in brief["already_said"]] == ["s2"]  # s1 names a record above the ceiling, s3/s4 are not from this conversation
+    assert "We ship Friday" in brief["text"] and "Heron ships" not in brief["text"] and "leave the team" not in brief["text"]
+    assert {"entity": "statements", "count": 3} in brief["withheld"]  # counted, so the drafter knows
     assert "already_said" not in compose_brief(store, ADA, today=TODAY)
+
+
+def test_a_complete_audience_gets_what_its_own_readers_were_told_elsewhere(store, put):
+    from test_brief_ceiling import ONLY_ADA, _fixture
+    from test_disclosure_schema import ADA, TODAY
+    from acquaint.asks import new_said, write_said
+    from acquaint.brief import compose_brief
+
+    _fixture(store, put)
+    write_said(store[ADA], [
+        new_said([], ref="slack:elsewhere", at=T0, readers=["ada@example.org"], claims=["We ship Friday"], recorded="2026-11-01"),  # a handle: resolved to her record
+        {**new_said([], ref="slack:group", at=T0, readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-01"), "id": "s2"},  # bram is not in this audience
+    ])
+    brief = compose_brief(store, ADA, ref=ONLY_ADA["ref"], audience=None, audience_reader=lambda ref: ONLY_ADA, today=TODAY)
+    assert [r["id"] for r in brief["already_said"]] == ["s1"]
+
+
+def test_one_unreadable_register_file_is_said_not_silent(tmp_path):
+    data = tmp_path / "data"
+    tools.new("person", "Ada Lovelace", data_dir=str(data))
+    tools.new("person", "Grace Hopper", data_dir=str(data))
+    (data / "people" / "grace-hopper" / "said.yaml").write_text("said:\n- {id: s1, ref: slack:g\n", encoding="utf-8")
+    out = tools.said(data_dir=str(data))
+    assert out["unreadable"] == ["people/grace-hopper"] and "could not be read" in out["summary"]
+
+
+def test_said_correct_names_the_record_that_holds_the_statement(tmp_path):
+    data = str(tmp_path / "data")
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.new("person", "Grace Hopper", data_dir=data)
+    for who in ("ada-lovelace", "grace-hopper"):
+        tools.said_add(who, ref=REF, at=T0, readers=["ada-lovelace"], claims=["A claim"], data_dir=data)
+    tools.said_correct("ada-lovelace", "people/grace-hopper#s1", "Wrong", anchor=T0, data_dir=data)
+    rows = {r["stored_on"]: r for r in tools.said(data_dir=data)["said"]}
+    assert rows["people/grace-hopper"].get("corrections") and not rows["people/ada-lovelace"].get("corrections")
+
+
+def test_mentions_match_whole_words_not_fragments():
+    from acquaint.asks import mentions
+
+    assert not mentions(["H."], "Launch moved to March.") and not mentions(["al"], "We shall go")
+    assert mentions(["Heron"], "ask HERON about it") and mentions(["José"], "Jose said")
 
 
 def test_open_threads_in_the_digest_and_the_ledger_are_flagged_and_the_view_is_served(store, put, tmp_path):

@@ -44,8 +44,8 @@ def ada(store, put):
         {**new_ask([], sender="ada-lovelace", to="me", ref=THREAD, at="2026-11-03T10:00:00+01:00", ask="Review the plan", recorded="2026-11-03"), "id": "a2"},
     ])
     write_said(ada, [
-        new_said([], ref=CHANNEL, at="2026-11-01T10:00:00+01:00", readers=["ada-lovelace"], claims=["The build is 20% faster"], rests_on=["measurement:bench-3"], recorded="2026-11-01"),
-        {**new_said([], ref=CHANNEL, at="2026-11-02T10:00:00+01:00", readers=["ada-lovelace"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        new_said([], ref=THREAD, at="2026-11-01T10:00:00+01:00", readers=["ada-lovelace"], claims=["The build is 20% faster"], rests_on=["measurement:bench-3"], recorded="2026-11-01"),
+        {**new_said([], ref=THREAD, at="2026-11-02T10:00:00+01:00", readers=["ada-lovelace"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
     ])
     return ada
 
@@ -121,7 +121,7 @@ def test_the_tool_returns_a_pack_even_when_correspond_cannot_read(tmp_path):
 
     data = str(tmp_path / "data")
     tools.new("person", "Ada Lovelace", data_dir=data)
-    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:00:00+01:00", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref="slack:not-a-ref", at="2026-11-03T10:00:00+01:00", data_dir=data)
     out = tools.pack("ada-lovelace", "slack:not-a-ref", data_dir=data)
     assert out["ok"] and out["thread"] is None and out["not_fetched"]
     assert [r["ask"] for r in out["asks"]["on_them"]] == ["Send it"] and "part(s) not fetched" in out["summary"]
@@ -138,18 +138,22 @@ def test_a_row_naming_a_record_above_the_ceiling_is_left_out_and_counted(store, 
 
     _fixture(store, put)
     ada = store[ADA]
+    here = "github:example/app#12"
     write_said(ada, [
-        new_said([], ref=CHANNEL, at="2026-11-01T10:00:00+01:00", readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
-        {**new_said([], ref=CHANNEL, at="2026-11-02T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        new_said([], ref=here, at="2026-11-01T10:00:00+01:00", readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
+        {**new_said([], ref=here, at="2026-11-02T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        {**new_said([], ref=here, at="2026-11-03T10:00:00+01:00", readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-03"), "id": "s3"},  # names another reader above the ceiling
     ])
-    write_asks(ada, [new_ask([], sender="me", to="ada", ref=CHANNEL, at="2026-11-01T10:00:00+01:00", ask="Review the Heron plan", recorded="2026-11-01")])
+    write_asks(ada, [new_ask([], sender="me", to="ada", ref=here, at="2026-11-01T10:00:00+01:00", ask="Review the Heron plan", recorded="2026-11-01")])
     pack = compose_pack(
         store, ADA, ref="github:example/app#12", conversation_reader=_reader([]),
         audience_reader=lambda ref: PUBLIC_AUDIENCE, today=TODAY,
     )
     assert "Heron ships" not in pack["text"] and "Heron plan" not in pack["text"]
     assert [r["id"] for r in pack["said"]] == ["s2"] and pack["asks"]["on_them"] == []
-    assert pack["withheld_rows"] == 2 and "left out" in pack["text"]
+    assert "bram" not in pack["text"].split("## Conversation pack")[1].lower() and "Group news" not in pack["text"]
+    assert all("stored_on" not in r and "reader_keys" not in r for r in pack["said"])
+    assert pack["withheld_rows"] == 3 and "left out" in pack["text"]
 
 
 def test_message_text_is_indented_data_and_cannot_forge_sections(store, ada):

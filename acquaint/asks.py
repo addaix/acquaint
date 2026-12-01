@@ -42,7 +42,7 @@ dropped from the file.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, NoReturn
 
@@ -66,21 +66,23 @@ __all__ = [
     "OPERATOR",
     "SAID_FILE",
     "ask_problems",
+    "asks_shown",
     "confirm_ask",
     "correct_said",
     "find_row",
     "list_asks",
     "list_said",
+    "mentions",
     "new_ask",
     "new_said",
     "open_threads_view",
     "read_asks",
     "read_said",
-    "mentions",
     "said_to",
     "settle_ask",
+    "statements_shown",
     "store_said",
-    "within_ceiling",
+    "within_audience",
     "write_asks",
     "write_said",
 ]
@@ -462,43 +464,142 @@ def list_said(
     return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
 
 
-def store_said(store: Any) -> list[dict]:
-    """Every well-formed statement of every record of ``store``, oldest first, each marked with the record (``stored_on``) that holds it.
+def _resolve(store: Any, name: str, cache: dict) -> str | None:
+    """A reader's record key (an id, a handle, an address), or ``None`` when it names no one record."""
+    if name not in cache:
+        from acquaint.disclosure import person_key
+
+        from acquaint.lookup import resolve_handle
+
+        try:
+            key = None if name == OPERATOR else person_key(store, name, handle_prefix=True)
+            if key is None and name != OPERATOR and ("@" in name or ":" in name):
+                matches = resolve_handle(store, name)["matches"]  # an address or handle: exactly one record
+                key = matches[0]["key"] if len(matches) == 1 else None
+            cache[name] = key
+        except Exception:  # an unreadable record must not hide the others
+            cache[name] = None
+    return cache[name]
+
+
+def store_said(store: Any, *, unreadable: list[str] | None = None) -> list[dict]:
+    """Every well-formed statement of every record of ``store``, oldest first.
 
     The register is one query across the store, wherever each message was recorded: a
     message to a group is stored once, on any record (by convention the operator's own),
-    and found by its readers. A record whose file does not parse is skipped here and
-    reported by :func:`ask_problems`.
+    and found by its readers. Each row says where it is held (``stored_on``) and which record
+    each reader is (``reader_keys``, ``None`` for a reader no record answers to). A record
+    whose file does not parse is skipped, and its key is appended to ``unreadable`` when given
+    (``lint`` reports it as well): a caller that shows the register must say so.
     """
-    found = []
+    found, cache = [], {}
     for key in store:
         try:
             rows = read_said(Entity(store, key))
         except AcquaintError:
+            if unreadable is not None:
+                unreadable.append(key)
             continue
-        found += [{**r, "stored_on": key} for r in list_said(rows)]
+        for row in list_said(rows):
+            found.append(
+                {**row, "stored_on": key, "reader_keys": [_resolve(store, r, cache) for r in row["readers"]]}
+            )
     return sorted(found, key=lambda r: _moment(r["at"], "at"))
 
 
-def said_to(store: Any, entity: Entity) -> list[dict]:
-    """The statements (from any record of the store) whose readers include ``entity``, by its id, key or reference."""
-    names = {entity.slug, entity.key, entity.ref}
-    return [r for r in store_said(store) if names & set(r["readers"])]
+def said_to(store: Any, entity: Entity, rows: Sequence[dict] | None = None) -> list[dict]:
+    """The statements whose readers include ``entity`` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.
+
+    ``rows`` are the register already read (:func:`store_said`); omit to read it.
+    """
+    rows = store_said(store) if rows is None else rows
+    return [r for r in rows if entity.key in r["reader_keys"] or r["stored_on"] == entity.key]
+
+
+def _normal(text: Any) -> str:
+    """Case-, accent- and separator-blind form of a text, for matching names."""
+    import re
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", str(text))
+    plain = "".join(c for c in plain if not unicodedata.combining(c)).casefold()
+    return " ".join(re.sub(r"[-_]+", " ", plain).split())
 
 
 def mentions(terms: Sequence[str], *texts: Any) -> bool:
-    """Whether any of ``texts`` (strings, or lists of strings) contains one of ``terms``, ignoring case."""
-    flat = [t for x in texts for t in (x if isinstance(x, list) else [x])]
-    haystack = " ".join(map(str, flat)).lower()
-    return any(t.lower() in haystack for t in terms if t)
+    """Whether any of ``texts`` (strings, or lists of strings) names one of ``terms`` as a whole word, ignoring case, accents, hyphens and underscores.
+
+    >>> mentions(["Heron", "H."], "Heron ships in March", ["x"])
+    True
+    >>> mentions(["H."], "Launch moved to March.")
+    False
+    >>> mentions(["the bird project"], "THE-BIRD_project slipped")
+    True
+    >>> mentions(["José"], "ask jose")
+    True
+    """
+    import re
+
+    flat = [t for x in texts for t in (x if isinstance(x, (list, tuple)) else [x])]
+    haystack = _normal(" ".join(map(str, flat)))
+    return any(
+        re.search(rf"(?<!\w){re.escape(n)}(?!\w)", haystack)
+        for t in terms
+        if (n := _normal(t))
+    )
 
 
-def within_ceiling(
-    rows: Sequence[dict], terms: Sequence[str], *fields: str
+#: What a brief or pack knows about the audience it must stay within (see ``compose_brief``'s ``register_context``).
+Audience = Mapping[str, Any]
+
+
+def within_audience(
+    store: Any,
+    rows: Sequence[dict],
+    context: Audience,
+    *,
+    readers_of: Callable[[dict], Sequence[str]],
+    shown: Callable[[dict], Sequence[Any]],
 ) -> tuple[list[dict], int]:
-    """``(kept, left_out)``: the rows none of whose ``fields`` name a term the brief's ceiling says not to identify."""
-    kept = [r for r in rows if not mentions(terms, *(r.get(f, "") for f in fields))]
+    """``(kept, left_out)``: the rows a drafter writing for this audience may be handed.
+
+    A row is kept only if (1) it was said in this very conversation (``row["ref"]`` is
+    the context's ``ref``: everyone there saw it), or the audience is complete and every
+    reader of the row is one of the audience's readers (nobody else was told, and nobody
+    outside the audience is named); and (2) nothing it shows (``shown(row)``: its
+    conversation, readers, gists, what it rests on, correction notes) names a record the ceiling
+    says not to identify, or carries a label or seal tag. Everything else is left out,
+    and the caller counts it.
+    """
+    terms, audience, cache = context.get("terms", []), set(context.get("reader_keys", [])), {}
+    kept = []
+    for row in rows:
+        same_place = row.get("ref") == context.get("ref")
+        keys = row.get("reader_keys")
+        if keys is None:
+            keys = [_resolve(store, r, cache) for r in readers_of(row)]
+        inside = bool(context.get("complete")) and all(k is not None and k in audience for k in keys)
+        text = list(shown(row))
+        tagged = any("[label:" in str(t) or "[sealed-from:" in str(t) for t in text)
+        if (same_place or inside) and not tagged and not mentions(terms, *text):
+            kept.append(row)
     return kept, len(rows) - len(kept)
+
+
+def statements_shown(row: Mapping) -> list[Any]:
+    """Everything of a register row that a brief or pack prints."""
+    return [
+        row.get("ref", ""),
+        row.get("readers", []),
+        row.get("claims", []),
+        row.get("rests_on", []),
+        [c.get("note", "") for c in row.get("corrections", []) if isinstance(c, Mapping)],
+    ]
+
+
+def asks_shown(row: Mapping) -> list[Any]:
+    """Everything of an ask row that a pack prints."""
+    return [row.get("ref", ""), row.get("from", ""), row.get("to", ""), row.get("ask", ""), row.get("thread", "")]
 
 
 # ---------------------------------------------------------------------------- lint
@@ -594,7 +695,7 @@ def ask_problems(
         if d["ref"] in ledger_refs and d["file"] in entity:
             bullets = [
                 item for section, _, item in sectioned_items(blank_frontmatter(entity[d["file"]]))
-                if section == "Open threads"
+                if section == "Open threads" and "superseded" not in item.lower()
             ]
             if bullets:
                 add("warning", d["file"], "open-threads-in-two-places", f"{len(bullets)} bullet(s) under Open threads, but the asks ledger holds this conversation's asks: keep them in the ledger only (`acquaint asks <id> --ref {d['ref']}` is the view)")
