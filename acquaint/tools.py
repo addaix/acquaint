@@ -41,6 +41,14 @@ from acquaint.asks import (
     store_said,
     update_rows,
 )
+from acquaint.assets import (
+    add_asset,
+    blob_store,
+    blobs_of,
+    get_asset,
+    list_assets,
+    release_blobs,
+)
 from acquaint.brief import audience_clearance, compose_brief
 from acquaint.factread import leaked_facts, read_fact
 from acquaint.deslop import lint_text, recipient_card
@@ -76,6 +84,9 @@ __all__ = [
     "SIDE_EFFECTS",
     "TOOLS",
     "ask_add",
+    "asset_add",
+    "asset_get",
+    "asset_ls",
     "ask_confirm",
     "fact",
     "ask_settle",
@@ -853,9 +864,105 @@ def rename(entity: str, to: str, *, data_dir: str | None = None) -> dict:
     }
 
 
-def forget(entity: str, *, confirm: bool = False, data_dir: str | None = None) -> dict:
-    """Remove an entity's folder and leave a salted tombstone. Needs the exact id; without ``confirm``, only reports what would be removed."""
-    result = forget_entity(_store(data_dir), entity, confirm=confirm)
+def _blobs(store: Store, assets_dir: str | None):
+    return blob_store(assets_dir, data_root=store.root)
+
+
+def asset_add(
+    person: str,
+    asset_id: str,
+    file: str,
+    *,
+    kind: str,
+    label: str,
+    source: str,
+    alt: str = "",
+    usage: str = "",
+    proposed: bool = False,
+    data_dir: str | None = None,
+    assets_dir: str | None = None,
+) -> dict:
+    """Store a local file in the blob store (outside the data root, by sha256) and write its manifest entry on the record: ``id`` is the stable key, ``kind`` photo|logo|sound|document|template, ``label`` the disclosure label, ``source`` where it came from. ``proposed`` marks the entry for the operator to confirm."""
+    store = _store(data_dir)
+    path = Path(file).expanduser()
+    if not path.is_file():
+        raise AcquaintError(f"no file {file!r}")
+    entry = add_asset(
+        store,
+        _blobs(store, assets_dir),
+        find_entity(store, person),
+        asset_id,
+        path.read_bytes(),
+        kind=kind,
+        label=label,
+        source=source,
+        alt=alt,
+        usage=usage,
+        name=path.name,
+        status="proposed" if proposed else "current",
+    )
+    return {"ok": True, "entry": entry, "summary": f"asset {asset_id} stored ({entry['blob'][:12]}…)"}
+
+
+def asset_get(
+    person: str,
+    asset_id: str,
+    *,
+    variant: str | None = None,
+    out: str | None = None,
+    data_dir: str | None = None,
+    assets_dir: str | None = None,
+) -> dict:
+    """One asset's manifest entry and, with ``out``, its bytes written to that path (a ``url`` asset has none: the entry says where). Without ``out`` the size is reported, never the bytes."""
+    store = _store(data_dir)
+    got = get_asset(
+        store, _blobs(store, assets_dir), find_entity(store, person), asset_id, variant=variant
+    )
+    data = got["bytes"]
+    if out and data is not None:
+        Path(out).expanduser().write_bytes(data)
+    return {
+        "ok": True,
+        "entry": got["entry"],
+        "size": None if data is None else len(data),
+        "out": out if out and data is not None else None,
+        "summary": f"asset {asset_id}: "
+        + ("a url, no bytes here" if data is None else f"{len(data)} bytes" + (f" -> {out}" if out else "")),
+    }
+
+
+def asset_ls(person: str, *, data_dir: str | None = None) -> dict:
+    """The assets listed on a record's manifest (id, kind, label, alt, status), no bytes."""
+    store = _store(data_dir)
+    rows = list_assets(store, find_entity(store, person))
+    return {
+        "ok": True,
+        "assets": rows,
+        "summary": f"{len(rows)} asset(s)",
+        "text": "\n".join(
+            f"{r.get('id')}  {r.get('kind')}  {r.get('label')}  {r.get('status', 'current')}  {r.get('alt', '')}"
+            for r in rows
+        )
+        or "no assets",
+    }
+
+
+def forget(
+    entity: str,
+    *,
+    confirm: bool = False,
+    data_dir: str | None = None,
+    assets_dir: str | None = None,
+) -> dict:
+    """Remove an entity's folder and leave a salted tombstone. Needs the exact id; without ``confirm``, only reports what would be removed. Its asset bytes go too, unless another record's manifest names the same bytes."""
+    store = _store(data_dir)
+    try:
+        hashes = blobs_of(store, entity) if confirm else set()
+    except KeyError:  # not an exact id: forget_entity refuses it with its own message
+        hashes = set()
+    result = forget_entity(store, entity, confirm=confirm)
+    if confirm and result.get("done") and hashes:
+        release_blobs(store, _blobs(store, assets_dir), hashes)
     mentions = [
         f"still mentioned in {r['file']} ({', '.join(r['mentions'])})"
         for r in result["references"]
@@ -1502,6 +1609,9 @@ TOOLS = [
     refresh_due,
     asks,
     ask_add,
+    asset_add,
+    asset_get,
+    asset_ls,
     ask_settle,
     ask_confirm,
     said,
@@ -1541,6 +1651,9 @@ SIDE_EFFECTS = {
     "refresh_due": "read",
     "asks": "read",
     "ask_add": "append",
+    "asset_add": "append",
+    "asset_get": "read",
+    "asset_ls": "read",
     "ask_settle": "rewrite",
     "ask_confirm": "rewrite",
     "said": "read",

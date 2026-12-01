@@ -17,7 +17,7 @@ TOOL_NAMES = [
     "who", "resolve", "check", "fact", "reach", "brief", "remember", "lint", "new", "rename",
     "forget", "sync_init", "sync_push", "sync_pull", "sync_status", "style_lint", "disclosure", "review", "todo_preflight",
     "digest", "digest_new", "digest_append", "digest_mark", "digest_sweep", "refresh_due",
-    "asks", "ask_add", "ask_settle", "ask_confirm", "said", "said_add", "said_correct", "pack",
+    "asks", "ask_add", "asset_add", "asset_get", "asset_ls", "ask_settle", "ask_confirm", "said", "said_add", "said_correct", "pack",
 ]
 SURFACE_LIBS = {"argh", "cw", "click", "typer", "fastapi", "starlette", "uvicorn", "flask", "mcp", "fastmcp", "qh", "uf", "py2mcp"}
 EFFECTS = {"read", "append", "create", "rewrite", "destructive", "external-read", "external"}
