@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-01 05:42 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/264b2b896f7322f205b7a3fb09f12d595c86eb7d"><code>264b2b8</code></a> on branch <code>main</code>, for **acquaint 0.0.36** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 06:25 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/2b54aa93b930308e189c6507f7a241eb0ac5cd28"><code>2b54aa9</code></a> on branch <code>main</code>, for **acquaint 0.0.37** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.36) is behind the latest release on PyPI (0.0.37): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/264b2b896f7322f205b7a3fb09f12d595c86eb7d"><code>264b2b896f7322f205b7a3fb09f12d595c86eb7d</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/2b54aa93b930308e189c6507f7a241eb0ac5cd28"><code>2b54aa93b930308e189c6507f7a241eb0ac5cd28</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46584677130">46584677130</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46590030349">46590030349</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>264b2b896f7322f205b7a3fb09f12d595c86eb7d</code> (in the history of the built commit) |
+| Event commit | <code>2b54aa93b930308e189c6507f7a241eb0ac5cd28</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.37/">0.0.37</a>, newer than the documented version (0.0.36).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.37/">0.0.37</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 264b2b896f7322f205b7a3fb09f12d595c86eb7d
+git checkout 2b54aa93b930308e189c6507f7a241eb0ac5cd28
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

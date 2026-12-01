@@ -59,12 +59,18 @@ dropped from the file.
 | [`find_row`](#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                              |
 | [`list_asks`](#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, thread])  | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else. |
 | [`list_said`](#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.           |
+| [`mentions`](#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                             |
 | [`new_ask`](#acquaint.asks.new_ask)(rows, \*, sender, to, ref, at, ask[, ...]) | The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).                                                                              |
 | [`new_said`](#acquaint.asks.new_said)(rows, \*, ref, at, readers, claims)       | The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).                                                 |
 | [`open_threads_view`](#acquaint.asks.open_threads_view)(rows, ref)                       | The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.                                                                             |
+| [`project_ask`](#acquaint.asks.project_ask)(row)                                   | The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).                                                                          |
+| [`project_statement`](#acquaint.asks.project_statement)(row)                             | The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown).                                                             |
 | [`read_asks`](#acquaint.asks.read_asks)(entity)                                  | Every row of the entity's `asks.yaml`, malformed ones included (empty when the file is missing); raises on a file that does not parse.                                   |
 | [`read_said`](#acquaint.asks.read_said)(entity)                                  | Every row of the entity's `said.yaml`, malformed ones included; raises on a file that does not parse.                                                                    |
+| [`said_to`](#acquaint.asks.said_to)(store, entity[, rows])                     | The statements whose readers include `entity` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.                                |
 | [`settle_ask`](#acquaint.asks.settle_ask)(row, \*, state, anchor[, rows, ...])    | Change a row's state and keep the old one in `history`.                                                                                                                  |
+| [`store_said`](#acquaint.asks.store_said)(store, \*[, unreadable])                | Every well-formed statement of every record of `store`, oldest first.                                                                                                    |
+| [`within_audience`](#acquaint.asks.within_audience)(store, rows, context, \*, ...)     | `(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.                                    |
 | `write_asks`(entity, rows)                                                                          |                                                                                                                                                                          |
 | `write_said`(entity, rows)                                                                          |                                                                                                                                                                          |
 
@@ -134,6 +140,30 @@ The well-formed statements, oldest first; only those to one reader, resting on o
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
+### acquaint.asks.mentions(terms, \*texts)
+
+Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.
+
+A term of four characters or more matches anywhere in a text (failing closed); a shorter one only as a whole word.
+
+```pycon
+>>> mentions(["Heron", "H."], "Heron ships in March", ["x"])
+True
+>>> mentions(["H."], "Launch moved to March.")
+False
+>>> mentions(["Heron"], "#HeronLaunch and Herons")
+True
+>>> mentions(["the bird project"], "THE-BIRD_project slipped")
+True
+>>> mentions(["José"], "ask jose")
+True
+>>> mentions(["苍鹭"], "关于苍鹭项目")
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### acquaint.asks.new_ask(rows, , sender, to, ref, at, ask, kind='request', next_move=None, thread=None, proposed=False, recorded=None)
 
 The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).
@@ -164,6 +194,20 @@ The ledger as a digest’s “Open threads” lines for one conversation: each o
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### acquaint.asks.project_ask(row)
+
+The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.asks.project_statement(row)
+
+The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### acquaint.asks.read_asks(entity)
 
 Every row of the entity’s `asks.yaml`, malformed ones included (empty when the file is missing); raises on a file that does not parse.
@@ -174,6 +218,15 @@ Every row of the entity’s `asks.yaml`, malformed ones included (empty when the
 ### acquaint.asks.read_said(entity)
 
 Every row of the entity’s `said.yaml`, malformed ones included; raises on a file that does not parse.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.asks.said_to(store, entity, rows=None)
+
+The statements whose readers include `entity` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.
+
+`rows` are the register already read ([`store_said()`](#acquaint.asks.store_said)); omit to read it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -189,3 +242,32 @@ says (`next_move` overrides). The ask’s own text and times never change.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.asks.store_said(store, , unreadable=None)
+
+Every well-formed statement of every record of `store`, oldest first.
+
+The register is one query across the store, wherever each message was recorded: a
+message to a group is stored once, on any record (by convention the operator’s own),
+and found by its readers. Each row says where it is held (`stored_on`) and which record
+each reader is (`reader_keys`, `None` for a reader no record answers to). A record
+whose file does not parse is skipped, and its key is appended to `unreadable` when given
+(`lint` reports it as well): a caller that shows the register must say so.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.asks.within_audience(store, rows, context, , readers_of, project)
+
+`(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.
+
+A row is shown only if (1) the audience is complete (a named list of everyone who
+will read it) and **everyone in the audience was a reader of the row**: the row was told
+to all of them already, so nobody learns it from the draft. A row told to fewer people,
+or to people who are not all resolvable to records, or with no reader, is left out; the
+conversation it was said in does not count (a thread gains readers, a mailbox is
+everyone’s). And (2) nothing it shows names a record the ceiling says not to identify
+or carries a label or seal tag. The caller counts what is left out.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]

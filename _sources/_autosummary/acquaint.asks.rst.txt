@@ -22,12 +22,18 @@ acquaint.asks
       find_row
       list_asks
       list_said
+      mentions
       new_ask
       new_said
       open_threads_view
+      project_ask
+      project_statement
       read_asks
       read_said
+      said_to
       settle_ask
+      store_said
+      within_audience
       write_asks
       write_said
    
