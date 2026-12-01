@@ -1,4 +1,4 @@
-> built 2026-12-01 06:37 UTC from 0e96b38 (main) · acquaint 0.0.38. Details: build_info.json
+> built 2026-12-01 11:15 UTC from 4ac6f9e (main) · acquaint 0.0.39. Details: build_info.json
 
 # index.html.md
 
@@ -214,11 +214,11 @@ dropped from the file.
 
 ### Module Attributes
 
-| [`OPERATOR`](_autosummary/acquaint.asks.html.md#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                                                  |
-|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`MAX_WORDS`](_autosummary/acquaint.asks.html.md#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                                        |
-| [`DFLT_STALE_DAYS`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](_autosummary/acquaint.asks.html.md#acquaint.asks.ask_problems)).                     |
-| [`DFLT_LOCK_TIMEOUT`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock, and after how long a lock left behind by a crashed writer is broken (a write takes milliseconds). |
+| [`OPERATOR`](_autosummary/acquaint.asks.html.md#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_WORDS`](_autosummary/acquaint.asks.html.md#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                    |
+| [`DFLT_STALE_DAYS`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](_autosummary/acquaint.asks.html.md#acquaint.asks.ask_problems)). |
+| [`DFLT_LOCK_TIMEOUT`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock (a write takes milliseconds).                                                  |
 
 ### Functions
 
@@ -248,8 +248,7 @@ dropped from the file.
 
 ### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
 
-How long a writer waits for the file’s lock, and after how long a lock left behind by a
-crashed writer is broken (a write takes milliseconds).
+How long a writer waits for the file’s lock (a write takes milliseconds).
 
 ### acquaint.asks.DFLT_STALE_DAYS *= 14*
 
@@ -301,15 +300,17 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=60.0)
+### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=None)
 
 Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
 
-On disk: a lock file beside the data (`.<file>.lock`, created with `O_EXCL`, so it
-works across processes and threads on every platform), retried for `timeout` seconds
-and broken when older than `stale` seconds. In memory (a `dict` store): a process
-lock. Read, change and write the file inside it, or two writers can pick the same id or
-lose each other’s row (see [`update_rows()`](_autosummary/acquaint.asks.html.md#acquaint.asks.update_rows)).
+On disk: an operating-system lock (`flock`, `msvcrt.locking` on Windows) on a
+hidden file beside the data (`.<file>.lock`), retried for `timeout` seconds. The
+system drops it when its holder ends, whatever the way, so no lock is ever stale and
+none is ever broken from under a live writer (`stale` is ignored: kept so callers of
+the first version still work). In memory (a `dict` store): a process lock. Read,
+change and write the file inside it, or two writers can pick the same id or lose
+each other’s row (see [`update_rows()`](_autosummary/acquaint.asks.html.md#acquaint.asks.update_rows)).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
@@ -2729,14 +2730,14 @@ Every `git` and `gh` call goes through `run`, so tests can script `gh` while
 | [`SyncNamespace`](_autosummary/acquaint.sync.html.md#acquaint.sync.SyncNamespace)([name, command, subject, ...])   | Everything that names the application using this mechanism: one value, so another app can reuse it unchanged.   |
 |-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 
-### acquaint.sync.ACQUAINT *= SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n')*
+### acquaint.sync.ACQUAINT *= SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n')*
 
 acquaint’s own store.
 
 * **Type:**
   The default
 
-### *class* acquaint.sync.SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n')
+### *class* acquaint.sync.SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2766,21 +2767,21 @@ Every remote URL accepted for a GitHub repository. The pre-push hook spells out 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.sync.init(root, repo, \*, remote_url=None, create=True, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.init(root, repo, \*, remote_url=None, create=True, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Make `root` a checkout of the private GitHub repository `repo`, creating it (private) if needed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.sync.pull(root, \*, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.pull(root, \*, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Re-check the remote and its visibility, then rebase local work onto it (uncommitted edits are stashed and restored).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.sync.push(root, \*, message=None, entities=(), everything=False, allow_markers=(), dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.push(root, \*, message=None, entities=(), everything=False, allow_markers=(), dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Commit, rebase onto the remote, and push, after re-checking the remote, the guard and the visibility.
 
@@ -2813,7 +2814,7 @@ reviewing the diff first: nobody else will see them.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.sync.status(root, \*, check_visibility=True, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.status(root, \*, check_visibility=True, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Whether the store is synced, where to, uncommitted changes, ahead/behind, the guard, and live visibility.
 
@@ -3346,18 +3347,16 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-01 06:37 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/0e96b3878fc65a58536c6c99e9a418ad42f5d555"><code>0e96b38</code></a> on branch <code>main</code>, for **acquaint 0.0.38** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 11:15 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/4ac6f9e89f48bb3a46bfc65efcf561d4f7b3982d"><code>4ac6f9e</code></a> on branch <code>main</code>, for **acquaint 0.0.39** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.38) is behind the latest release on PyPI (0.0.39): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/0e96b3878fc65a58536c6c99e9a418ad42f5d555"><code>0e96b3878fc65a58536c6c99e9a418ad42f5d555</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/4ac6f9e89f48bb3a46bfc65efcf561d4f7b3982d"><code>4ac6f9e89f48bb3a46bfc65efcf561d4f7b3982d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3368,9 +3367,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46591596226">46591596226</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/46634354182">46634354182</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0e96b3878fc65a58536c6c99e9a418ad42f5d555</code> (in the history of the built commit) |
+| Event commit | <code>4ac6f9e89f48bb3a46bfc65efcf561d4f7b3982d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3395,13 +3394,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.39/">0.0.39</a>, newer than the documented version (0.0.38).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.39/">0.0.39</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 0e96b3878fc65a58536c6c99e9a418ad42f5d555
+git checkout 4ac6f9e89f48bb3a46bfc65efcf561d4f7b3982d
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

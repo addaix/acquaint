@@ -45,11 +45,11 @@ dropped from the file.
 
 ### Module Attributes
 
-| [`OPERATOR`](#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                                                  |
-|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                                        |
-| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)).                     |
-| [`DFLT_LOCK_TIMEOUT`](#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock, and after how long a lock left behind by a crashed writer is broken (a write takes milliseconds). |
+| [`OPERATOR`](#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                    |
+| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)). |
+| [`DFLT_LOCK_TIMEOUT`](#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock (a write takes milliseconds).                                                  |
 
 ### Functions
 
@@ -79,8 +79,7 @@ dropped from the file.
 
 ### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
 
-How long a writer waits for the file’s lock, and after how long a lock left behind by a
-crashed writer is broken (a write takes milliseconds).
+How long a writer waits for the file’s lock (a write takes milliseconds).
 
 ### acquaint.asks.DFLT_STALE_DAYS *= 14*
 
@@ -132,15 +131,17 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=60.0)
+### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=None)
 
 Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
 
-On disk: a lock file beside the data (`.<file>.lock`, created with `O_EXCL`, so it
-works across processes and threads on every platform), retried for `timeout` seconds
-and broken when older than `stale` seconds. In memory (a `dict` store): a process
-lock. Read, change and write the file inside it, or two writers can pick the same id or
-lose each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
+On disk: an operating-system lock (`flock`, `msvcrt.locking` on Windows) on a
+hidden file beside the data (`.<file>.lock`), retried for `timeout` seconds. The
+system drops it when its holder ends, whatever the way, so no lock is ever stale and
+none is ever broken from under a live writer (`stale` is ignored: kept so callers of
+the first version still work). In memory (a `dict` store): a process lock. Read,
+change and write the file inside it, or two writers can pick the same id or lose
+each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]

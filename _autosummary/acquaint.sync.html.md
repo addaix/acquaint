@@ -58,14 +58,14 @@ Every `git` and `gh` call goes through `run`, so tests can script `gh` while
 | [`SyncNamespace`](#acquaint.sync.SyncNamespace)([name, command, subject, ...])   | Everything that names the application using this mechanism: one value, so another app can reuse it unchanged.   |
 |-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 
-### acquaint.sync.ACQUAINT *= SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n')*
+### acquaint.sync.ACQUAINT *= SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n')*
 
 acquaint’s own store.
 
 * **Type:**
   The default
 
-### *class* acquaint.sync.SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n')
+### *class* acquaint.sync.SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -95,21 +95,21 @@ Every remote URL accepted for a GitHub repository. The pre-push hook spells out 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.sync.init(root, repo, \*, remote_url=None, create=True, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.init(root, repo, \*, remote_url=None, create=True, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Make `root` a checkout of the private GitHub repository `repo`, creating it (private) if needed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.sync.pull(root, \*, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.pull(root, \*, dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Re-check the remote and its visibility, then rebase local work onto it (uncommitted edits are stashed and restored).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.sync.push(root, \*, message=None, entities=(), everything=False, allow_markers=(), dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.push(root, \*, message=None, entities=(), everything=False, allow_markers=(), dry_run=False, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Commit, rebase onto the remote, and push, after re-checking the remote, the guard and the visibility.
 
@@ -142,7 +142,7 @@ reviewing the diff first: nobody else will see them.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.sync.status(root, \*, check_visibility=True, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n'), run=<function run_command>)
+### acquaint.sync.status(root, \*, check_visibility=True, namespace=SyncNamespace(name='acquaint', command='acquaint sync', subject='profile data', store='profile', description='acquaint profile store (private)', gitignore='# generated, never synced\\n_index/\\n.DS_Store\\n.\*.lock\\n.\*.tmp\\n'), run=<function run_command>)
 
 Whether the store is synced, where to, uncommitted changes, ahead/behind, the guard, and live visibility.
 
