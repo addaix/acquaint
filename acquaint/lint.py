@@ -716,6 +716,39 @@ def _is_text(value) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _operator_findings(store: Store) -> list[dict]:
+    """The store-wide rules about the operator's marker: exactly one, and where the store has an anchor outside it, only on that person."""
+    marked = operator_keys(store)
+
+    def error(message: str) -> dict:
+        return _finding("error", "", "", None, "operator-marker", message)
+
+    try:
+        anchored = store.anchored_operator()
+    except AcquaintError as problem:
+        return [error(str(problem))]
+    if anchored:
+        stray = [k for k in marked if k != anchored]
+        return (
+            [
+                error(
+                    f"{', '.join(stray)} is marked `operator: true`, but the operator is anchored outside the store "
+                    f"(self = {store.self_id!r} in the local config): only {anchored} may carry the marker"
+                )
+            ]
+            if stray
+            else []
+        )
+    if len(marked) > 1:
+        names = [k.split("/", 1)[1] for k in marked]
+        return [
+            error(
+                f"{len(marked)} records are marked `operator: true` ({', '.join(names)}); exactly one is the operator's own"
+            )
+        ]
+    return []
+
+
 def lint_store(
     store: Store, key: str | None = None, *, today: str | None = None
 ) -> dict[str, Any]:
@@ -725,6 +758,9 @@ def lint_store(
     keys, ids = set(all_keys), {k.split("/", 1)[1] for k in all_keys}
     targets = [key] if key else all_keys
     findings: list[dict] = []
+    if key is not None and key in operator_keys(store):
+        # a record carrying the marker is linted with the store-wide rules about it too
+        findings += _operator_findings(store)
     for k in targets:
         try:
             findings += _lint_entity(store, k, today, keys, ids)
@@ -753,18 +789,7 @@ def lint_store(
                     "the store cannot address this entry file: use a lowercase kind/id folder and PROFILE.md, not a link",
                 )
             )
-        operators = [k.split("/", 1)[1] for k in operator_keys(store)]
-        if len(operators) > 1:
-            findings.append(
-                _finding(
-                    "error",
-                    "",
-                    "",
-                    None,
-                    "operator-marker",
-                    f"{len(operators)} records are marked `operator: true` ({', '.join(operators)}); exactly one is the operator's own",
-                )
-            )
+        findings += _operator_findings(store)
         if problem := _tombstone_problem(store):
             findings.append(
                 _finding("error", "", _TOMBSTONES, None, "unparseable", problem)
