@@ -595,7 +595,12 @@ def compose_brief(
         "style": style_text,
         "views": views_text,
         "project_norms": norms,
-        "facts": _fact_lines(entity, max_chars=budgets["brief_facts_chars"], today=today),
+        "facts": _fact_lines(
+            entity,
+            max_chars=budgets["brief_facts_chars"],
+            today=today,
+            labels=_fact_labels(at_write_time, entity),
+        ),
         "affiliations": affiliations,
         "observations": observations,
         "reminders": reminders,
@@ -666,6 +671,16 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         ("Withheld", withheld),
         ("Already told", already_told),
     ]
+
+
+def _fact_labels(at_write_time: dict[str, Any], entity) -> tuple[str, ...]:
+    """The fact labels the brief may show: ``clear``, plus ``green`` when an audience is known and its least clearance reaches ``green`` and the record is not one to leave unnamed."""
+    ceiling = at_write_time.get("ceiling")
+    if not ceiling or not may_see(ceiling["least_clearance"], "green"):
+        return ("clear",)
+    if any(row["entity"] == entity.ref for row in at_write_time.get("do_not_identify", [])):
+        return ("clear",)
+    return ("clear", "green")
 
 
 def _org_norms(
