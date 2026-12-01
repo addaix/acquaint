@@ -42,7 +42,8 @@ dropped from the file.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, NoReturn
 
@@ -71,12 +72,18 @@ __all__ = [
     "find_row",
     "list_asks",
     "list_said",
+    "mentions",
     "new_ask",
     "new_said",
     "open_threads_view",
+    "project_ask",
+    "project_statement",
     "read_asks",
     "read_said",
+    "said_to",
     "settle_ask",
+    "store_said",
+    "within_audience",
     "write_asks",
     "write_said",
 ]
@@ -195,8 +202,7 @@ def _next_id(rows: Sequence[dict], prefix: str) -> str:
     used = [
         int(str(r["id"])[len(prefix) :])
         for r in rows
-        if str(r.get("id", "")).startswith(prefix)
-        and str(r["id"])[len(prefix) :].isdigit()
+        if str(r.get("id", "")).startswith(prefix) and str(r["id"])[len(prefix) :].isdigit()
     ]
     return f"{prefix}{max(used, default=0) + 1}"
 
@@ -212,16 +218,12 @@ def find_row(rows: Sequence[dict], row_id: str, what: str = "row") -> dict:
 
 
 def _texts(value: Any) -> bool:
-    return isinstance(value, list) and all(
-        isinstance(v, str) and v.strip() for v in value
-    )
+    return isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
 
 
 def _ask_shape(row: Mapping) -> str | None:
     """Why this ask row cannot be read, or ``None``."""
-    lacking = [
-        k for k in _REQUIRED_ASK if not (isinstance(row.get(k), str) and row[k].strip())
-    ]
+    lacking = [k for k in _REQUIRED_ASK if not (isinstance(row.get(k), str) and row[k].strip())]
     if lacking:
         return f"{row.get('id', '?')}: {', '.join(lacking)} missing or not text"
     history = row.get("history", [])
@@ -235,12 +237,8 @@ def _ask_shape(row: Mapping) -> str | None:
 
 
 def _said_shape(row: Mapping) -> str | None:
-    lacking = [
-        k
-        for k in ("id", "ref", "at")
-        if not (isinstance(row.get(k), str) and row[k].strip())
-    ]
-    if lacking or not _texts(row.get("readers")) or not _texts(row.get("claims")):
+    lacking = [k for k in ("id", "ref", "at") if not (isinstance(row.get(k), str) and row[k].strip())]
+    if lacking or not row.get("readers") or not _texts(row.get("readers")) or not _texts(row.get("claims")):
         return f"{row.get('id', '?')}: id, ref and at must be text, readers and claims lists of text"
     if "rests_on" in row and not _texts(row["rests_on"]) and row["rests_on"] != []:
         return f"{row['id']}: rests_on must be a list of text"
@@ -276,11 +274,7 @@ def new_ask(
     if kind not in ASK_KINDS:
         raise AcquaintError(f"kind must be one of {', '.join(ASK_KINDS)}; got {kind!r}")
     sender, to = _party(sender, "from"), _party(to, "to")
-    holder = (
-        _party(next_move, "next")
-        if next_move
-        else (sender if _NEXT_OF_KIND[kind] == "from" else to)
-    )
+    holder = _party(next_move, "next") if next_move else (sender if _NEXT_OF_KIND[kind] == "from" else to)
     at = _iso(at, "at")
     row: dict[str, Any] = {
         "id": _next_id(rows, "a"),
@@ -320,23 +314,15 @@ def settle_ask(
     says (``next_move`` overrides). The ask's own text and times never change.
     """
     if state not in ASK_STATES:
-        raise AcquaintError(
-            f"state must be one of {', '.join(ASK_STATES)}; got {state!r}"
-        )
+        raise AcquaintError(f"state must be one of {', '.join(ASK_STATES)}; got {state!r}")
     if row.get("proposed"):
         raise AcquaintError(
             f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then settle it"
         )
-    entry: dict[str, Any] = {
-        "state": state,
-        "anchor": _anchor(anchor),
-        "recorded": _today(recorded),
-    }
+    entry: dict[str, Any] = {"state": state, "anchor": _anchor(anchor), "recorded": _today(recorded)}
     if state == "superseded":
         if not replaced_by:
-            raise AcquaintError(
-                "superseded needs replaced_by: the id of the row that replaces it"
-            )
+            raise AcquaintError("superseded needs replaced_by: the id of the row that replaces it")
         if str(replaced_by) == str(row.get("id")):
             raise AcquaintError("a row cannot replace itself")
         find_row(rows, replaced_by, "row")
@@ -349,14 +335,8 @@ def settle_ask(
         holder = _party(next_move, "next")
     elif state == "open":
         holder = (
-            (
-                row["from"]
-                if _NEXT_OF_KIND.get(row.get("kind"), "to") == "from"
-                else row["to"]
-            )
-            if row.get("state") != "open"
-            else row.get("next")
-        )
+            row["from"] if _NEXT_OF_KIND.get(row.get("kind"), "to") == "from" else row["to"]
+        ) if row.get("state") != "open" else row.get("next")
     else:
         holder = "nobody"
     row["state"] = state
@@ -371,12 +351,7 @@ def confirm_ask(row: dict, *, anchor: str, recorded: str | None = None) -> dict:
         raise AcquaintError(f"{row.get('id')} is not a proposal")
     del row["proposed"]
     row.setdefault("history", []).append(
-        {
-            "state": row.get("state", "open"),
-            "anchor": _anchor(anchor),
-            "recorded": _today(recorded),
-            "note": "confirmed",
-        }
+        {"state": row.get("state", "open"), "anchor": _anchor(anchor), "recorded": _today(recorded), "note": "confirmed"}
     )
     return row
 
@@ -446,32 +421,22 @@ def new_said(
     if not (readers and claims):
         raise AcquaintError("a statement needs its readers and at least one claim")
     if len(claims) > MAX_CLAIMS:
-        raise AcquaintError(
-            f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)"
-        )
+        raise AcquaintError(f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)")
     return {
         "id": _next_id(rows, "s"),
         "ref": _short(ref, "ref"),
         "at": _iso(at, "at"),
         "readers": readers,
         "claims": claims,
-        "rests_on": [
-            _short(r, "a rests-on reference") for r in rests_on if str(r).strip()
-        ],
+        "rests_on": [_short(r, "a rests-on reference") for r in rests_on if str(r).strip()],
         "recorded": _today(recorded),
     }
 
 
-def correct_said(
-    row: dict, *, note: str, anchor: str, recorded: str | None = None
-) -> dict:
+def correct_said(row: dict, *, note: str, anchor: str, recorded: str | None = None) -> dict:
     """Record that a statement turned out wrong or was withdrawn: appended to ``corrections``; the row itself is never rewritten."""
     row.setdefault("corrections", []).append(
-        {
-            "note": _gist(note, "the correction"),
-            "anchor": _anchor(anchor),
-            "recorded": _today(recorded),
-        }
+        {"note": _gist(note, "the correction"), "anchor": _anchor(anchor), "recorded": _today(recorded)}
     )
     return row
 
@@ -492,9 +457,7 @@ def list_said(
             continue
         if reader and reader not in row["readers"]:
             continue
-        if rests_on and not any(
-            r == rests_on or r.startswith(rests_on) for r in row.get("rests_on", [])
-        ):
+        if rests_on and not any(r == rests_on or r.startswith(rests_on) for r in row.get("rests_on", [])):
             continue
         if floor and _moment(row["at"], "at") < floor:
             continue
@@ -502,13 +465,199 @@ def list_said(
     return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
 
 
+def _resolve(store: Any, name: str, cache: dict) -> str | None:
+    """A reader's record key (an id, a handle, an address), or ``None`` when it names no one record."""
+    if name not in cache:
+        from acquaint.disclosure import person_key
+
+        try:
+            key = None if name == OPERATOR else person_key(store, name)
+            if key is None and name != OPERATOR and ("@" in name or ":" in name):
+                key = _identity_index(store, cache).get(_handle_form(name))
+            cache[name] = key
+        except Exception:  # an unreadable record must not hide the others: the reader stays unresolved
+            cache[name] = None
+    return cache[name]
+
+
+def _handle_form(handle: str) -> tuple[str | None, str]:
+    from acquaint.lookup import normalise_handle
+
+    platform, _, value = handle.partition(":") if ":" in handle else (None, "", handle)
+    platform = platform.lower() if platform else ("email" if "@" in value else None)
+    return platform, normalise_handle(platform, value)
+
+
+def _identity_index(store: Any, cache: dict) -> dict:
+    """``{(platform, handle): record key}`` for every handle exactly one record owns: built once per ``cache``, not once per reader."""
+    if "\0index" not in cache:
+        seen: dict[tuple, set] = {}
+        for key in store:
+            try:
+                identities = Entity(store, key).identities
+            except Exception:  # one unreadable record must not hide the others
+                continue
+            for identity in identities:
+                platform = str(identity.get("platform", "")).lower()
+                seen.setdefault((platform, _handle_form(f"{platform}:{identity.get('value', '')}")[1]), set()).add(key)
+        cache["\0index"] = {form: next(iter(keys)) for form, keys in seen.items() if len(keys) == 1}
+    return cache["\0index"]
+
+
+def store_said(store: Any, *, unreadable: list[str] | None = None) -> list[dict]:
+    """Every well-formed statement of every record of ``store``, oldest first.
+
+    The register is one query across the store, wherever each message was recorded: a
+    message to a group is stored once, on any record (by convention the operator's own),
+    and found by its readers. Each row says where it is held (``stored_on``) and which record
+    each reader is (``reader_keys``, ``None`` for a reader no record answers to). A record
+    whose file does not parse is skipped, and its key is appended to ``unreadable`` when given
+    (``lint`` reports it as well): a caller that shows the register must say so.
+    """
+    found, cache = [], {}
+    for key in store:
+        try:
+            rows = read_said(Entity(store, key))
+        except AcquaintError:
+            if unreadable is not None:
+                unreadable.append(key)
+            continue
+        for row in list_said(rows):
+            found.append(
+                {**row, "stored_on": key, "reader_keys": [_resolve(store, r, cache) for r in row["readers"]]}
+            )
+    return sorted(found, key=lambda r: _moment(r["at"], "at"))
+
+
+def said_to(store: Any, entity: Entity, rows: Sequence[dict] | None = None) -> list[dict]:
+    """The statements whose readers include ``entity`` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.
+
+    ``rows`` are the register already read (:func:`store_said`); omit to read it.
+    """
+    rows = store_said(store) if rows is None else rows
+    return [r for r in rows if entity.key in r["reader_keys"] or r["stored_on"] == entity.key]
+
+
+def _normal(text: Any) -> str:
+    """Case-, accent- and separator-blind form of a text, for matching names."""
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", str(text))
+    plain = "".join(
+        c for c in plain if not unicodedata.combining(c) and unicodedata.category(c) != "Cf"
+    ).casefold()
+    return " ".join(re.sub(r"[-_]+", " ", plain).split())
+
+
+#: A term at least this long (or in a script written without spaces) is matched anywhere in a text, so
+#: "Herons", "HeronCorp" and "#HeronLaunch" name Heron; shorter ones ("H.", "al") only as whole words.
+_SUBSTRING_FROM = 4
+
+
+def mentions(terms: Sequence[str], *texts: Any) -> bool:
+    """Whether any of ``texts`` (strings, or lists of strings) names one of ``terms``, ignoring case, accents, hyphens and underscores.
+
+    A term of four characters or more matches anywhere in a text (failing closed); a shorter one only as a whole word.
+
+    >>> mentions(["Heron", "H."], "Heron ships in March", ["x"])
+    True
+    >>> mentions(["H."], "Launch moved to March.")
+    False
+    >>> mentions(["Heron"], "#HeronLaunch and Herons")
+    True
+    >>> mentions(["the bird project"], "THE-BIRD_project slipped")
+    True
+    >>> mentions(["José"], "ask jose")
+    True
+    >>> mentions(["苍鹭"], "关于苍鹭项目")
+    True
+    """
+    flat = [t for x in texts for t in (x if isinstance(x, (list, tuple)) else [x])]
+    haystack = _normal(" ".join(map(str, flat)))
+    for term in terms:
+        if not (n := _normal(term)):
+            continue
+        spaceless = any(ord(c) > 0x2E7F for c in n)  # CJK, kana, Hangul, Thai ...: no word boundaries
+        if len(n) >= _SUBSTRING_FROM or spaceless:
+            if n in haystack:
+                return True
+        elif re.search(rf"(?<!\w){re.escape(n)}(?!\w)", haystack):
+            return True
+    return False
+
+
+#: What a brief or pack knows about the audience it must stay within (see ``compose_brief``'s ``register_context``).
+Audience = Mapping[str, Any]
+
+
+_TAG_RE = re.compile(r"\[\s*(label|sealed[-_ ]?from)\b", re.IGNORECASE)
+
+
+def within_audience(
+    store: Any,
+    rows: Sequence[dict],
+    context: Audience,
+    *,
+    readers_of: Callable[[dict], Sequence[str]],
+    project: Callable[[dict], dict],
+) -> tuple[list[dict], int]:
+    """``(shown, left_out)``: the rows (as ``project(row)``, an explicit allowlist of fields) a drafter writing for this audience may be handed.
+
+    A row is shown only if (1) the audience is complete (a named list of everyone who
+    will read it) and **everyone in the audience was a reader of the row**: the row was told
+    to all of them already, so nobody learns it from the draft. A row told to fewer people,
+    or to people who are not all resolvable to records, or with no reader, is left out; the
+    conversation it was said in does not count (a thread gains readers, a mailbox is
+    everyone's). And (2) nothing it shows names a record the ceiling says not to identify
+    or carries a label or seal tag. The caller counts what is left out.
+    """
+    terms, audience, cache = context.get("terms", []), set(context.get("reader_keys", [])), {}
+    shown = []
+    for row in rows:
+        keys = row.get("reader_keys")
+        if keys is None:
+            keys = [_resolve(store, r, cache) for r in readers_of(row) if r != OPERATOR]
+        told = {k for k in keys if k is not None}
+        everyone_told = bool(context.get("complete")) and bool(audience) and audience <= told
+        view = project(row)
+        flat = [v for value in view.values() for v in (value if isinstance(value, (list, tuple)) else [value])]
+        flat += [x for v in flat if isinstance(v, Mapping) for x in v.values()]
+        if everyone_told and not any(_TAG_RE.search(str(v)) for v in flat) and not mentions(terms, *flat):
+            shown.append(view)
+    return shown, len(rows) - len(shown)
+
+
+def project_statement(row: Mapping) -> dict:
+    """The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown)."""
+    return {
+        "id": row["id"],
+        "at": row["at"],
+        "ref": row["ref"],
+        "readers": list(row["readers"]),
+        "claims": list(row["claims"]),
+        "rests_on": list(row.get("rests_on", [])),
+        "corrections": [
+            {"recorded": str(c.get("recorded", "")), "note": str(c.get("note", ""))}
+            for c in row.get("corrections", [])
+            if isinstance(c, Mapping)
+        ],
+    }
+
+
+def project_ask(row: Mapping) -> dict:
+    """The fields of an ask row a pack may print, and nothing else (what is checked is what is shown)."""
+    return {
+        k: row[k]
+        for k in ("id", "kind", "from", "to", "ref", "at", "ask", "state", "next", "thread")
+        if k in row
+    }
+
+
 # ---------------------------------------------------------------------------- lint
 
 
 def _newest_item(body: str) -> datetime | None:
     """The newest ``[at: …]`` anchor of the digest's items (a comment or a code fence does not count)."""
-    import re
-
     found = []
     for _, _, item in sectioned_items(blank_frontmatter(body)):
         for raw in re.findall(r"\[at:\s*([^\]]+?)\s*\]", item):
@@ -561,21 +710,11 @@ def ask_problems(
             add("error", ASKS_FILE, "duplicate-id", f"two asks are called {row['id']}")
         seen.add(str(row["id"]))
         if row["state"] not in ASK_STATES or row["kind"] not in ASK_KINDS:
-            add(
-                "error",
-                ASKS_FILE,
-                "unknown-state",
-                f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary",
-            )
+            add("error", ASKS_FILE, "unknown-state", f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary")
             continue
         history = row.get("history") or []
         if row["state"] != "open" and not (history and history[-1].get("anchor")):
-            add(
-                "error",
-                ASKS_FILE,
-                "closed-without-anchor",
-                f"{row['id']} is {row['state']} but no message anchors the change",
-            )
+            add("error", ASKS_FILE, "closed-without-anchor", f"{row['id']} is {row['state']} but no message anchors the change")
         asks.append(row)
     for row in rows[SAID_FILE]:
         if problem := _said_shape(row):
@@ -590,31 +729,25 @@ def ask_problems(
         if days is None:
             days = age_days(history[-1].get("recorded") if history else None)
         if days is not None and days > stale_days:
-            add(
-                "warning",
-                ASKS_FILE,
-                "ask-unchecked",
-                f"{row['id']} has been open since {row['at']}; the last message it was re-checked against is {last} (over {stale_days} days ago)",
-            )
+            add("warning", ASKS_FILE, "ask-unchecked", f"{row['id']} has been open since {row['at']}; the last message it was re-checked against is {last} (over {stale_days} days ago)")
         elsewhere = [
-            o
-            for o in asks
-            if row.get("thread")
-            and o is not row
-            and o.get("thread") == row["thread"]
-            and o["ref"] != row["ref"]
-            and o["state"] in ("answered", "declined")
+            o for o in asks
+            if row.get("thread") and o is not row and o.get("thread") == row["thread"]
+            and o["ref"] != row["ref"] and o["state"] in ("answered", "declined")
         ]
         if elsewhere:
-            add(
-                "warning",
-                ASKS_FILE,
-                "settled-elsewhere",
-                f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}",
-            )
+            add("warning", ASKS_FILE, "settled-elsewhere", f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}")
 
     open_refs = {r["ref"] for r in asks if r["state"] == "open"}
+    ledger_refs = {r["ref"] for r in asks}
     for d in digests(entity):
+        if d["ref"] in ledger_refs and d["file"] in entity:
+            bullets = [
+                item for section, _, item in sectioned_items(blank_frontmatter(entity[d["file"]]))
+                if section == "Open threads" and "superseded" not in item.lower()
+            ]
+            if bullets:
+                add("warning", d["file"], "open-threads-in-two-places", f"{len(bullets)} bullet(s) under Open threads, but the asks ledger holds this conversation's asks: keep them in the ledger only (`acquaint asks <id> --ref {d['ref']}` is the view)")
         newest = _newest_item(entity[d["file"]]) if d["file"] in entity else None
         through = (d["through"] or {}).get("content")
         try:
@@ -622,20 +755,10 @@ def ask_problems(
         except AcquaintError:
             mark = None
         if newest is not None and (mark is None or newest > mark):
-            add(
-                "warning",
-                d["file"],
-                "digest-ahead-of-watermark",
-                f"holds items up to {newest.isoformat()} but its content watermark is {through or '(none)'}",
-            )
+            add("warning", d["file"], "digest-ahead-of-watermark", f"holds items up to {newest.isoformat()} but its content watermark is {through or '(none)'}")
         if d["ref"] in open_refs:
             checked = d["checked"] or through
             days = age_days(checked) if checked else None
             if days is None or days > stale_days:
-                add(
-                    "warning",
-                    d["file"],
-                    "sweep-stale",
-                    f"{d['ref']} has open asks but was last checked {d['checked'] or '(never)'} (over {stale_days} days ago)",
-                )
+                add("warning", d["file"], "sweep-stale", f"{d['ref']} has open asks but was last checked {d['checked'] or '(never)'} (over {stale_days} days ago)")
     return found

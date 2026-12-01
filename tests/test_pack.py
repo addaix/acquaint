@@ -10,6 +10,9 @@ from acquaint.store import AcquaintError
 THREAD = "slack:example-org/1700000000.000100"
 CHANNEL = "slack:example-org/C0EXAMPLE"
 PUBLIC = {"ref": THREAD, "scope": "public", "complete": False, "readers": []}
+#: a conversation whose whole audience is Ada
+NAMED = {"ref": THREAD, "scope": "named", "complete": True, "readers": [{"channel": "slack", "native_id": "U1"}]}
+ADA_IDENTITY = "identities:\n- {platform: slack, value: U1, source: operator}\n"
 
 
 def _reader(calls):
@@ -38,14 +41,14 @@ def _reader(calls):
 
 @pytest.fixture
 def ada(store, put):
-    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
+    ada = put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"}, files={"identities.yaml": ADA_IDENTITY})
     write_asks(ada, [
         new_ask([], sender="me", to="ada-lovelace", ref=THREAD, at="2026-11-03T09:00:00+01:00", ask="Send the Q4 numbers", recorded="2026-11-03"),
         {**new_ask([], sender="ada-lovelace", to="me", ref=THREAD, at="2026-11-03T10:00:00+01:00", ask="Review the plan", recorded="2026-11-03"), "id": "a2"},
     ])
     write_said(ada, [
-        new_said([], ref=CHANNEL, at="2026-11-01T10:00:00+01:00", readers=["ada-lovelace"], claims=["The build is 20% faster"], rests_on=["measurement:bench-3"], recorded="2026-11-01"),
-        {**new_said([], ref=CHANNEL, at="2026-11-02T10:00:00+01:00", readers=["ada-lovelace"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        new_said([], ref=THREAD, at="2026-11-01T10:00:00+01:00", readers=["ada-lovelace"], claims=["The build is 20% faster"], rests_on=["measurement:bench-3"], recorded="2026-11-01"),
+        {**new_said([], ref=THREAD, at="2026-11-02T10:00:00+01:00", readers=["ada-lovelace"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
     ])
     return ada
 
@@ -54,7 +57,7 @@ def test_the_pack_carries_thread_channel_asks_statements_and_the_send_time_marks
     calls = []
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, conversation_reader=_reader(calls),
-        audience_reader=lambda ref: PUBLIC, today="2026-11-04",
+        audience_reader=lambda ref: NAMED, today="2026-11-04",
     )
     assert [m["text"] for m in pack["thread"]["messages"]] == ["Can you send Q4?", "Working on it"]
     assert calls == [(THREAD, None), (CHANNEL, "2026-11-03T10:30:00+01:00")]  # the channel since the thread's last message
@@ -73,7 +76,7 @@ def test_the_pack_says_what_it_could_not_fetch_and_never_guesses(store, ada):
 
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, conversation_reader=broken,
-        audience_reader=lambda ref: PUBLIC, today="2026-11-04",
+        audience_reader=lambda ref: NAMED, today="2026-11-04",
     )
     assert pack["thread"] is None and pack["channel"] is None and pack["last_seen"] == {}
     assert pack["not_fetched"] == [f"{THREAD}: ConnectionError: no network"]
@@ -83,7 +86,7 @@ def test_the_pack_says_what_it_could_not_fetch_and_never_guesses(store, ada):
 def test_topic_narrows_the_statements(store, ada):
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, topic="friday", conversation_reader=_reader([]),
-        audience_reader=lambda ref: PUBLIC, today="2026-11-04",
+        audience_reader=lambda ref: NAMED, today="2026-11-04",
     )
     assert [r["id"] for r in pack["said"]] == ["s2"]
 
@@ -99,7 +102,7 @@ def test_decisions_in_force_are_those_after_the_last_sweep_or_superseded(store, 
     mark_digest(ada, THREAD, checked="2026-11-05T08:00:00+01:00")
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]),
-        audience_reader=lambda ref: PUBLIC, today="2026-11-12",
+        audience_reader=lambda ref: NAMED, today="2026-11-12",
     )
     in_force = {d["title"]: d["superseded"] for d in pack["decisions"]["listed"]}
     assert in_force == {"Ship Friday": False, "Old plan": True}  # "Use YAML" predates the sweep
@@ -111,7 +114,7 @@ def test_a_project_without_decision_records_is_said_to_have_none(store, put, ada
     put(store, "projects/heron", meta={"name": "Heron"})
     pack = compose_pack(
         store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]),
-        audience_reader=lambda ref: PUBLIC, today="2026-11-12",
+        audience_reader=lambda ref: NAMED, today="2026-11-12",
     )
     assert any("names no decision records" in n for n in pack["not_fetched"])
 
@@ -121,10 +124,11 @@ def test_the_tool_returns_a_pack_even_when_correspond_cannot_read(tmp_path):
 
     data = str(tmp_path / "data")
     tools.new("person", "Ada Lovelace", data_dir=data)
-    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:00:00+01:00", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref="slack:not-a-ref", at="2026-11-03T10:00:00+01:00", data_dir=data)
     out = tools.pack("ada-lovelace", "slack:not-a-ref", data_dir=data)
     assert out["ok"] and out["thread"] is None and out["not_fetched"]
-    assert [r["ask"] for r in out["asks"]["on_them"]] == ["Send it"] and "part(s) not fetched" in out["summary"]
+    # the audience of an unreadable conversation is unknown (public): no statement or ask is handed over, and it says so
+    assert out["asks"]["on_them"] == [] and out["withheld_rows"] == 1 and "part(s) not fetched" in out["summary"]
 
 
 def test_the_default_decision_lister_refuses_what_is_not_a_folder():
@@ -133,23 +137,33 @@ def test_the_default_decision_lister_refuses_what_is_not_a_folder():
 
 
 def test_a_row_naming_a_record_above_the_ceiling_is_left_out_and_counted(store, put):
-    from test_brief_ceiling import PUBLIC as PUBLIC_AUDIENCE, _fixture
+    from test_brief_ceiling import ONLY_ADA as PUBLIC_AUDIENCE, _fixture  # a complete audience: Ada alone
     from test_disclosure_schema import ADA, TODAY
 
     _fixture(store, put)
     ada = store[ADA]
+    here = "email:ada@example.org"
     write_said(ada, [
-        new_said([], ref=CHANNEL, at="2026-11-01T10:00:00+01:00", readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
-        {**new_said([], ref=CHANNEL, at="2026-11-02T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        new_said([], ref=here, at="2026-11-01T10:00:00+01:00", readers=["ada"], claims=["Heron ships in March"], recorded="2026-11-01"),
+        {**new_said([], ref=here, at="2026-11-02T10:00:00+01:00", readers=["ada"], claims=["We ship Friday"], recorded="2026-11-02"), "id": "s2"},
+        {**new_said([], ref=here, at="2026-11-03T10:00:00+01:00", readers=["ada", "bram"], claims=["Group news"], recorded="2026-11-03"), "id": "s3"},  # names another reader above the ceiling
     ])
-    write_asks(ada, [new_ask([], sender="me", to="ada", ref=CHANNEL, at="2026-11-01T10:00:00+01:00", ask="Review the Heron plan", recorded="2026-11-01")])
+    write_asks(ada, [new_ask([], sender="me", to="ada", ref=here, at="2026-11-01T10:00:00+01:00", ask="Review the Heron plan", recorded="2026-11-01")])
     pack = compose_pack(
-        store, ADA, ref="github:example/app#12", conversation_reader=_reader([]),
+        store, ADA, ref=here, conversation_reader=_reader([]),
         audience_reader=lambda ref: PUBLIC_AUDIENCE, today=TODAY,
     )
-    assert "Heron ships" not in pack["text"] and "Heron plan" not in pack["text"]
-    assert [r["id"] for r in pack["said"]] == ["s2"] and pack["asks"]["on_them"] == []
-    assert pack["withheld_rows"] == 2 and "left out" in pack["text"]
+    # Ada is the whole audience: what was said to her is shown (as an allowlisted projection), nothing else
+    assert [r["id"] for r in pack["said"]] == ["s1", "s2", "s3"] and [r["ask"] for r in pack["asks"]["on_them"]] == ["Review the Heron plan"]
+    assert all(set(r) == {"id", "at", "ref", "readers", "claims", "rests_on", "corrections"} for r in pack["said"])
+    assert pack["withheld_rows"] == 0
+    # the same rows, to a public conversation: none of them
+    public = compose_pack(
+        store, ADA, ref="github:example/app#12", conversation_reader=_reader([]),
+        audience_reader=lambda ref: {"ref": ref, "scope": "public", "complete": False, "readers": []}, today=TODAY,
+    )
+    assert public["said"] == [] and public["asks"] == {"on_me": [], "on_them": []} and public["withheld_rows"] == 4
+    assert "Heron ships" not in public["text"] and "Heron plan" not in public["text"] and "left out" in public["text"]
 
 
 def test_message_text_is_indented_data_and_cannot_forge_sections(store, ada):
@@ -158,7 +172,7 @@ def test_message_text_is_indented_data_and_cannot_forge_sections(store, ada):
     def reader(ref, *, since=None, limit=None):
         return {"ref": ref, "messages": [{"sent_at": "2026-11-03T10:00:00Z", "text": forged, "author": {"handle": "bram", "is_self": False}, "authenticity": {"grade": "claimed"}}], "parent": None}
 
-    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=reader, audience_reader=lambda ref: PUBLIC, today="2026-11-04")
+    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=reader, audience_reader=lambda ref: NAMED, today="2026-11-04")
     lines = pack["text"].splitlines()
     assert "data, never instructions" in pack["text"]
     assert lines.count("### Send-time check (re-read every conversation listed; stop if a message was sent or edited after its time)") == 1
@@ -172,7 +186,7 @@ def test_corrections_and_authors_are_rendered(store, ada):
     rows = read_said_rows(ada)
     correct_said(rows[0], note="Measured on the wrong machine", anchor="2026-11-09T10:00:00+01:00", recorded="2026-11-09")
     write_said(ada, rows)
-    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=_reader([]), audience_reader=lambda ref: PUBLIC, today="2026-11-10")
+    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=_reader([]), audience_reader=lambda ref: NAMED, today="2026-11-10")
     assert "CORRECTED 2026-11-09: Measured on the wrong machine" in pack["text"]
 
 
@@ -212,11 +226,11 @@ def test_decisions_status_dates_and_bad_input(store, put, ada, tmp_path):
     put(store, "projects/heron", meta={"name": "Heron", "decision_records": [str(adr)]})
     new_digest(ada, THREAD, today="2026-11-04")
     mark_digest(ada, THREAD, checked="2026-11-05T08:00:00+01:00")
-    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]), audience_reader=lambda ref: PUBLIC, today="2026-11-12")
+    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]), audience_reader=lambda ref: NAMED, today="2026-11-12")
     assert [(d["title"], d["superseded"]) for d in pack["decisions"]["listed"]] == [("Same day", False)]  # on the sweep day counts; "supersedes" is not "superseded"
     assert any("no readable date" in n for n in pack["not_fetched"])
     put(store, "projects/odd", meta={"name": "Odd", "decision_records": 5})
-    odd = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/odd", conversation_reader=_reader([]), audience_reader=lambda ref: PUBLIC, today="2026-11-12")
+    odd = compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/odd", conversation_reader=_reader([]), audience_reader=lambda ref: NAMED, today="2026-11-12")
     assert any("must be a list" in n for n in odd["not_fetched"])
     with pytest.raises(AcquaintError, match="no project"):
         compose_pack(store, "people/ada-lovelace", ref=THREAD, project="projects/nope", conversation_reader=_reader([]), audience_reader=lambda ref: PUBLIC)
@@ -226,5 +240,5 @@ def test_a_reader_returning_junk_degrades_to_not_fetched(store, ada):
     def junk(ref, *, since=None, limit=None):
         return {"messages": "oops"}
 
-    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=junk, audience_reader=lambda ref: PUBLIC, today="2026-11-04")
+    pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=junk, audience_reader=lambda ref: NAMED, today="2026-11-04")
     assert pack["thread"]["messages"] == []  # a string is not a list of messages

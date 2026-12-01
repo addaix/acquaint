@@ -32,4 +32,5 @@ updated: '$today'
 <!-- The conversation cut into dated sections: "- 2026-07-03 14:02 → 16:40 · the cost model · 48 messages [at: 2026-07-03T14:02:11+02:00]". -->
 
 ## Open threads
-<!-- What is waiting, on whom, since when, each with [at: …]. -->
+<!-- What is waiting, on whom, since when, each with [at: …]. When the entity keeps an asks ledger, write nothing here: `acquaint asks <id> --ref <this ref>` is this section (a bullet here cannot be closed by an answer in another conversation). -->
+

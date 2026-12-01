@@ -65,10 +65,12 @@ The approval names one draft. Immediately before posting, read again every conve
 Post with correspond (dry run, show the plan, send after approval) and nothing else. Then record it, so the next round does not repeat it or contradict it:
 
 ```bash
-acquaint said-add <id> --ref <ref> --at <sent time> --readers <who> ... --claims "<gist>" ... --rests-on <decision record | issue | report | measurement> ...
+acquaint said-add self --ref <ref> --at <sent time> --readers <who> ... --claims "<gist>" ... --rests-on <decision record | issue | report | measurement> ...
 acquaint ask-add <id> "<ask>" --sender me --to <who> --ref <ref> --at <sent time>      # each ask the post made
 acquaint remember <id> "<what was agreed or sent>" --kind interaction --disclosed <record> --source "<ref> at <time>"   # when it identified records
 ```
+
+(`self` is the record marked `operator: true`; a store with none gets `acquaint said-add <the main reader's id> ...` instead. A statement or ask is shown in a later brief or pack only to an audience that is named in full and was told it already, every one of them; for a public, group or unknown audience the register is withheld and only counted.)
 
 Last, stamp the sweep: `acquaint digest-sweep <id> <channel> --checked <time of step 1>`.
 
