@@ -135,7 +135,11 @@ _MAX_POINTER = 200
 
 def _pointer_problem(pointer: Any) -> str | None:
     """A pointer is one short reference with a known scheme (``secret:ada/token``, ``op://vault/item/field``), never the secret itself."""
-    if not isinstance(pointer, str) or len(pointer) > _MAX_POINTER or not _POINTER_RE.fullmatch(pointer):
+    if (
+        not isinstance(pointer, str)
+        or len(pointer) > _MAX_POINTER
+        or not _POINTER_RE.fullmatch(pointer)
+    ):
         return f"pointer must be one reference like secret:name or op://vault/item (schemes: {', '.join(POINTER_SCHEMES)}; letters, digits and . _ ~ / % - only; at most {_MAX_POINTER} characters)"
     return None
 
@@ -189,7 +193,13 @@ def _fact_problems(name: str, fact: Any) -> list[tuple[str, str, str]]:
         if problem := _pointer_problem(fact["pointer"]):
             found.append(("error", "facts-shape", f"{where}: {problem}"))
         if fact.get("label") == "clear":
-            found.append(("error", "facts-label", f"{where}: a field that is never stored is not `clear`"))
+            found.append(
+                (
+                    "error",
+                    "facts-label",
+                    f"{where}: a field that is never stored is not `clear`",
+                )
+            )
     elif problem := _value_problem(fact.get("value")):
         found.append(("error", "facts-shape", f"{where}: {problem}"))
     if fact.get("label") not in LABELS:
