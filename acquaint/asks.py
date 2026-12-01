@@ -195,7 +195,8 @@ def _next_id(rows: Sequence[dict], prefix: str) -> str:
     used = [
         int(str(r["id"])[len(prefix) :])
         for r in rows
-        if str(r.get("id", "")).startswith(prefix) and str(r["id"])[len(prefix) :].isdigit()
+        if str(r.get("id", "")).startswith(prefix)
+        and str(r["id"])[len(prefix) :].isdigit()
     ]
     return f"{prefix}{max(used, default=0) + 1}"
 
@@ -211,12 +212,16 @@ def find_row(rows: Sequence[dict], row_id: str, what: str = "row") -> dict:
 
 
 def _texts(value: Any) -> bool:
-    return isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
+    return isinstance(value, list) and all(
+        isinstance(v, str) and v.strip() for v in value
+    )
 
 
 def _ask_shape(row: Mapping) -> str | None:
     """Why this ask row cannot be read, or ``None``."""
-    lacking = [k for k in _REQUIRED_ASK if not (isinstance(row.get(k), str) and row[k].strip())]
+    lacking = [
+        k for k in _REQUIRED_ASK if not (isinstance(row.get(k), str) and row[k].strip())
+    ]
     if lacking:
         return f"{row.get('id', '?')}: {', '.join(lacking)} missing or not text"
     history = row.get("history", [])
@@ -230,7 +235,11 @@ def _ask_shape(row: Mapping) -> str | None:
 
 
 def _said_shape(row: Mapping) -> str | None:
-    lacking = [k for k in ("id", "ref", "at") if not (isinstance(row.get(k), str) and row[k].strip())]
+    lacking = [
+        k
+        for k in ("id", "ref", "at")
+        if not (isinstance(row.get(k), str) and row[k].strip())
+    ]
     if lacking or not _texts(row.get("readers")) or not _texts(row.get("claims")):
         return f"{row.get('id', '?')}: id, ref and at must be text, readers and claims lists of text"
     if "rests_on" in row and not _texts(row["rests_on"]) and row["rests_on"] != []:
@@ -267,7 +276,11 @@ def new_ask(
     if kind not in ASK_KINDS:
         raise AcquaintError(f"kind must be one of {', '.join(ASK_KINDS)}; got {kind!r}")
     sender, to = _party(sender, "from"), _party(to, "to")
-    holder = _party(next_move, "next") if next_move else (sender if _NEXT_OF_KIND[kind] == "from" else to)
+    holder = (
+        _party(next_move, "next")
+        if next_move
+        else (sender if _NEXT_OF_KIND[kind] == "from" else to)
+    )
     at = _iso(at, "at")
     row: dict[str, Any] = {
         "id": _next_id(rows, "a"),
@@ -307,15 +320,23 @@ def settle_ask(
     says (``next_move`` overrides). The ask's own text and times never change.
     """
     if state not in ASK_STATES:
-        raise AcquaintError(f"state must be one of {', '.join(ASK_STATES)}; got {state!r}")
+        raise AcquaintError(
+            f"state must be one of {', '.join(ASK_STATES)}; got {state!r}"
+        )
     if row.get("proposed"):
         raise AcquaintError(
             f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then settle it"
         )
-    entry: dict[str, Any] = {"state": state, "anchor": _anchor(anchor), "recorded": _today(recorded)}
+    entry: dict[str, Any] = {
+        "state": state,
+        "anchor": _anchor(anchor),
+        "recorded": _today(recorded),
+    }
     if state == "superseded":
         if not replaced_by:
-            raise AcquaintError("superseded needs replaced_by: the id of the row that replaces it")
+            raise AcquaintError(
+                "superseded needs replaced_by: the id of the row that replaces it"
+            )
         if str(replaced_by) == str(row.get("id")):
             raise AcquaintError("a row cannot replace itself")
         find_row(rows, replaced_by, "row")
@@ -328,8 +349,14 @@ def settle_ask(
         holder = _party(next_move, "next")
     elif state == "open":
         holder = (
-            row["from"] if _NEXT_OF_KIND.get(row.get("kind"), "to") == "from" else row["to"]
-        ) if row.get("state") != "open" else row.get("next")
+            (
+                row["from"]
+                if _NEXT_OF_KIND.get(row.get("kind"), "to") == "from"
+                else row["to"]
+            )
+            if row.get("state") != "open"
+            else row.get("next")
+        )
     else:
         holder = "nobody"
     row["state"] = state
@@ -344,7 +371,12 @@ def confirm_ask(row: dict, *, anchor: str, recorded: str | None = None) -> dict:
         raise AcquaintError(f"{row.get('id')} is not a proposal")
     del row["proposed"]
     row.setdefault("history", []).append(
-        {"state": row.get("state", "open"), "anchor": _anchor(anchor), "recorded": _today(recorded), "note": "confirmed"}
+        {
+            "state": row.get("state", "open"),
+            "anchor": _anchor(anchor),
+            "recorded": _today(recorded),
+            "note": "confirmed",
+        }
     )
     return row
 
@@ -414,22 +446,32 @@ def new_said(
     if not (readers and claims):
         raise AcquaintError("a statement needs its readers and at least one claim")
     if len(claims) > MAX_CLAIMS:
-        raise AcquaintError(f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)")
+        raise AcquaintError(
+            f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)"
+        )
     return {
         "id": _next_id(rows, "s"),
         "ref": _short(ref, "ref"),
         "at": _iso(at, "at"),
         "readers": readers,
         "claims": claims,
-        "rests_on": [_short(r, "a rests-on reference") for r in rests_on if str(r).strip()],
+        "rests_on": [
+            _short(r, "a rests-on reference") for r in rests_on if str(r).strip()
+        ],
         "recorded": _today(recorded),
     }
 
 
-def correct_said(row: dict, *, note: str, anchor: str, recorded: str | None = None) -> dict:
+def correct_said(
+    row: dict, *, note: str, anchor: str, recorded: str | None = None
+) -> dict:
     """Record that a statement turned out wrong or was withdrawn: appended to ``corrections``; the row itself is never rewritten."""
     row.setdefault("corrections", []).append(
-        {"note": _gist(note, "the correction"), "anchor": _anchor(anchor), "recorded": _today(recorded)}
+        {
+            "note": _gist(note, "the correction"),
+            "anchor": _anchor(anchor),
+            "recorded": _today(recorded),
+        }
     )
     return row
 
@@ -450,7 +492,9 @@ def list_said(
             continue
         if reader and reader not in row["readers"]:
             continue
-        if rests_on and not any(r == rests_on or r.startswith(rests_on) for r in row.get("rests_on", [])):
+        if rests_on and not any(
+            r == rests_on or r.startswith(rests_on) for r in row.get("rests_on", [])
+        ):
             continue
         if floor and _moment(row["at"], "at") < floor:
             continue
@@ -517,11 +561,21 @@ def ask_problems(
             add("error", ASKS_FILE, "duplicate-id", f"two asks are called {row['id']}")
         seen.add(str(row["id"]))
         if row["state"] not in ASK_STATES or row["kind"] not in ASK_KINDS:
-            add("error", ASKS_FILE, "unknown-state", f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary")
+            add(
+                "error",
+                ASKS_FILE,
+                "unknown-state",
+                f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary",
+            )
             continue
         history = row.get("history") or []
         if row["state"] != "open" and not (history and history[-1].get("anchor")):
-            add("error", ASKS_FILE, "closed-without-anchor", f"{row['id']} is {row['state']} but no message anchors the change")
+            add(
+                "error",
+                ASKS_FILE,
+                "closed-without-anchor",
+                f"{row['id']} is {row['state']} but no message anchors the change",
+            )
         asks.append(row)
     for row in rows[SAID_FILE]:
         if problem := _said_shape(row):
@@ -536,14 +590,28 @@ def ask_problems(
         if days is None:
             days = age_days(history[-1].get("recorded") if history else None)
         if days is not None and days > stale_days:
-            add("warning", ASKS_FILE, "ask-unchecked", f"{row['id']} has been open since {row['at']}; the last message it was re-checked against is {last} (over {stale_days} days ago)")
+            add(
+                "warning",
+                ASKS_FILE,
+                "ask-unchecked",
+                f"{row['id']} has been open since {row['at']}; the last message it was re-checked against is {last} (over {stale_days} days ago)",
+            )
         elsewhere = [
-            o for o in asks
-            if row.get("thread") and o is not row and o.get("thread") == row["thread"]
-            and o["ref"] != row["ref"] and o["state"] in ("answered", "declined")
+            o
+            for o in asks
+            if row.get("thread")
+            and o is not row
+            and o.get("thread") == row["thread"]
+            and o["ref"] != row["ref"]
+            and o["state"] in ("answered", "declined")
         ]
         if elsewhere:
-            add("warning", ASKS_FILE, "settled-elsewhere", f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}")
+            add(
+                "warning",
+                ASKS_FILE,
+                "settled-elsewhere",
+                f"{row['id']} is open, but {elsewhere[0]['id']} (same thread {row['thread']!r}, in {elsewhere[0]['ref']}) is {elsewhere[0]['state']}",
+            )
 
     open_refs = {r["ref"] for r in asks if r["state"] == "open"}
     for d in digests(entity):
@@ -554,10 +622,20 @@ def ask_problems(
         except AcquaintError:
             mark = None
         if newest is not None and (mark is None or newest > mark):
-            add("warning", d["file"], "digest-ahead-of-watermark", f"holds items up to {newest.isoformat()} but its content watermark is {through or '(none)'}")
+            add(
+                "warning",
+                d["file"],
+                "digest-ahead-of-watermark",
+                f"holds items up to {newest.isoformat()} but its content watermark is {through or '(none)'}",
+            )
         if d["ref"] in open_refs:
             checked = d["checked"] or through
             days = age_days(checked) if checked else None
             if days is None or days > stale_days:
-                add("warning", d["file"], "sweep-stale", f"{d['ref']} has open asks but was last checked {d['checked'] or '(never)'} (over {stale_days} days ago)")
+                add(
+                    "warning",
+                    d["file"],
+                    "sweep-stale",
+                    f"{d['ref']} has open asks but was last checked {d['checked'] or '(never)'} (over {stale_days} days ago)",
+                )
     return found

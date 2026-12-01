@@ -457,7 +457,8 @@ def pack(
         "summary": f"pack for {result['brief']['name']} in {ref}: "
         f"{len((result['thread'] or {}).get('messages', []))} thread message(s), "
         f"{len(result['asks']['on_me'])} ask(s) on me, {len(result['asks']['on_them'])} on them, "
-        f"{len(result['said'])} statement(s)" + (f"; {gaps} part(s) not fetched" if gaps else ""),
+        f"{len(result['said'])} statement(s)"
+        + (f"; {gaps} part(s) not fetched" if gaps else ""),
     }
 
 
@@ -1099,9 +1100,7 @@ def digest_append(
 # --------------------------------------------------------- asks ledger, statements
 
 
-def _ledger(
-    entity: str, data_dir: str | None
-) -> tuple[Entity, list[dict]]:
+def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
     return found, read_asks(found)
@@ -1166,7 +1165,12 @@ def ask_add(
         proposed=not confirmed,
     )
     write_asks(found, [*rows, row])
-    return {"ok": True, "id": found.slug, "ask": row, "summary": f"added {row['id']} to {found.slug}: {_ask_line(row)}"}
+    return {
+        "ok": True,
+        "id": found.slug,
+        "ask": row,
+        "summary": f"added {row['id']} to {found.slug}: {_ask_line(row)}",
+    }
 
 
 def ask_settle(
@@ -1192,7 +1196,12 @@ def ask_settle(
         replaced_by=replaced_by,
     )
     write_asks(found, rows)
-    return {"ok": True, "id": found.slug, "ask": row, "summary": f"{ask_id} is now {state}: {_ask_line(row)}"}
+    return {
+        "ok": True,
+        "id": found.slug,
+        "ask": row,
+        "summary": f"{ask_id} is now {state}: {_ask_line(row)}",
+    }
 
 
 def ask_confirm(
@@ -1202,7 +1211,12 @@ def ask_confirm(
     found, rows = _ledger(entity, data_dir)
     row = confirm_ask(find_row(rows, ask_id), anchor=anchor)
     write_asks(found, rows)
-    return {"ok": True, "id": found.slug, "ask": row, "summary": f"confirmed {ask_id}: {_ask_line(row)}"}
+    return {
+        "ok": True,
+        "id": found.slug,
+        "ask": row,
+        "summary": f"confirmed {ask_id}: {_ask_line(row)}",
+    }
 
 
 def said(
@@ -1247,9 +1261,16 @@ def said_add(
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
     rows = read_said(found)
-    row = new_said(rows, ref=ref, at=at, readers=readers, claims=claims, rests_on=rests_on or ())
+    row = new_said(
+        rows, ref=ref, at=at, readers=readers, claims=claims, rests_on=rests_on or ()
+    )
     write_said(found, [*rows, row])
-    return {"ok": True, "id": found.slug, "said": row, "summary": f"recorded {row['id']} for {found.slug}: {len(row['claims'])} claim(s) to {', '.join(row['readers'])}"}
+    return {
+        "ok": True,
+        "id": found.slug,
+        "said": row,
+        "summary": f"recorded {row['id']} for {found.slug}: {len(row['claims'])} claim(s) to {', '.join(row['readers'])}",
+    }
 
 
 def said_correct(
@@ -1267,7 +1288,12 @@ def said_correct(
     target = find_row(rows, said_id, "statement")
     correct_said(target, note=note, anchor=anchor)
     write_said(found, rows)
-    return {"ok": True, "id": found.slug, "said": target, "summary": f"{said_id} corrected in {found.slug}"}
+    return {
+        "ok": True,
+        "id": found.slug,
+        "said": target,
+        "summary": f"{said_id} corrected in {found.slug}",
+    }
 
 
 def refresh_due(
