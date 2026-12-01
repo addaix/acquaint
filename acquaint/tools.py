@@ -962,7 +962,9 @@ def todo_preflight(project: str, people: str, *, data_dir: str | None = None) ->
 def _open_threads(entity: Entity, ref: str) -> list[str]:
     try:
         return open_threads_view(read_asks(entity), ref)
-    except AcquaintError:  # a broken ledger must not make the digest unreadable (lint reports it)
+    except (
+        AcquaintError
+    ):  # a broken ledger must not make the digest unreadable (lint reports it)
         return []
 
 
@@ -1254,7 +1256,11 @@ def said(
         for r in chosen
     ]
     scope = found.slug if found else "the store"
-    warning = f"; the register could not be read on {', '.join(unreadable)}" if unreadable else ""
+    warning = (
+        f"; the register could not be read on {', '.join(unreadable)}"
+        if unreadable
+        else ""
+    )
     return {
         "ok": True,
         "id": found.slug if found else None,

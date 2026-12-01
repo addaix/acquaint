@@ -286,7 +286,9 @@ def _ceiling(
         "keep": keep,
         "reader_keys": sorted(readers),
         # a register row is shown only to a named audience that lists everyone who will read it
-        "complete": not unlisted and record.get("complete") is True and record.get("scope") == "named",
+        "complete": not unlisted
+        and record.get("complete") is True
+        and record.get("scope") == "named",
     }
 
 
@@ -446,17 +448,26 @@ def compose_brief(
             "ref": ref,
             "reader_keys": reader_keys,
             "complete": complete,
-            "terms": [t for row in at_write_time["do_not_identify"] for t in row["terms"]],
+            "terms": [
+                t for row in at_write_time["do_not_identify"] for t in row["terms"]
+            ],
         }
         unreadable: list[str] = []
-        register = statements if statements is not None else store_said(store, unreadable=unreadable)
+        register = (
+            statements
+            if statements is not None
+            else store_said(store, unreadable=unreadable)
+        )
         if unreadable:
             warnings.append(
                 f"the statement register could not be read on {', '.join(unreadable)}: what was already said may be incomplete (see `acquaint lint`)"
             )
         said, left_out = within_audience(
-            store, said_to(store, entity, register), context,
-            readers_of=lambda r: r["readers"], project=project_statement,
+            store,
+            said_to(store, entity, register),
+            context,
+            readers_of=lambda r: r["readers"],
+            project=project_statement,
         )
         if left_out:
             at_write_time["withheld"].append({"entity": "statements", "count": left_out})
@@ -525,11 +536,15 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     already_told += [
         f"- said {row['at']} in {row['ref']} ({row['id']}): {'; '.join(row['claims'])}"
         + (f" (rests on {', '.join(row['rests_on'])})" if row["rests_on"] else "")
-        + "".join(f" [corrected {c['recorded']}: {c['note']}]" for c in row["corrections"])
+        + "".join(
+            f" [corrected {c['recorded']}: {c['note']}]" for c in row["corrections"]
+        )
         for row in brief["already_said"]
     ]
     if brief["already_said_older"]:
-        already_told.append(f"- ({brief['already_said_older']} older statement(s) not listed)")
+        already_told.append(
+            f"- ({brief['already_said_older']} older statement(s) not listed)"
+        )
     already_told = already_told or ["Nothing recorded."]
     return [
         (
