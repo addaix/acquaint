@@ -64,7 +64,6 @@ __all__ = [
     "ASKS_FILE",
     "ASK_KINDS",
     "ASK_STATES",
-    "DFLT_LOCK_STALE",
     "DFLT_LOCK_TIMEOUT",
     "DFLT_STALE_DAYS",
     "MAX_CHARS",
@@ -106,6 +105,12 @@ ASK_STATES = ("open", "answered", "declined", "withdrawn", "superseded")
 MAX_WORDS = 25
 MAX_CHARS = 200
 MAX_CLAIMS = 10
+#: ... nor all the claims of one message more than this many words together, nor its
+#: readers and references more than this many, nor a reference longer than this.
+MAX_ROW_WORDS = 120
+MAX_READERS = 30
+MAX_REFS = 10
+MAX_REF_CHARS = 100
 #: The longest a reference, thread name, anchor or reader may be.
 _MAX_FIELD = 200
 #: A row nobody re-checked for this many days is stale (see :func:`ask_problems`).
@@ -149,11 +154,22 @@ def _party(value: Any, what: str) -> str:
     return OPERATOR if text.lower() == OPERATOR else text
 
 
+def _words(text: str) -> int:
+    """Words as a reader counts them: invisible characters (zero-width spaces and joiners) separate, accents and compatibility forms fold."""
+    import unicodedata
+
+    plain = "".join(
+        " " if unicodedata.category(c) == "Cf" else c
+        for c in unicodedata.normalize("NFKC", text)
+    )
+    return len(re.findall(r"\w+", plain))
+
+
 def _gist(value: Any, what: str) -> str:
     text = _short(value, what, limit=MAX_CHARS)
-    if len(text.split()) > MAX_WORDS:
+    if _words(text) > MAX_WORDS:
         raise AcquaintError(
-            f"{what} is {len(text.split())} words: say it in {MAX_WORDS} or fewer "
+            f"{what} is {_words(text)} words: say it in {MAX_WORDS} or fewer "
             "(the register holds gists, never message text; POLICY.md)"
         )
     return text
@@ -198,10 +214,8 @@ def read_said(entity: Entity) -> list[dict]:
     return _read(entity, SAID_FILE, "said")
 
 
-#: How long a writer waits for the file's lock, and after how long a lock left behind by a
-#: crashed writer is broken (a write takes milliseconds).
+#: How long a writer waits for the file's lock (a write takes milliseconds).
 DFLT_LOCK_TIMEOUT = 10.0
-DFLT_LOCK_STALE = 60.0
 _process_locks: dict[tuple, threading.Lock] = {}
 _process_locks_guard = threading.Lock()
 
@@ -212,15 +226,17 @@ def ledger_lock(
     file: str,
     *,
     timeout: float = DFLT_LOCK_TIMEOUT,
-    stale: float = DFLT_LOCK_STALE,
+    stale: float | None = None,
 ) -> Iterator[None]:
     """Hold the exclusive right to change ``file`` (``asks.yaml``, ``said.yaml``) of ``entity``.
 
-    On disk: a lock file beside the data (``.<file>.lock``, created with ``O_EXCL``, so it
-    works across processes and threads on every platform), retried for ``timeout`` seconds
-    and broken when older than ``stale`` seconds. In memory (a ``dict`` store): a process
-    lock. Read, change and write the file inside it, or two writers can pick the same id or
-    lose each other's row (see :func:`update_rows`).
+    On disk: an operating-system lock (``flock``, ``msvcrt.locking`` on Windows) on a
+    hidden file beside the data (``.<file>.lock``), retried for ``timeout`` seconds. The
+    system drops it when its holder ends, whatever the way, so no lock is ever stale and
+    none is ever broken from under a live writer (``stale`` is ignored: kept so callers of
+    the first version still work). In memory (a ``dict`` store): a process lock. Read,
+    change and write the file inside it, or two writers can pick the same id or lose
+    each other's row (see :func:`update_rows`).
     """
     store = entity.store
     if store.root is None:
@@ -238,31 +254,50 @@ def ledger_lock(
             lock.release()
         return
     path = store.root / entity.key / f".{file}.lock"
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-            break
-        except FileExistsError:
-            try:
-                if time.time() - path.stat().st_mtime > stale:
-                    path.unlink()  # a writer that died holding it
-                    continue
-            except FileNotFoundError:
-                continue  # released between our attempt and our look
-            if time.monotonic() > deadline:
-                raise AcquaintError(
-                    f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s); "
-                    f"if no one is, remove {path}"
-                ) from None
-            time.sleep(0.005)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR)  # a persistent file: the lock is on it, not its existence
     try:
-        yield
-    finally:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                _lock_fd(fd)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise AcquaintError(
+                        f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)"
+                    ) from None
+                time.sleep(0.005)
         try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+            yield
+        finally:
+            _unlock_fd(fd)
+    finally:
+        os.close(fd)
+
+
+def _lock_fd(fd: int) -> None:
+    """Take the exclusive advisory lock on an open file, without blocking (``OSError`` when held)."""
+    try:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except ImportError:  # Windows
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+
+def _unlock_fd(fd: int) -> None:
+    try:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    except ImportError:  # Windows
+        import msvcrt
+
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 
 
 def _write_text(entity: Entity, file: str, text: str) -> None:
@@ -273,8 +308,12 @@ def _write_text(entity: Entity, file: str, text: str) -> None:
         return
     path = store.root / entity.key / file
     temporary = path.with_name(f".{file}.{os.getpid()}.{threading.get_ident()}.tmp")
-    temporary.write_text(text, encoding="utf-8", newline="\n")
-    os.replace(temporary, path)
+    try:
+        temporary.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(temporary, path)
+    finally:  # a failed rename (a file held open on Windows) must not leave the copy behind
+        if temporary.exists():
+            temporary.unlink()
 
 
 def write_asks(entity: Entity, rows: Sequence[dict]) -> None:
@@ -567,6 +606,20 @@ def new_said(
         raise AcquaintError(
             f"{len(claims)} claims: {MAX_CLAIMS} at most per message (gists, not the message)"
         )
+    rests_on = [r for r in rests_on if str(r).strip()]
+    if len(readers) > MAX_READERS or len(rests_on) > MAX_REFS:
+        raise AcquaintError(
+            f"at most {MAX_READERS} readers and {MAX_REFS} rests-on references per message (references, not the message)"
+        )
+    if sum(_words(c) for c in claims) > MAX_ROW_WORDS:
+        raise AcquaintError(
+            f"more than {MAX_ROW_WORDS} words of claims in all: a gist of the message, not the message"
+        )
+    for ref_text in rests_on:  # a reference is a token (a record, an issue, a report id), not prose
+        if len(str(ref_text).split()) > 1 or len(str(ref_text)) > MAX_REF_CHARS:
+            raise AcquaintError(
+                f"a rests-on reference is one word of at most {MAX_REF_CHARS} characters (issue:owner/repo#4), not {str(ref_text)[:30]!r}..."
+            )
     return {
         "id": _next_id(rows, "s"),
         "ref": _short(ref, "ref"),
@@ -648,6 +701,8 @@ def _handle_form(handle: str) -> tuple[str | None, str]:
 def _identity_index(store: Any, cache: dict) -> dict:
     """``{(platform, handle): record key}`` for every handle exactly one record owns: built once per ``cache``, not once per reader."""
     if "\0index" not in cache:
+        from acquaint.lookup import USABLE_STATUSES, _status as _identity_status
+
         seen: dict[tuple, set] = {}
         for key in store:
             try:
@@ -655,6 +710,8 @@ def _identity_index(store: Any, cache: dict) -> dict:
             except Exception:  # one unreadable record must not hide the others
                 continue
             for identity in identities:
+                if _identity_status(identity) not in USABLE_STATUSES:
+                    continue  # a former address is not the person: whoever has it now is not them
                 platform = str(identity.get("platform", "")).lower()
                 seen.setdefault(
                     (
@@ -793,7 +850,9 @@ def within_audience(
     )
     shown = []
     for row in rows:
-        keys = row.get("reader_keys")
+        # the keys that :func:`store_said` computed (marked by ``stored_on``) are trusted;
+        # a row never vouches for its own readers, so any other row is resolved here
+        keys = row.get("reader_keys") if "stored_on" in row else None
         if keys is None:
             keys = [_resolve(store, r, cache) for r in readers_of(row) if r != OPERATOR]
         told = {k for k in keys if k is not None}
@@ -801,6 +860,10 @@ def within_audience(
             bool(context.get("complete")) and bool(audience) and audience <= told
         )
         view = project(row)
+        if "readers" in view and len(keys) == len(view["readers"]):
+            # the drafter learns who was told only among the people it writes for: another
+            # reader (a Bcc, someone with no record) is not named
+            view["readers"] = [r for r, k in zip(view["readers"], keys) if k in audience]
         flat = [
             v
             for value in view.values()
@@ -824,7 +887,9 @@ def project_statement(row: Mapping) -> dict:
         "ref": row["ref"],
         "readers": list(row["readers"]),
         "claims": list(row["claims"]),
-        "rests_on": list(row.get("rests_on", [])),
+        # what a message rests on may be private provenance a reader of the draft never saw:
+        # the drafter learns only that it rests on something (the operator has the refs)
+        "rests_on_count": len(row.get("rests_on", [])),
         "corrections": [
             {"recorded": str(c.get("recorded", "")), "note": str(c.get("note", ""))}
             for c in row.get("corrections", [])
@@ -936,8 +1001,9 @@ def ask_problems(
         history = row.get("history") or []
         last = (history[-1].get("anchor") if history else None) or row["at"]
         days = age_days(last)
-        if days is None:
-            days = age_days(history[-1].get("recorded") if history else None)
+        if days is None:  # a permalink anchor has no time: the day it was recorded stands in
+            recorded = history[-1].get("recorded") if history else None
+            days = age_days(f"{str(recorded)[:10]}T00:00:00+00:00") if recorded else None
         if days is not None and days > stale_days:
             add(
                 "warning",

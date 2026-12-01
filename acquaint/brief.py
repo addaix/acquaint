@@ -286,9 +286,11 @@ def _ceiling(
         "keep": keep,
         "reader_keys": sorted(readers),
         # a register row is shown only to a named audience that lists everyone who will read it
+        # (and nobody can join later and read the history: any widening makes it open-ended)
         "complete": not unlisted
         and record.get("complete") is True
-        and record.get("scope") == "named",
+        and record.get("scope") == "named"
+        and not record.get("widening"),
     }
 
 
@@ -535,7 +537,7 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
     ]
     already_told += [
         f"- said {row['at']} in {row['ref']} ({row['id']}): {'; '.join(row['claims'])}"
-        + (f" (rests on {', '.join(row['rests_on'])})" if row["rests_on"] else "")
+        + (f" (rests on {row['rests_on_count']} reference(s))" if row["rests_on_count"] else "")
         + "".join(
             f" [corrected {c['recorded']}: {c['note']}]" for c in row["corrections"]
         )

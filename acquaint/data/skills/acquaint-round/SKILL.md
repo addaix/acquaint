@@ -49,7 +49,7 @@ It returns the brief (held to the audience's ceiling), the thread in full, the c
 
 ## 5. Draft
 
-Use **acquaint-write** with the pack. The draft carries, above the text, a short "read" note:
+Draft in a **fresh agent** (a subagent with no memory of steps 1 to 3) that is handed only the brief and the pack of this one conversation, and **acquaint-write**. The context that swept every conversation and listed the whole ledger already holds what the pack withheld from this audience (private messages, asks of other conversations): a draft written there can restate it, and the pack's filtering protects nothing. Never draft in the context that ran steps 1 to 3. The draft carries, above the text, a short "read" note:
 
 - what was read (conversation, the last message seen: copy it from the pack's `last_seen`);
 - for each claim, and for each ask that changes what the reader does: what it rests on, and whether that is **measured**, **inferred**, or **relayed** from another agent. An ask resting on something inferred or relayed is written as a hypothesis ("I think", "can you check"), not as a finding.
