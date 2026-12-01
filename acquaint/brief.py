@@ -234,7 +234,9 @@ def _audience_record(
             ]
             if extra:
                 record = {**record, "readers": [*(record.get("readers") or []), *extra]}
-                if record.get("scope") == "operator":  # no longer the operator alone: judge by the readers named
+                if (
+                    record.get("scope") == "operator"
+                ):  # no longer the operator alone: judge by the readers named
                     record = {**record, "scope": "named", "complete": True}
         return record, words, []
     try:
@@ -375,7 +377,9 @@ def _ceiling(
         # and no record or seal could not be read (nothing then shows the record to be cleared)
         "record_open": not (
             (answer["entities"].get(entity.ref) or {}).get("not_cleared", True)
-            or (answer["entities"].get(entity.ref) or {}).get("above_unlisted_readers", True)
+            or (answer["entities"].get(entity.ref) or {}).get(
+                "above_unlisted_readers", True
+            )
             or answer["gaps"]["unreadable"]
             or answer["gaps"]["unresolved_seals"]
         ),

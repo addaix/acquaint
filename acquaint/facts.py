@@ -317,7 +317,8 @@ def brief_lines(
         readable.items(),
         key=lambda item: (
             not item[0].startswith("name."),
-            item[1].get("label") != "clear",  # clear facts first: a budget that bites drops green ones
+            item[1].get("label")
+            != "clear",  # clear facts first: a budget that bites drops green ones
             item[0],
         ),
     )
