@@ -42,8 +42,12 @@ dropped from the file.
 
 from __future__ import annotations
 
+import os
 import re
-from collections.abc import Callable, Mapping, Sequence
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any, NoReturn
 
@@ -60,6 +64,8 @@ __all__ = [
     "ASKS_FILE",
     "ASK_KINDS",
     "ASK_STATES",
+    "DFLT_LOCK_STALE",
+    "DFLT_LOCK_TIMEOUT",
     "DFLT_STALE_DAYS",
     "MAX_CHARS",
     "MAX_CLAIMS",
@@ -70,6 +76,7 @@ __all__ = [
     "confirm_ask",
     "correct_said",
     "find_row",
+    "ledger_lock",
     "list_asks",
     "list_said",
     "mentions",
@@ -83,6 +90,7 @@ __all__ = [
     "said_to",
     "settle_ask",
     "store_said",
+    "update_rows",
     "within_audience",
     "write_asks",
     "write_said",
@@ -190,12 +198,102 @@ def read_said(entity: Entity) -> list[dict]:
     return _read(entity, SAID_FILE, "said")
 
 
+#: How long a writer waits for the file's lock, and after how long a lock left behind by a
+#: crashed writer is broken (a write takes milliseconds).
+DFLT_LOCK_TIMEOUT = 10.0
+DFLT_LOCK_STALE = 60.0
+_process_locks: dict[tuple, threading.Lock] = {}
+_process_locks_guard = threading.Lock()
+
+
+@contextmanager
+def ledger_lock(
+    entity: Entity,
+    file: str,
+    *,
+    timeout: float = DFLT_LOCK_TIMEOUT,
+    stale: float = DFLT_LOCK_STALE,
+) -> Iterator[None]:
+    """Hold the exclusive right to change ``file`` (``asks.yaml``, ``said.yaml``) of ``entity``.
+
+    On disk: a lock file beside the data (``.<file>.lock``, created with ``O_EXCL``, so it
+    works across processes and threads on every platform), retried for ``timeout`` seconds
+    and broken when older than ``stale`` seconds. In memory (a ``dict`` store): a process
+    lock. Read, change and write the file inside it, or two writers can pick the same id or
+    lose each other's row (see :func:`update_rows`).
+    """
+    store = entity.store
+    if store.root is None:
+        with _process_locks_guard:
+            lock = _process_locks.setdefault((id(store.files), entity.key, file), threading.Lock())
+        if not lock.acquire(timeout=timeout):
+            raise AcquaintError(f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)")
+        try:
+            yield
+        finally:
+            lock.release()
+        return
+    path = store.root / entity.key / f".{file}.lock"
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - path.stat().st_mtime > stale:
+                    path.unlink()  # a writer that died holding it
+                    continue
+            except FileNotFoundError:
+                continue  # released between our attempt and our look
+            if time.monotonic() > deadline:
+                raise AcquaintError(
+                    f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s); "
+                    f"if no one is, remove {path}"
+                ) from None
+            time.sleep(0.005)
+    try:
+        yield
+    finally:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _write_text(entity: Entity, file: str, text: str) -> None:
+    """Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it."""
+    store = entity.store
+    if store.root is None:
+        entity[file] = text
+        return
+    path = store.root / entity.key / file
+    temporary = path.with_name(f".{file}.{os.getpid()}.{threading.get_ident()}.tmp")
+    temporary.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(temporary, path)
+
+
 def write_asks(entity: Entity, rows: Sequence[dict]) -> None:
-    entity[ASKS_FILE] = dump_yaml({"asks": list(rows)})
+    _write_text(entity, ASKS_FILE, dump_yaml({"asks": list(rows)}))
 
 
 def write_said(entity: Entity, rows: Sequence[dict]) -> None:
-    entity[SAID_FILE] = dump_yaml({"said": list(rows)})
+    _write_text(entity, SAID_FILE, dump_yaml({"said": list(rows)}))
+
+
+def update_rows(entity: Entity, file: str, change: Callable[[list[dict]], tuple[list[dict], Any]]) -> Any:
+    """Change ``file`` (``asks.yaml`` or ``said.yaml``) of ``entity`` safely against other writers.
+
+    Under :func:`ledger_lock`, the rows are read, ``change(rows)`` returns ``(new_rows,
+    result)`` (pick ids from ``rows`` inside it: they are current), the rows are written
+    whole, and ``result`` is returned. Nothing is written when ``change`` raises.
+    """
+    reader, writer = (read_asks, write_asks) if file == ASKS_FILE else (read_said, write_said)
+    with ledger_lock(entity, file):
+        rows = reader(entity)
+        new_rows, result = change(rows)
+        writer(entity, new_rows)
+    return result
 
 
 def _next_id(rows: Sequence[dict], prefix: str) -> str:

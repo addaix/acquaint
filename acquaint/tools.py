@@ -24,6 +24,8 @@ from typing import Any
 from acquaint import meta as _meta
 from acquaint import sync as _sync
 from acquaint.asks import (
+    ASKS_FILE,
+    SAID_FILE,
     confirm_ask,
     correct_said,
     find_row,
@@ -37,8 +39,7 @@ from acquaint.asks import (
     said_to,
     settle_ask,
     store_said,
-    write_asks,
-    write_said,
+    update_rows,
 )
 from acquaint.brief import compose_brief
 from acquaint.deslop import lint_text, recipient_card
@@ -1112,9 +1113,13 @@ def digest_append(
 # --------------------------------------------------------- asks ledger, statements
 
 
-def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
+def _ledger_entity(entity: str, data_dir: str | None) -> Entity:
     store = _store(data_dir)
-    found = Entity(store, find_entity(store, entity))
+    return Entity(store, find_entity(store, entity))
+
+
+def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
+    found = _ledger_entity(entity, data_dir)
     return found, read_asks(found)
 
 
@@ -1163,20 +1168,24 @@ def ask_add(
     data_dir: str | None = None,
 ) -> dict:
     """Add an open row to the asks ledger: ``ask`` (25 words or fewer, a gist, never message text) made by ``sender`` to ``to`` ("me" is the operator) in conversation ``ref`` at ``at`` (the message time, ISO 8601 with its offset). ``kind`` is request, question, offer or promise and decides who holds the next move (``next_move`` overrides it); ``thread`` ties rows of one exchange across conversations. The row is a proposal until ``ask_confirm``, unless ``confirmed`` is set: pass it only when you have read the message yourself, as the round that owns the ledger."""
-    found, rows = _ledger(entity, data_dir)
-    row = new_ask(
-        rows,
-        sender=sender,
-        to=to,
-        ref=ref,
-        at=at,
-        ask=ask,
-        kind=kind,
-        next_move=next_move,
-        thread=thread,
-        proposed=not confirmed,
-    )
-    write_asks(found, [*rows, row])
+    found = _ledger_entity(entity, data_dir)
+
+    def add(rows):  # the id is picked from the rows as they are under the lock
+        made = new_ask(
+            rows,
+            sender=sender,
+            to=to,
+            ref=ref,
+            at=at,
+            ask=ask,
+            kind=kind,
+            next_move=next_move,
+            thread=thread,
+            proposed=not confirmed,
+        )
+        return [*rows, made], made
+
+    row = update_rows(found, ASKS_FILE, add)
     return {
         "ok": True,
         "id": found.slug,
@@ -1197,17 +1206,21 @@ def ask_settle(
     data_dir: str | None = None,
 ) -> dict:
     """Change a row's state (open, answered, declined, withdrawn, superseded) with the anchor of the message that shows it (an ISO time or a permalink); refused without an anchor, and on a proposal. ``superseded`` needs ``replaced_by``, the id of the row that replaces it. ``state=open`` records a re-check, or reopens a settled row (it then waits on whoever its kind says; ``next_move`` overrides). The old state stays in the row's history."""
-    found, rows = _ledger(entity, data_dir)
-    row = settle_ask(
-        find_row(rows, ask_id),
-        state=state,
-        anchor=anchor,
-        rows=rows,
-        next_move=next_move,
-        note=note,
-        replaced_by=replaced_by,
-    )
-    write_asks(found, rows)
+    found = _ledger_entity(entity, data_dir)
+
+    def settle(rows):
+        changed = settle_ask(
+            find_row(rows, ask_id),
+            state=state,
+            anchor=anchor,
+            rows=rows,
+            next_move=next_move,
+            note=note,
+            replaced_by=replaced_by,
+        )
+        return rows, changed
+
+    row = update_rows(found, ASKS_FILE, settle)
     return {
         "ok": True,
         "id": found.slug,
@@ -1220,9 +1233,12 @@ def ask_confirm(
     entity: str, ask_id: str, *, anchor: str, data_dir: str | None = None
 ) -> dict:
     """Confirm an agent's proposed row after reading the message it came from (``anchor``: that message's time or permalink)."""
-    found, rows = _ledger(entity, data_dir)
-    row = confirm_ask(find_row(rows, ask_id), anchor=anchor)
-    write_asks(found, rows)
+    found = _ledger_entity(entity, data_dir)
+    row = update_rows(
+        found,
+        ASKS_FILE,
+        lambda rows: (rows, confirm_ask(find_row(rows, ask_id), anchor=anchor)),
+    )
     return {
         "ok": True,
         "id": found.slug,
@@ -1284,11 +1300,14 @@ def said_add(
     """Record a message the operator sent, on the record ``entity`` (by convention the operator's own, ``self``: one register for every conversation, found again by its readers): the conversation ``ref``, the time ``at`` (ISO 8601), its ``readers``, the asks and claims it made (up to 10 gists of 25 words or fewer, never the message text) and what the message rests on (``rests_on``: a decision record, an issue, a report, a measurement)."""
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
-    rows = read_said(found)
-    row = new_said(
-        rows, ref=ref, at=at, readers=readers, claims=claims, rests_on=rests_on or ()
-    )
-    write_said(found, [*rows, row])
+
+    def add(rows):
+        made = new_said(
+            rows, ref=ref, at=at, readers=readers, claims=claims, rests_on=rests_on or ()
+        )
+        return [*rows, made], made
+
+    row = update_rows(found, SAID_FILE, add)
     return {
         "ok": True,
         "id": found.slug,
@@ -1311,10 +1330,14 @@ def said_correct(
         holder, _, said_id = said_id.rpartition("#")
         entity = holder
     found = Entity(store, find_entity(store, entity))
-    rows = read_said(found)
-    target = find_row(rows, said_id, "statement")
-    correct_said(target, note=note, anchor=anchor)
-    write_said(found, rows)
+    target = update_rows(
+        found,
+        SAID_FILE,
+        lambda rows: (
+            rows,
+            correct_said(find_row(rows, said_id, "statement"), note=note, anchor=anchor),
+        ),
+    )
     return {
         "ok": True,
         "id": found.slug,
