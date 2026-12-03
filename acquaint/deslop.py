@@ -163,6 +163,14 @@ def _finding(
     }
 
 
+
+def _whole_phrase(phrase: str) -> str:
+    """A pattern for `phrase` as whole words: "aga" must not match inside "against"."""
+    left = r"(?<!\w)" if re.match(r"\w", phrase) else ""
+    right = r"(?!\w)" if re.search(r"\w$", phrase) else ""
+    return left + re.escape(phrase) + right
+
+
 def lint_text(
     text: str,
     *,
@@ -211,7 +219,7 @@ def lint_text(
             )
 
     for phrase in blocklist:
-        for m in re.finditer(re.escape(phrase), text, re.I):
+        for m in re.finditer(_whole_phrase(phrase), text, re.I):
             findings.append(
                 _finding(
                     "recipient-blocklist",

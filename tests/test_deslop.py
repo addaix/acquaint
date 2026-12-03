@@ -134,3 +134,12 @@ def test_the_catalogue_is_a_seam():
 def test_an_unknown_explicit_tolerance_is_an_error():
     with pytest.raises(ValueError, match="tolerance"):
         lint_text("hello", tolerance="indifferent")
+
+
+def test_recipient_blocklist_matches_whole_words_only():
+    result = lint_text("Resolving against the base works.", tolerance="averse", blocklist=["aga"])
+    assert _enforced(result) == []
+    result = lint_text("aga, sounds good", tolerance="averse", blocklist=["aga"])
+    assert _enforced(result) == ["recipient-blocklist"]
+    result = lint_text("We must prikrutit' it.", tolerance="averse", blocklist=["prikrutit'"])
+    assert _enforced(result) == ["recipient-blocklist"]
