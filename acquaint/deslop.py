@@ -163,7 +163,6 @@ def _finding(
     }
 
 
-
 def _whole_phrase(phrase: str) -> str:
     """A pattern for `phrase` as whole words: "aga" must not match inside "against"."""
     left = r"(?<!\w)" if re.match(r"\w", phrase) else ""
