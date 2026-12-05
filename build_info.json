@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T07:25:29Z",
+  "built_at": "2026-12-05T16:57:59Z",
   "package": {
     "name": "acquaint",
-    "version": "0.0.52",
+    "version": "0.0.53",
     "display_name": "acquaint",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "fa278df204bd5210efd828e700b5804f4f717df1",
-    "short_commit": "fa278df",
+    "commit": "572c8d331d06084c1957fb1768370d58626e2389",
+    "short_commit": "572c8d3",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/acquaint",
-    "commit_url": "https://github.com/addaix/acquaint/commit/fa278df204bd5210efd828e700b5804f4f717df1",
+    "commit_url": "https://github.com/addaix/acquaint/commit/572c8d331d06084c1957fb1768370d58626e2389",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/acquaint",
-    "sha": "fa278df204bd5210efd828e700b5804f4f717df1",
+    "sha": "eff07c7f1ccb36e88c986a0b002bd4138bdb2054",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47493754102",
-    "run_url": "https://github.com/addaix/acquaint/actions/runs/47493754102",
+    "run_id": "47544762080",
+    "run_url": "https://github.com/addaix/acquaint/actions/runs/47544762080",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.52",
+    "latest": "0.0.53",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout fa278df204bd5210efd828e700b5804f4f717df1\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout 572c8d331d06084c1957fb1768370d58626e2389\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
