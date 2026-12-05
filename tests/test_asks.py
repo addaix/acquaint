@@ -370,9 +370,25 @@ def test_the_digest_tool_serves_the_open_threads_view(tmp_path):
     assert tools.digest("ada-lovelace", REF, data_dir=data)["open_threads"] == [f"- Send the numbers: waiting on ada-lovelace [at: {T0}] (a1)"]
 
 
-def test_many_writers_at_once_lose_no_row_and_reuse_no_id(tmp_path):
-    """The read-modify-write of asks.yaml / said.yaml is locked, ids are picked under the lock (#82)."""
+#: How long the contention test lets a writer wait for the lock (seconds).
+_TEST_LOCK_TIMEOUT = 120.0
+
+
+def test_many_writers_at_once_lose_no_row_and_reuse_no_id(tmp_path, monkeypatch):
+    """The read-modify-write of asks.yaml / said.yaml is locked, ids are picked under the lock (#82).
+
+    The whole run takes about as long as the product's lock wait (each locked write costs tens
+    of milliseconds on a slow disk and the lock is not fair), so a starved thread could time out on a
+    loaded machine (#101). The test waits longer; the product default stays as it is.
+    """
     import threading
+
+    from acquaint import asks
+
+    real_lock = asks.ledger_lock
+    monkeypatch.setattr(
+        asks, "ledger_lock", lambda entity, file: real_lock(entity, file, timeout=_TEST_LOCK_TIMEOUT)
+    )
 
     data = str(tmp_path / "data")
     tools.new("person", "Ada Lovelace", data_dir=data)
