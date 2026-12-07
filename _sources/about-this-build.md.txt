@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-05 18:17 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/d6df2967a7be6fa1879a6e92523cb6059af96594"><code>d6df296</code></a> on branch <code>main</code>, for **acquaint 0.0.55** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 09:14 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/9a4a2ab1ffa1229bc4521568c548d52d259a0e6f"><code>9a4a2ab</code></a> on branch <code>main</code>, for **acquaint 0.0.56** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/acquaint/commit/d6df2967a7be6fa1879a6e92523cb6059af96594"><code>d6df2967a7be6fa1879a6e92523cb6059af96594</code></a> |
+| Commit | <a href="https://github.com/addaix/acquaint/commit/9a4a2ab1ffa1229bc4521568c548d52d259a0e6f"><code>9a4a2ab1ffa1229bc4521568c548d52d259a0e6f</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/acquaint</code> |
-| Run | <a href="https://github.com/addaix/acquaint/actions/runs/47552527803">47552527803</a> |
+| Run | <a href="https://github.com/addaix/acquaint/actions/runs/47787492270">47787492270</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>d6df2967a7be6fa1879a6e92523cb6059af96594</code> (in the history of the built commit) |
+| Event commit | <code>9a4a2ab1ffa1229bc4521568c548d52d259a0e6f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.55/">0.0.55</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.56/">0.0.56</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout d6df2967a7be6fa1879a6e92523cb6059af96594
+git checkout 9a4a2ab1ffa1229bc4521568c548d52d259a0e6f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
