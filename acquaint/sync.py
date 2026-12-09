@@ -636,6 +636,28 @@ def _record_folders(root: Path, run: Runner, folders: Sequence[str]) -> list[str
     return checked
 
 
+def _unpaired_deletions(
+    root: Path, run: Runner, entities: Sequence[str], changed: Sequence[str]
+) -> list[str]:
+    """Record folders deleted in the working tree, outside ``entities``, beside a new record folder inside them: a rename pushed by its new id alone would leave the old folder's deletion behind."""
+    new = [
+        e
+        for e in entities
+        if (root / e).exists() and not _lines(root, run, "ls-files", "--", e)
+    ]
+    if not new:
+        return []
+    kinds = {e.split("/")[0] for e in new}
+    gone = {
+        folder
+        for p in _changed_paths(root, run)
+        if (folder := _entity_of(p)) and folder.split("/")[0] in kinds
+        and folder not in entities
+        and not (root / folder).exists()
+    }
+    return sorted(gone)
+
+
 def _plan(
     root: Path, run: Runner, entities: Sequence[str], message: str | None
 ) -> dict[str, Any]:
@@ -651,6 +673,12 @@ def _plan(
             for p in changed
             if p.startswith(inside) or (carries_store_files and p in STORE_FILES)
         ]
+    paired = _unpaired_deletions(root, run, entities, changed) if entities else []
+    if paired:
+        raise AcquaintError(
+            f"{', '.join(entities)} is a new record folder while {', '.join(paired)} was deleted: "
+            f"if this is a rename, push both ids (`push {' '.join([*entities, *paired])}`) so the old folder's deletion goes with the new one"
+        )
     touched = sorted({e for e in map(_entity_of, changed) if e})
     unnamed = [e for e in touched if message and not _is_named(e, message)]
     return {
@@ -658,6 +686,15 @@ def _plan(
         "entities": touched,
         "unnamed": [] if entities else unnamed,
     }
+
+
+def _staged(root: Path, run: Runner, paths: Sequence[str]) -> list[str]:
+    """Those of ``paths`` the index now differs from ``HEAD`` in: a file added and then deleted in scope is no longer one (``git commit --only`` refuses a path git does not know)."""
+    done = run(["git", "diff", "--cached", "--no-renames", "--name-only", "-z"], cwd=root)
+    if done.returncode != 0:
+        raise AcquaintError(f"git diff --cached failed: {(done.stderr or '').strip()}")
+    staged = {p for p in (done.stdout or "").split("\0") if p}
+    return [p for p in paths if p in staged]
 
 
 def _commit(
@@ -675,6 +712,10 @@ def _commit(
     listed = ", ".join(e.rsplit("/", 1)[-1] for e in touched) or f"{len(changed)} files"
     only = ["--", *changed] if scoped else []
     _ok(run, ["git", "--literal-pathspecs", "add", "-A", *only], cwd=root, what="git add")
+    if scoped:
+        only = ["--", *_staged(root, run, changed)]
+        if len(only) == 1:  # every path in scope cancelled out (added, then deleted)
+            return
     _ok(
         run,
         [
