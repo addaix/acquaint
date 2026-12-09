@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T09:14:02Z",
+  "built_at": "2026-12-09T23:08:57Z",
   "package": {
     "name": "acquaint",
-    "version": "0.0.56",
+    "version": "0.0.57",
     "display_name": "acquaint",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "9a4a2ab1ffa1229bc4521568c548d52d259a0e6f",
-    "short_commit": "9a4a2ab",
+    "commit": "87a248271227d4c2dc6e73f9013504415ef1a707",
+    "short_commit": "87a2482",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/acquaint",
-    "commit_url": "https://github.com/addaix/acquaint/commit/9a4a2ab1ffa1229bc4521568c548d52d259a0e6f",
+    "commit_url": "https://github.com/addaix/acquaint/commit/87a248271227d4c2dc6e73f9013504415ef1a707",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/acquaint",
-    "sha": "9a4a2ab1ffa1229bc4521568c548d52d259a0e6f",
+    "sha": "87a248271227d4c2dc6e73f9013504415ef1a707",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47787492270",
-    "run_url": "https://github.com/addaix/acquaint/actions/runs/47787492270",
+    "run_id": "48427123511",
+    "run_url": "https://github.com/addaix/acquaint/actions/runs/48427123511",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.56",
-    "relation": "same",
+    "latest": "0.0.58",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout 9a4a2ab1ffa1229bc4521568c548d52d259a0e6f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout 87a248271227d4c2dc6e73f9013504415ef1a707\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.57) is behind the latest release on PyPI (0.0.58): `pip install acquaint` gives newer code than these docs describe."
+    ]
   }
 }
