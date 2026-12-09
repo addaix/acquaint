@@ -573,3 +573,20 @@ def test_reach_says_which_rule_placed_a_channel_and_which_stated_its_address(tmp
     assert asked["address"] == "github:example/asks" and asked["address_when"] == {"purpose": "ask"}
     general = tools.reach("ada-lovelace", data_dir=data)["channels"][0]
     assert general["address"] == "github:ada" and general["address_when"] is None
+
+
+def test_reach_when_and_address_when_can_differ_and_a_general_rule_is_none(tmp_path):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.remember("ada-lovelace", "github:ada", kind="identity", source="operator", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules(
+            {"when": {}, "do": {"channel": "github"}, "set_by": "self", "source": "operator"},
+            {"when": {"purpose": "ask"}, "do": {"channel": "github", "address": "github:example/asks"}, "set_by": "operator", "source": "operator"},
+        ),
+        encoding="utf-8",
+    )
+    channel = tools.reach("ada-lovelace", purpose="ask", data_dir=data)["channels"][0]
+    assert channel["address"] == "github:example/asks"
+    assert channel["when"] is None, "the self rule that placed it is general: {} reads as None, never {}"
+    assert channel["address_when"] == {"purpose": "ask"}

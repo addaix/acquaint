@@ -564,7 +564,7 @@ def reach_channels(
             held = stated_addresses.get(channel)
             if held is None:
                 stated_addresses[channel] = _Stated(
-                    stated, origin, _rule_label(rule), rank, when=rule.get("when")
+                    stated, origin, _rule_label(rule), rank, when=rule.get("when") or None
                 )
             elif held.address != stated:
                 stated_addresses[channel] = replace(held, contested=True)
@@ -622,7 +622,7 @@ def reach_channels(
                     "instruction": instruction,
                     "rule_from": origin,
                     "source": rule.get("source"),
-                    "when": rule.get("when"),
+                    "when": rule.get("when") or None,
                     "address_when": address_when,
                 }
             )
