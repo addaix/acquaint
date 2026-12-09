@@ -431,7 +431,7 @@ def reach(
     topic: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. ``outcome`` is ``reachable``, ``no_address`` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or ``no_channel``. Each channel's ``address_kind`` is ``stated``, ``identity`` (the person's handle, which a conversation-addressed channel does not take) or ``None``."""
+    """Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. ``outcome`` is ``reachable``, ``no_address`` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or ``no_channel``. Each channel's ``address_kind`` is ``stated``, ``identity`` (the person's handle, which a conversation-addressed channel does not take) or ``None``. ``when`` is the ``when`` of the rule that placed the channel and ``address_when`` that of the rule that stated its address, so a caller can tell the address a rule gives for one purpose (``{purpose: ask}``) from how to write to the person in any context (``None``)."""
     store = _store(data_dir)
     key = find_entity(store, person)
     defaults = (

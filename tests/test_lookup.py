@@ -255,6 +255,7 @@ def test_reach_returns_the_address_a_rule_states(tmp_path):
     assert channel["address"] == "github:example/heron", "the rule's address, not the github:ada handle"
     assert channel["address_kind"] == "stated"
     assert channel["note"] is None
+    assert channel["when"] == {"project": "heron"} and channel["address_when"] == {"project": "heron"}
 
     # Without the rule's context the identity is all there is, and it is marked as derived.
     derived = tools.reach("ada-lovelace", data_dir=data)
@@ -554,3 +555,38 @@ def test_reach_prefers_the_named_projects_channel_choice(tmp_path):
     )
     assert tools.reach("ada-lovelace", project="heron", data_dir=data)["channels"][0]["channel"] == "github"
     assert tools.reach("ada-lovelace", project="ibis", data_dir=data)["channels"][0]["channel"] == "email"
+
+
+def test_reach_says_which_rule_placed_a_channel_and_which_stated_its_address(tmp_path):
+    """Issue #106: an address stated for `purpose: ask` is told apart from how to write to the person in general, in one call."""
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.remember("ada-lovelace", "github:ada", kind="identity", source="operator", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules(
+            {"when": {"purpose": "ask"}, "do": {"channel": "github", "address": "github:example/asks"}, "set_by": "operator", "source": "operator"},
+            {"when": {}, "do": {"channel": "github"}, "set_by": "operator", "source": "operator"},
+        ),
+        encoding="utf-8",
+    )
+    asked = tools.reach("ada-lovelace", purpose="ask", data_dir=data)["channels"][0]
+    assert asked["address"] == "github:example/asks" and asked["address_when"] == {"purpose": "ask"}
+    general = tools.reach("ada-lovelace", data_dir=data)["channels"][0]
+    assert general["address"] == "github:ada" and general["address_when"] is None
+
+
+def test_reach_when_and_address_when_can_differ_and_a_general_rule_is_none(tmp_path):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.remember("ada-lovelace", "github:ada", kind="identity", source="operator", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules(
+            {"when": {}, "do": {"channel": "github"}, "set_by": "self", "source": "operator"},
+            {"when": {"purpose": "ask"}, "do": {"channel": "github", "address": "github:example/asks"}, "set_by": "operator", "source": "operator"},
+        ),
+        encoding="utf-8",
+    )
+    channel = tools.reach("ada-lovelace", purpose="ask", data_dir=data)["channels"][0]
+    assert channel["address"] == "github:example/asks"
+    assert channel["when"] is None, "the self rule that placed it is general: {} reads as None, never {}"
+    assert channel["address_when"] == {"purpose": "ask"}
