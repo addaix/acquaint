@@ -418,6 +418,7 @@ class _Stated:
     label: str
     rank: int
     contested: bool = False
+    when: Any = None
 
 
 def _rule_label(rule: dict) -> str:
@@ -501,6 +502,11 @@ def reach_channels(
     rule that names a channel without stating an address expresses no opinion about where
     that channel goes, so it does not bury an address a lower-placed rule states; the note
     says which rule file the address came from when the two differ.
+
+    ``when`` is the ``when`` of the rule that placed the channel and ``address_when`` that
+    of the rule that stated its address (``None``: a rule with no ``when``, or no rule), so
+    one call tells "where this person's asks live" (a rule for ``purpose: ask``) from "how
+    to write to them" (a rule for any context).
     """
     context = {k: str(v) for k, v in context.items() if v}
     entity = store[key]
@@ -558,7 +564,7 @@ def reach_channels(
             held = stated_addresses.get(channel)
             if held is None:
                 stated_addresses[channel] = _Stated(
-                    stated, origin, _rule_label(rule), rank
+                    stated, origin, _rule_label(rule), rank, when=rule.get("when")
                 )
             elif held.address != stated:
                 stated_addresses[channel] = replace(held, contested=True)
@@ -589,8 +595,10 @@ def reach_channels(
                 continue
             seen.add(label)
             stated = stated_addresses.get(channel) if channel else None
+            address_when = None
             if stated is not None:
                 address, note, kind = stated.address, None, "stated"
+                address_when = stated.when
                 # The address may come from a different rule than the channel choice, and
                 # more than one rule may state one. Neither is silent.
                 if stated.rank != rank:
@@ -614,6 +622,8 @@ def reach_channels(
                     "instruction": instruction,
                     "rule_from": origin,
                     "source": rule.get("source"),
+                    "when": rule.get("when"),
+                    "address_when": address_when,
                 }
             )
     # The identities are the fallback when no rule *named a channel* — not merely when
@@ -630,6 +640,8 @@ def reach_channels(
                 "instruction": "no rule matched; usable identities in the order listed",
                 "rule_from": f"{key}/identities.yaml",
                 "source": identity.get("source"),
+                "when": None,
+                "address_when": None,
             }
             for identity in _usable_identities(entity)
         ]
