@@ -122,6 +122,11 @@ rule that names a channel without stating an address expresses no opinion about 
 that channel goes, so it does not bury an address a lower-placed rule states; the note
 says which rule file the address came from when the two differ.
 
+`when` is the `when` of the rule that placed the channel and `address_when` that
+of the rule that stated its address (`None`: a rule with no `when`, or no rule), so
+one call tells “where this person’s asks live” (a rule for `purpose: ask`) from “how
+to write to them” (a rule for any context).
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 

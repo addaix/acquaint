@@ -579,7 +579,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="431">    <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="432">    <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="433"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="434"><span class="w">    </span><span class="sd">"""Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. ``outcome`` is ``reachable``, ``no_address`` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or ``no_channel``. Each channel's ``address_kind`` is ``stated``, ``identity`` (the person's handle, which a conversation-addressed channel does not take) or ``None``."""</span>
+</span><span data-line="434"><span class="w">    </span><span class="sd">"""Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. ``outcome`` is ``reachable``, ``no_address`` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or ``no_channel``. Each channel's ``address_kind`` is ``stated``, ``identity`` (the person's handle, which a conversation-addressed channel does not take) or ``None``. ``when`` is the ``when`` of the rule that placed the channel and ``address_when`` that of the rule that stated its address, so a caller can tell the address a rule gives for one purpose (``{purpose: ask}``) from how to write to the person in any context (``None``)."""</span>
 </span><span data-line="435">    <span class="n">store</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
 </span><span data-line="436">    <span class="n">key</span> <span class="o">=</span> <span class="n">find_entity</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">person</span><span class="p">)</span>
 </span><span data-line="437">    <span class="n">defaults</span> <span class="o">=</span> <span class="p">(</span>
@@ -2019,7 +2019,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=2bfb35b6"></script>
+      <script src="../../_static/documentation_options.js?v=c3e19674"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

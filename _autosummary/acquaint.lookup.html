@@ -322,6 +322,10 @@ states its address.</p>
 rule that names a channel without stating an address expresses no opinion about where
 that channel goes, so it does not bury an address a lower-placed rule states; the note
 says which rule file the address came from when the two differ.</p>
+<p><code class="docutils literal notranslate"><span class="pre">when</span></code> is the <code class="docutils literal notranslate"><span class="pre">when</span></code> of the rule that placed the channel and <code class="docutils literal notranslate"><span class="pre">address_when</span></code> that
+of the rule that stated its address (<code class="docutils literal notranslate"><span class="pre">None</span></code>: a rule with no <code class="docutils literal notranslate"><span class="pre">when</span></code>, or no rule), so
+one call tells “where this person’s asks live” (a rule for <code class="docutils literal notranslate"><span class="pre">purpose:</span> <span class="pre">ask</span></code>) from “how
+to write to them” (a rule for any context).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -387,7 +391,7 @@ names under <code class="docutils literal notranslate"><span class="pre">by_name
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
+      <script src="../_static/documentation_options.js?v=c3e19674"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

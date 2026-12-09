@@ -1,4 +1,4 @@
-> built 2026-12-09 23:08 UTC from 87a2482 (main) · acquaint 0.0.57. Details: build_info.json
+> built 2026-12-09 23:40 UTC from 6694e4d (main) · acquaint 0.0.58. Details: build_info.json
 
 # index.html.md
 
@@ -1455,7 +1455,7 @@ Create a person, project, org or group from its template (a readable slug id; `q
 
 ### acquaint.reach(person, , purpose=None, urgency=None, project=None, message_type=None, topic=None, data_dir=None)
 
-Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. `outcome` is `reachable`, `no_address` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or `no_channel`. Each channel’s `address_kind` is `stated`, `identity` (the person’s handle, which a conversation-addressed channel does not take) or `None`.
+Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. `outcome` is `reachable`, `no_address` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or `no_channel`. Each channel’s `address_kind` is `stated`, `identity` (the person’s handle, which a conversation-addressed channel does not take) or `None`. `when` is the `when` of the rule that placed the channel and `address_when` that of the rule that stated its address, so a caller can tell the address a rule gives for one purpose (`{purpose: ask}`) from how to write to the person in any context (`None`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1688,6 +1688,11 @@ A channel’s **position** is decided by the best-placed rule that names it; its
 rule that names a channel without stating an address expresses no opinion about where
 that channel goes, so it does not bury an address a lower-placed rule states; the note
 says which rule file the address came from when the two differ.
+
+`when` is the `when` of the rule that placed the channel and `address_when` that
+of the rule that stated its address (`None`: a rule with no `when`, or no rule), so
+one call tells “where this person’s asks live” (a rule for `purpose: ask`) from “how
+to write to them” (a rule for any context).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3350,7 +3355,7 @@ Everything the composer of ONE reply needs (`cc` and `bcc`: the copies the draft
 
 ### acquaint.tools.reach(person, , purpose=None, urgency=None, project=None, message_type=None, topic=None, data_dir=None)
 
-Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. `outcome` is `reachable`, `no_address` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or `no_channel`. Each channel’s `address_kind` is `stated`, `identity` (the person’s handle, which a conversation-addressed channel does not take) or `None`.
+Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. `outcome` is `reachable`, `no_address` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or `no_channel`. Each channel’s `address_kind` is `stated`, `identity` (the person’s handle, which a conversation-addressed channel does not take) or `None`. `when` is the `when` of the rule that placed the channel and `address_when` that of the rule that stated its address, so a caller can tell the address a rule gives for one purpose (`{purpose: ask}`) from how to write to the person in any context (`None`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3666,18 +3671,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-09 23:08 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/87a248271227d4c2dc6e73f9013504415ef1a707"><code>87a2482</code></a> on branch <code>main</code>, for **acquaint 0.0.57** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 23:40 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/6694e4de070f3462f9cc908bcb1ab0a051bd16f8"><code>6694e4d</code></a> on branch <code>main</code>, for **acquaint 0.0.58** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.57) is behind the latest release on PyPI (0.0.58): `pip install acquaint` gives newer code than these docs describe.
+- The documented version (0.0.58) is behind the latest release on PyPI (0.0.59): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/87a248271227d4c2dc6e73f9013504415ef1a707"><code>87a248271227d4c2dc6e73f9013504415ef1a707</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/6694e4de070f3462f9cc908bcb1ab0a051bd16f8"><code>6694e4de070f3462f9cc908bcb1ab0a051bd16f8</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3688,9 +3693,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48427123511">48427123511</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48432216952">48432216952</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>87a248271227d4c2dc6e73f9013504415ef1a707</code> (in the history of the built commit) |
+| Event commit | <code>6694e4de070f3462f9cc908bcb1ab0a051bd16f8</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3715,13 +3720,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.58/">0.0.58</a>, newer than the documented version (0.0.57).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.59/">0.0.59</a>, newer than the documented version (0.0.58).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 87a248271227d4c2dc6e73f9013504415ef1a707
+git checkout 6694e4de070f3462f9cc908bcb1ab0a051bd16f8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
