@@ -699,3 +699,39 @@ def test_a_file_added_and_deleted_inside_the_scope_does_not_fail_the_commit(stor
     (folder / "scratch.md").unlink()  # ... then deleted
     done = sync.push(store_root, entities=["people/ada-lovelace"], run=gh)
     assert done["pushed"] and "people/ada-lovelace/scratch.md" not in _pushed_files(github[URL])
+
+
+@posix_only
+def test_a_new_record_beside_an_unrelated_pending_deletion_is_pushed_alone(store_root, github, scripted_gh):
+    gh = FakeGh()
+    _two_dirty_records(store_root, gh)
+    sync.push(store_root, everything=True, run=gh)
+    shutil.rmtree(store_root / "people" / "grace-example")  # another session's deletion, not pushed
+    fresh = store_root / "people" / "zed-unrelated"
+    fresh.mkdir()
+    (fresh / "PROFILE.md").write_text("---\nname: zed\nlikes: entirely different words about kites\n---\n")
+    done = sync.push(store_root, entities=["people/zed-unrelated"], run=gh)
+    assert done["pushed"] and "people/grace-example/PROFILE.md" in _pushed_files(github[URL])
+
+
+@posix_only
+def test_a_rename_staged_with_git_mv_is_still_caught_and_a_dry_run_says_so(store_root, github, scripted_gh):
+    gh = FakeGh()
+    _two_dirty_records(store_root, gh)
+    sync.push(store_root, everything=True, run=gh)
+    _git("mv", "people/ada-lovelace", "people/ada-byron", cwd=store_root)
+    with pytest.raises(AcquaintError, match="rename"):
+        sync.push(store_root, entities=["people/ada-byron"], run=gh)
+    preview = sync.push(store_root, entities=["people/ada-byron"], dry_run=True, run=gh)
+    assert "people/ada-lovelace" in preview["refused"]
+
+
+@posix_only
+def test_a_push_whose_paths_all_cancel_out_reports_nothing_committed(store_root, github, scripted_gh):
+    gh = FakeGh()
+    _two_dirty_records(store_root, gh)
+    sync.push(store_root, everything=True, run=gh)
+    (store_root / "people" / "ada-lovelace" / "tmp.md").write_text("x\n")
+    _git("add", "people/ada-lovelace/tmp.md", cwd=store_root)
+    (store_root / "people" / "ada-lovelace" / "tmp.md").unlink()
+    assert sync.push(store_root, entities=["people/ada-lovelace"], run=gh)["committed"] is False

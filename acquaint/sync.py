@@ -37,6 +37,7 @@ Every ``git`` and ``gh`` call goes through ``run``, so tests can script ``gh`` w
 
 from __future__ import annotations
 
+import difflib
 import os
 import re
 import subprocess
@@ -636,30 +637,63 @@ def _record_folders(root: Path, run: Runner, folders: Sequence[str]) -> list[str
     return checked
 
 
-def _unpaired_deletions(
-    root: Path, run: Runner, entities: Sequence[str], changed: Sequence[str]
-) -> list[str]:
-    """Record folders deleted in the working tree, outside ``entities``, beside a new record folder inside them: a rename pushed by its new id alone would leave the old folder's deletion behind."""
-    new = [
-        e
-        for e in entities
-        if (root / e).exists() and not _lines(root, run, "ls-files", "--", e)
-    ]
-    if not new:
-        return []
-    kinds = {e.split("/")[0] for e in new}
-    gone = {
-        folder
-        for p in _changed_paths(root, run)
-        if (folder := _entity_of(p)) and folder.split("/")[0] in kinds
-        and folder not in entities
-        and not (root / folder).exists()
-    }
-    return sorted(gone)
+def _head_files(root: Path, run: Runner, folder: str) -> list[str]:
+    return _lines(root, run, "ls-tree", "-r", "--name-only", "HEAD", "--", folder)
+
+
+def _renamed_from(
+    root: Path, run: Runner, entities: Sequence[str]
+) -> dict[str, list[str]]:
+    """``{new record folder: [old folders it looks renamed from]}``.
+
+    A new folder (nothing of it in ``HEAD``) and a deleted one (everything of it in ``HEAD``
+    gone from the working tree) of the same kind pair up when a file they share by relative
+    path reads at least :data:`_RENAME_SIMILARITY` alike, which is what git itself calls a
+    rename. A record deleted for good, with nothing like it new, pairs with nothing.
+    """
+    found: dict[str, list[str]] = {}
+    for new in entities:
+        if _head_files(root, run, new) or not (root / new).exists():
+            continue  # not a new folder
+        kind = new.split("/")[0]
+        for old in _lines(root, run, "ls-tree", "-d", "--name-only", "HEAD", f"{kind}/"):
+            if old in entities:
+                continue
+            tracked = _head_files(root, run, old)
+            if not tracked or any((root / p).exists() for p in tracked):
+                continue  # not deleted
+            for path in tracked:
+                twin = root / new / path[len(old) + 1 :]
+                if twin.is_file() and _alike(root, run, path, twin):
+                    found.setdefault(new, []).append(old)
+                    break
+    return found
+
+
+#: How alike (0 to 1) two versions of a file read before they are taken for one file renamed.
+_RENAME_SIMILARITY = 0.5
+
+
+def _alike(root: Path, run: Runner, head_path: str, now: Path) -> bool:
+    before = run(["git", "show", f"HEAD:{head_path}"], cwd=root)
+    if before.returncode != 0:
+        return False
+    try:
+        after = now.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return (
+        difflib.SequenceMatcher(None, before.stdout or "", after).ratio()
+        >= _RENAME_SIMILARITY
+    )
 
 
 def _plan(
-    root: Path, run: Runner, entities: Sequence[str], message: str | None
+    root: Path,
+    run: Runner,
+    entities: Sequence[str],
+    message: str | None,
+    ns: SyncNamespace = ACQUAINT,
 ) -> dict[str, Any]:
     """What a push would commit: the changed paths, the records they belong to, and those the message leaves unnamed."""
     changed = _changed_paths(root, run)
@@ -673,11 +707,14 @@ def _plan(
             for p in changed
             if p.startswith(inside) or (carries_store_files and p in STORE_FILES)
         ]
-    paired = _unpaired_deletions(root, run, entities, changed) if entities else []
-    if paired:
+    renamed = _renamed_from(root, run, entities) if entities else {}
+    if renamed:
+        pairs = "; ".join(f"{n} from {', '.join(o)}" for n, o in renamed.items())
+        ids = " ".join([*entities, *(o for olds in renamed.values() for o in olds)])
         raise AcquaintError(
-            f"{', '.join(entities)} is a new record folder while {', '.join(paired)} was deleted: "
-            f"if this is a rename, push both ids (`push {' '.join([*entities, *paired])}`) so the old folder's deletion goes with the new one"
+            f"this looks like a rename ({pairs}): push both ids (`{ns.command} push {ids}`) "
+            "so the old folder's deletion goes with the new one; links in other records that "
+            "were rewritten for the rename are pushed by naming those records too"
         )
     touched = sorted({e for e in map(_entity_of, changed) if e})
     unnamed = [e for e in touched if message and not _is_named(e, message)]
@@ -705,7 +742,7 @@ def _commit(
     message: str | None,
     scoped: bool,
     ns: SyncNamespace,
-) -> None:
+) -> bool:
     """Commit the planned paths (only those when ``scoped``; literal pathspecs, so no glob in a file name matches more)."""
     changed, touched = plan["changed"], plan["entities"]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
@@ -715,7 +752,7 @@ def _commit(
     if scoped:
         only = ["--", *_staged(root, run, changed)]
         if len(only) == 1:  # every path in scope cancelled out (added, then deleted)
-            return
+            return False
     _ok(
         run,
         [
@@ -730,6 +767,7 @@ def _commit(
         cwd=root,
         what="git commit",
     )
+    return True
 
 
 def _ensure_ignored(root: Path, patterns: Sequence[str] = _RUNTIME_IGNORES) -> None:
@@ -776,7 +814,12 @@ def push(
         _ensure_ignored(root)
     scoped = bool(entities)
     allowed = _allowed(root, allow_markers)
-    plan = _plan(root, run, _record_folders(root, run, entities), message)
+    try:
+        plan = _plan(root, run, _record_folders(root, run, entities), message, namespace)
+    except AcquaintError as refused:
+        if not dry_run:
+            raise
+        return {"repo": repo, "dry_run": True, "refused": str(refused)}
     unnamed = [] if everything else plan["unnamed"]
     if dry_run:
         return {
@@ -790,7 +833,7 @@ def push(
     if unnamed:
         raise AcquaintError(
             f"the message does not name {', '.join(unnamed)}, which would be committed with it. "
-            "Name them, push only your own records (`{namespace.command} push <id> ...`), or pass --all to commit everything"
+            f"Name them, push only your own records (`{namespace.command} push <id> ...`), or pass --all to commit everything"
         )
     if not _hook_active(root, run, namespace):
         raise AcquaintError(
@@ -801,8 +844,9 @@ def push(
     _refuse_conflicts(
         root, run, doing="commit and push", allow=allowed, paths=plan["changed"]
     )  # nothing is unresolved from here on, so anything after is new
-    if plan["changed"]:
-        _commit(root, run, plan, message=message, scoped=scoped, ns=namespace)
+    committed = bool(plan["changed"]) and _commit(
+        root, run, plan, message=message, scoped=scoped, ns=namespace
+    )
     if run(["git", "rev-parse", "--verify", "HEAD"], cwd=root).returncode != 0:
         return {
             "repo": repo,
@@ -833,7 +877,7 @@ def push(
     return {
         "repo": repo,
         "remote": remote,
-        "committed": bool(plan["changed"]),
+        "committed": committed,
         "changed_files": len(plan["changed"]),
         "entities": plan["entities"],
         "pushed": True,
