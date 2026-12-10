@@ -182,14 +182,31 @@ def test_channel_rules_naming_a_project_above_the_ceiling_say_nothing_of_it(stor
     store.files[f"{HERON}/rules.yaml"] = dump_yaml({"rules": [{"when": {}, "do": {"channel": "email"}, "source": "operator"}]})
     public = compose_brief(store, ADA, purpose="reply", project="heron", audience=PUBLIC, today=TODAY)
     assert "heron" not in json.dumps(public["reach"]).lower()
-    assert "email" in [ch["channel"] for ch in public["reach"]]  # the channel itself is still offered
+    [email] = [ch for ch in public["reach"] if ch["channel"] == "email"]  # still offered
+    assert email["when"] == email["source"] == "(withheld by the ceiling)"  # never None: "any context"
     held = next(row["count"] for row in public["withheld"] if row["entity"] == "reach")
-    assert held >= 3  # the when, the source, and the instruction's whole channel
-    assert "detail(s) of the channel rules" in _section(public["text"], "Withheld")
+    assert held == 3  # the when, the source, and the rule whose instruction names Heron
+    assert "instruction(s) of the channel rules" in _section(public["text"], "Withheld")
     assert "heron" not in _section(public["text"], "How to reach them").lower()
     named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
     assert "heron" in json.dumps(named["reach"]).lower()
     assert all(row["entity"] != "reach" for row in named["withheld"])
+
+
+def test_who_said_a_rule_is_not_read_as_a_record_name(store, put):
+    """A ``source`` starting ``self:`` is not hidden because a record is named "self"; a
+    source starting with a hidden record's name is."""
+    _fixture(store, put)
+    put(store, "people/self", meta={"name": "Self"})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "ada.side@example.net"}, "source": 'self: "write here"'},
+        {"when": {}, "do": {"channel": "signal"}, "source": "heron: their channel"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "people:self" in _entities(public) or "person:self" in _entities(public)
+    by = {ch["channel"]: ch for ch in public["reach"]}
+    assert by["email"]["source"] == 'self: "write here"' and by["email"]["address"] == "ada.side@example.net"
+    assert by["signal"]["source"] == "(withheld by the ceiling)"
 
 
 def test_already_told_comes_from_interaction_entries(store, put):

@@ -19,9 +19,11 @@ card, from :func:`acquaint.disclosure.disclose`:
   ``[sealed-from: …]`` names a reader, nobody, or anyone at all on a channel with readers
   it cannot list (public, an org or group, a reader with no record; an email or DM is
   judged by the readers it names, so forwarding does not count), or when its tag is
-  malformed. The channel rules are held to it too: a rule's ``when``, ``rule_from``,
-  ``note`` or ``source`` that names a record above the ceiling (or carries such a tag) is
-  blanked, and a channel whose own name, address or instruction does is left out;
+  malformed. The channel rules are held to it too: a rule's ``when``, ``address_when``,
+  ``rule_from``, ``note`` or ``source`` that names a record above the ceiling (or carries
+  such a tag) reads ``(withheld by the ceiling)``, and a rule whose instruction does is left
+  out; the channel and its address are kept. The person's own reach notes are held to the
+  tags only, like the card;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -114,11 +116,17 @@ def _visible(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-#: What a channel rule says about itself besides the channel: blanked when it names a record
-#: above the ceiling (#110). The channel, its address and an instruction are what the
-#: drafter acts on; a channel whose own words name one is left out whole.
+#: What a channel rule says about itself besides the channel: replaced by :data:`WITHHELD`
+#: when it names a record above the ceiling (#110). Never by ``None``, which says "any
+#: context" for ``when``. The channel and its address say where to send and are kept (an
+#: address at an org above the ceiling is still the address); an instruction is prose the
+#: drafter may echo, so a rule whose instruction names one is left out whole.
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
-_REACH_ACTED_ON = ("channel", "address", "instruction")
+WITHHELD = "(withheld by the ceiling)"
+#: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
+#: not a record's name (the operator's own record, ``people/self``, would otherwise hide
+#: every ``self:`` source). Only these words: any other prefix is judged like the rest.
+_SOURCE_KIND = re.compile(r"^\s*(self|operator)\b\s*:?\s*", re.IGNORECASE)
 
 
 def _leaves(value: Any) -> list[str]:
@@ -142,20 +150,22 @@ def _reach_within(
     address or instruction does is left out.
     """
 
-    def hidden(value: Any) -> bool:
+    def hidden(value: Any, key: str = "") -> bool:
         leaves = _leaves(value)
+        if key == "source":
+            leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
         return bool(leaves) and (
             mentions(terms, *leaves) or not all(map(keep, leaves))
         )
 
     shown, held = [], 0
     for channel in channels:
-        if any(hidden(channel.get(k)) for k in _REACH_ACTED_ON):
+        if hidden(channel.get("instruction")):
             held += 1
             continue
-        blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k))]
+        blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
         held += len(blanked)
-        shown.append({**channel, **dict.fromkeys(blanked)})
+        shown.append({**channel, **dict.fromkeys(blanked, WITHHELD)})
     return shown, held
 
 
@@ -796,7 +806,7 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
-            else f"- {row['count']} detail(s) of the channel rules naming a record above the ceiling, left out"
+            else f"- {row['count']} detail(s) or instruction(s) of the channel rules naming a record above the ceiling, left out"
             if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
         )
@@ -874,6 +884,8 @@ def _org_norms(
 def _reach_lines(brief: dict[str, Any]) -> list[str]:
     notes = [brief["reach_notes"]] if brief.get("reach_notes") else []
     if not brief["reach"]:
+        if any(row["entity"] == "reach" for row in brief.get("withheld") or ()):
+            return ["Every channel rule here is held back by the ceiling.", *notes]
         return ["No active identities or channel rules recorded.", *notes]
     lines = []
     for n, ch in enumerate(brief["reach"], start=1):
