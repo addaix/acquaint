@@ -276,6 +276,18 @@ def test_the_persons_own_identities_are_kept(store, put):
     assert {"entity": "reach", "count": 1} in public["withheld"]
 
 
+def test_a_mailto_identity_is_her_email_on_an_email_rule(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "mailto", "value": "heron.ada@example.org", "source": "operator"},
+    ]})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "heron.ada@example.org"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["heron.ada@example.org"]
+
+
 def test_already_told_comes_from_interaction_entries(store, put):
     _fixture(store, put)
     append_observation(store, ADA, "sent the export note", kind="interaction", disclosed=["heron"], today=TODAY)
