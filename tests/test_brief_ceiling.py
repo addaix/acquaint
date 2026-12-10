@@ -211,15 +211,15 @@ def test_who_said_a_rule_is_not_read_as_a_record_name(store, put):
 
 def test_an_address_at_a_hidden_org_is_kept_and_a_hidden_conversation_is_left_out(store, put):
     _fixture(store, put)
-    put(store, "orgs/acme", meta={"name": "Acme"})
+    put(store, "orgs/example", meta={"name": "Example"})
     store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
-        {"when": {}, "do": {"channel": "email", "address": "ada@acme.example"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "email", "address": "ada@example.org"}, "source": "operator"},
         {"when": {}, "do": {"channel": "slack", "address": "slack:#heron-launch"}, "source": "operator"},
         {"when": {}, "do": {"channel": "heron-standup"}, "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert "org:acme" in _entities(public)
-    assert [(ch["channel"], ch["address"]) for ch in public["reach"]] == [("email", "ada@acme.example")]
+    assert "org:example" in _entities(public)
+    assert [(ch["channel"], ch["address"]) for ch in public["reach"]] == [("email", "ada@example.org")]
     assert {"entity": "reach", "count": 2} in public["withheld"]
     named = compose_brief(store, ADA, purpose="reply", audience=ONLY_ADA, today=TODAY)
     assert "slack:#heron-launch" in json.dumps(named["reach"])
