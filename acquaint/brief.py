@@ -152,22 +152,21 @@ def _reach_within(
     terms: Sequence[str],
     keep: Callable[[str], bool],
     *,
-    own: Sequence[str] = (),
+    own: Sequence[tuple[str, str]] = (),
 ) -> tuple[list[dict[str, Any]], int]:
     """The channels held to the ceiling, and how much was held back (#110).
 
-    ``own`` are the person's own addresses (``platform:value`` and ``value``, from their
-    identities): an address that is one of them is who they are, judged by its tags only
-    (their own record is never on the do-not-identify list either).
+    ``own`` are the person's own ``(platform, value)`` pairs, from their active identities:
+    an address that is one of them (``platform:value``, or the bare value on a channel of
+    that platform) is who they are, judged by its tags only (their own record is never on
+    the do-not-identify list either). A relay (a shared address) is judged like any other.
 
     A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
     carries a label or seal the audience may not see, reads :data:`WITHHELD`; a rule whose
     channel, address (an email by its part before the ``@``) or instruction does is left out.
     """
 
-    mine = set(own)
-
-    def hidden(value: Any, key: str = "") -> bool:
+    def hidden(value: Any, key: str = "", mine: frozenset[str] = frozenset()) -> bool:
         leaves = _leaves(value)
         if key == "address" and leaves and all(leaf in mine for leaf in leaves):
             return not all(map(keep, leaves))
@@ -181,7 +180,15 @@ def _reach_within(
 
     shown, held = [], 0
     for channel in channels:
-        if any(hidden(channel.get(k), k) for k in ("channel", "address", "instruction")):
+        platform = str(channel.get("channel") or "").lower()
+        mine = frozenset(
+            form
+            for p, v in own
+            for form in ((f"{p}:{v}", v) if p.lower() == platform else (f"{p}:{v}",))
+        )
+        if any(
+            hidden(channel.get(k), k, mine) for k in ("channel", "address", "instruction")
+        ):
             held += 1
             continue
         blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
@@ -653,11 +660,10 @@ def compose_brief(
             )
         observations = shown
         terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
-        own = [
-            form
+        own = [  # active only: a relay is shared, a former one is no longer hers
+            (str(i.get("platform")), str(i.get("value")))
             for i in entity.identities
-            if i.get("value")
-            for form in (f"{i.get('platform')}:{i.get('value')}", str(i.get("value")))
+            if i.get("value") and (i.get("status") or "active") == "active"
         ]
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]

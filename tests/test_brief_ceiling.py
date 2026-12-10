@@ -254,6 +254,17 @@ def test_the_persons_own_identities_are_kept(store, put):
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
     assert [ch["address"] for ch in public["reach"]] == ["heronfan"]
+    # on another platform, or as a relay, the same words are judged by name
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "slack", "address": "heronfan"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert public["reach"] == [] or "heronfan" not in json.dumps(public["reach"])
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
 
 
 def test_already_told_comes_from_interaction_entries(store, put):
