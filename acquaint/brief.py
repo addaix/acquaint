@@ -118,15 +118,16 @@ def _visible(text: str) -> str:
 
 #: What a channel rule says about itself besides the channel: replaced by :data:`WITHHELD`
 #: when it names a record above the ceiling (#110). Never by ``None``, which says "any
-#: context" for ``when``. The channel and its address say where to send and are kept (an
-#: address at an org above the ceiling is still the address); an instruction is prose the
-#: drafter may echo, so a rule whose instruction names one is left out whole.
+#: context" for ``when``. A rule whose channel, address or instruction names one is left out
+#: whole: a drafter may echo a conversation's name (``slack:#heron-launch``), and a public
+#: message does not go there anyway. An email address is judged by its part before the ``@``:
+#: an address at an org above the ceiling is still the person's address.
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
 WITHHELD = "(withheld by the ceiling)"
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
 #: every ``self:`` source). Only these words: any other prefix is judged like the rest.
-_SOURCE_KIND = re.compile(r"^\s*(self|operator)\b\s*:?\s*", re.IGNORECASE)
+_SOURCE_KIND = re.compile(r"^\s*(self|operator)\s*:\s*", re.IGNORECASE)
 
 
 def _leaves(value: Any) -> list[str]:
@@ -146,21 +147,23 @@ def _reach_within(
     """The channels held to the ceiling, and how much was held back (#110).
 
     A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
-    carries a label or seal the audience may not see, is blanked; a channel whose name,
-    address or instruction does is left out.
+    carries a label or seal the audience may not see, reads :data:`WITHHELD`; a rule whose
+    channel, address (an email by its part before the ``@``) or instruction does is left out.
     """
 
     def hidden(value: Any, key: str = "") -> bool:
         leaves = _leaves(value)
         if key == "source":
             leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
+        elif key == "address":
+            leaves = [leaf.split("@", 1)[0] if "@" in leaf[1:] else leaf for leaf in leaves]
         return bool(leaves) and (
             mentions(terms, *leaves) or not all(map(keep, leaves))
         )
 
     shown, held = [], 0
     for channel in channels:
-        if hidden(channel.get("instruction")):
+        if any(hidden(channel.get(k), k) for k in ("channel", "address", "instruction")):
             held += 1
             continue
         blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
