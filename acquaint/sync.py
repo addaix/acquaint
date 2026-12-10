@@ -296,7 +296,9 @@ def _configured(root: Path, run: Runner, ns: SyncNamespace) -> tuple[str, str]:
 
 
 # A conflicted file holds all three markers; requiring all of them spares a record that merely quotes one.
-_MARKER_PATTERNS = (r"^<{7}( |$)", r"^={7}$", r"^>{7}( |$)")
+#: A conflict block's three marker lines; a line may end in CR, as in a file with Windows
+#: line endings, where git's ``$`` comes after the CR (#107).
+_MARKER_PATTERNS = ("^<{7}( |\r?$)", "^={7}\r?$", "^>{7}( |\r?$)")
 
 
 def _git_z(

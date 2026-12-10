@@ -387,6 +387,15 @@ def test_push_refuses_a_record_that_holds_conflict_markers(store_root, github, s
         sync.push(store_root, run=gh)
 
 
+def test_markers_in_a_file_with_windows_line_endings_are_found(store_root, github, scripted_gh):
+    gh = FakeGh()
+    sync.init(store_root, REPO, run=gh)
+    block = b"<<<<<<< Updated upstream\r\nx\r\n=======\r\ny\r\n>>>>>>>\r\n"
+    (store_root / "people" / "ada-lovelace" / "PROFILE.md").write_bytes(block)
+    with pytest.raises(AcquaintError, match="unresolved conflicts"):
+        sync.push(store_root, run=gh)
+
+
 def test_a_record_that_only_quotes_one_marker_or_is_binary_does_not_block_push(store_root, github, scripted_gh):
     gh = FakeGh()
     sync.init(store_root, REPO, run=gh)
