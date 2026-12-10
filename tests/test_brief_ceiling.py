@@ -259,12 +259,21 @@ def test_the_persons_own_identities_are_kept(store, put):
         {"when": {}, "do": {"channel": "slack", "address": "heronfan"}, "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert public["reach"] == [] or "heronfan" not in json.dumps(public["reach"])
+    assert "heronfan" not in json.dumps(public["reach"])
+    # a status written loosely is still active
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "github", "value": "heronfan", "status": "Active ", "source": "operator"},
+    ]})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": []})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    # a relay is shared, not hers: its fallback address is judged by name
     store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
         {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
     assert "heron" not in json.dumps(public["reach"]).lower()
+    assert {"entity": "reach", "count": 1} in public["withheld"]
 
 
 def test_already_told_comes_from_interaction_entries(store, put):

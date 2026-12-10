@@ -128,9 +128,7 @@ WITHHELD = "(withheld by the ceiling)"
 #: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
 #: Anything else with an ``@`` (``slack:@heron-bot``, an ``xmpp:`` address, a URL) is
 #: judged whole: there the part after the ``@`` can name the conversation.
-_EMAIL = re.compile(
-    r"^(?:email:|mailto:)?([^@:/\s]+)@[^@/\s]+\.[^@/\s]+$", re.IGNORECASE
-)
+_EMAIL = re.compile(r"^(?:email:|mailto:)?([^@:/\s]+)@[^@/\s]+\.[^@/\s]+$", re.IGNORECASE)
 
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
@@ -145,6 +143,12 @@ def _leaves(value: Any) -> list[str]:
     if isinstance(value, (list, tuple, set)):
         return [leaf for v in value for leaf in _leaves(v)]
     return [] if value is None or value == "" else [str(value)]
+
+
+def _platform(name: Any) -> str:
+    """A channel or identity platform, compared: ``mailto`` is ``email``."""
+    name = str(name or "").strip().lower()
+    return "email" if name == "mailto" else name
 
 
 def _reach_within(
@@ -173,18 +177,18 @@ def _reach_within(
         if key == "source":
             leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
         elif key == "address":
-            leaves = [m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves]
-        return bool(leaves) and (
-            mentions(terms, *leaves) or not all(map(keep, leaves))
-        )
+            leaves = [
+                m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves
+            ]
+        return bool(leaves) and (mentions(terms, *leaves) or not all(map(keep, leaves)))
 
     shown, held = [], 0
     for channel in channels:
-        platform = str(channel.get("channel") or "").lower()
+        platform = _platform(channel.get("channel"))
         mine = frozenset(
             form
             for p, v in own
-            for form in ((f"{p}:{v}", v) if p.lower() == platform else (f"{p}:{v}",))
+            for form in ((f"{p}:{v}", v) if _platform(p) == platform else (f"{p}:{v}",))
         )
         if any(
             hidden(channel.get(k), k, mine) for k in ("channel", "address", "instruction")
@@ -663,7 +667,8 @@ def compose_brief(
         own = [  # active only: a relay is shared, a former one is no longer hers
             (str(i.get("platform")), str(i.get("value")))
             for i in entity.identities
-            if i.get("value") and (i.get("status") or "active") == "active"
+            if i.get("value")
+            and str(i.get("status") or "active").strip().lower() == "active"
         ]
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
