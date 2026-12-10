@@ -19,7 +19,12 @@ card, from :func:`acquaint.disclosure.disclose`:
   ``[sealed-from: …]`` names a reader, nobody, or anyone at all on a channel with readers
   it cannot list (public, an org or group, a reader with no record; an email or DM is
   judged by the readers it names, so forwarding does not count), or when its tag is
-  malformed;
+  malformed. The channel rules are held to it too: a rule's ``when``, ``address_when``,
+  ``rule_from``, ``note`` or ``source`` that names a record above the ceiling (or carries
+  such a tag) reads ``(withheld by the ceiling)``, and a rule whose channel, stated address
+  (an email by its part before the ``@``: an address at a hidden org is still the person's)
+  or instruction does is left out; one of the person's own addresses (their identities) is
+  judged by its tags only. The person's own reach notes are held to the tags only, like the card;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -33,7 +38,13 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
-from acquaint.asks import project_statement, said_to, store_said, within_audience
+from acquaint.asks import (
+    mentions,
+    project_statement,
+    said_to,
+    store_said,
+    within_audience,
+)
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
@@ -104,6 +115,90 @@ def _visible(text: str) -> str:
     """Section text with HTML comments and blank runs removed; empty when only guidance comments remain."""
     text = _COMMENT_RE.sub("", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+#: What a channel rule says about itself besides the channel: replaced by :data:`WITHHELD`
+#: when it names a record above the ceiling (#110). Never by ``None``, which says "any
+#: context" for ``when``. A rule whose channel, address or instruction names one is left out
+#: whole: a drafter may echo a conversation's name (``slack:#heron-launch``), and a public
+#: message does not go there anyway. An email address is judged by its part before the ``@``:
+#: an address at an org above the ceiling is still the person's address.
+_REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
+WITHHELD = "(withheld by the ceiling)"
+#: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
+#: Anything else with an ``@`` (``slack:@heron-bot``, an ``xmpp:`` address, a URL) is
+#: judged whole: there the part after the ``@`` can name the conversation.
+_EMAIL = re.compile(r"^(?:email:|mailto:)?([^@:/\s]+)@[^@/\s]+\.[^@/\s]+$", re.IGNORECASE)
+
+#: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
+#: not a record's name (the operator's own record, ``people/self``, would otherwise hide
+#: every ``self:`` source). Only these words: any other prefix is judged like the rest.
+_SOURCE_KIND = re.compile(r"^\s*(self|operator)\s*:\s*", re.IGNORECASE)
+
+
+def _leaves(value: Any) -> list[str]:
+    """The scalar values in ``value`` (a rule's ``when`` is a mapping), as strings."""
+    if isinstance(value, Mapping):
+        return [leaf for v in value.values() for leaf in _leaves(v)]
+    if isinstance(value, (list, tuple, set)):
+        return [leaf for v in value for leaf in _leaves(v)]
+    return [] if value is None or value == "" else [str(value)]
+
+
+def _platform(name: Any) -> str:
+    """A channel or identity platform, compared: ``mailto`` is ``email``."""
+    name = str(name or "").strip().lower()
+    return "email" if name == "mailto" else name
+
+
+def _reach_within(
+    channels: Sequence[Mapping[str, Any]],
+    terms: Sequence[str],
+    keep: Callable[[str], bool],
+    *,
+    own: Sequence[tuple[str, str]] = (),
+) -> tuple[list[dict[str, Any]], int]:
+    """The channels held to the ceiling, and how much was held back (#110).
+
+    ``own`` are the person's own ``(platform, value)`` pairs, from their active identities:
+    an address that is one of them (``platform:value``, or the bare value on a channel of
+    that platform) is who they are, judged by its tags only (their own record is never on
+    the do-not-identify list either). A relay (a shared address) is judged like any other.
+
+    A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
+    carries a label or seal the audience may not see, reads :data:`WITHHELD`; a rule whose
+    channel, address (an email by its part before the ``@``) or instruction does is left out.
+    """
+
+    def hidden(value: Any, key: str = "", mine: frozenset[str] = frozenset()) -> bool:
+        leaves = _leaves(value)
+        if key == "address" and leaves and all(leaf in mine for leaf in leaves):
+            return not all(map(keep, leaves))
+        if key == "source":
+            leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
+        elif key == "address":
+            leaves = [
+                m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves
+            ]
+        return bool(leaves) and (mentions(terms, *leaves) or not all(map(keep, leaves)))
+
+    shown, held = [], 0
+    for channel in channels:
+        platform = _platform(channel.get("channel"))
+        mine = frozenset(
+            form
+            for p, v in own
+            for form in ((f"{p}:{v}", v) if _platform(p) == platform else (f"{p}:{v}",))
+        )
+        if any(
+            hidden(channel.get(k), k, mine) for k in ("channel", "address", "instruction")
+        ):
+            held += 1
+            continue
+        blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
+        held += len(blanked)
+        shown.append({**channel, **dict.fromkeys(blanked, WITHHELD)})
+    return shown, held
 
 
 def _minimise(text: str, keep: Callable[[str], bool]) -> tuple[str, int]:
@@ -568,7 +663,17 @@ def compose_brief(
                 counts.get(entity.ref, 0) + len(observations) - len(shown)
             )
         observations = shown
+        terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
+        own = [  # active only: a relay is shared, a former one is no longer hers
+            (str(i.get("platform")), str(i.get("value")))
+            for i in entity.identities
+            if i.get("value")
+            and str(i.get("status") or "active").strip().lower() == "active"
+        ]
+        reach, reach_held = _reach_within(reach, terms, keep, own=own)
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
+        if reach_held:
+            at_write_time["withheld"].append({"entity": "reach", "count": reach_held})
         # What the operator already said to them (the statement register): only what the
         # audience may be handed (see ``within_audience``); the rest is counted, never shown.
         context = {
@@ -739,6 +844,8 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
+            else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
+            if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
         )
         for row in brief["withheld"]
@@ -815,6 +922,8 @@ def _org_norms(
 def _reach_lines(brief: dict[str, Any]) -> list[str]:
     notes = [brief["reach_notes"]] if brief.get("reach_notes") else []
     if not brief["reach"]:
+        if any(row["entity"] == "reach" for row in brief.get("withheld") or ()):
+            return ["Every channel rule here is held back by the ceiling.", *notes]
         return ["No active identities or channel rules recorded.", *notes]
     lines = []
     for n, ch in enumerate(brief["reach"], start=1):

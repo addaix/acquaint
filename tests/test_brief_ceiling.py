@@ -15,7 +15,7 @@ from acquaint.brief import compose_brief
 from acquaint.edit import append_observation
 from acquaint.records import dump_yaml
 from acquaint.store import AcquaintError, Store
-from test_disclosure_schema import ADA, TODAY, build
+from test_disclosure_schema import ADA, HERON, TODAY, build
 
 SEALED_FACT = "Asked when the bird project ships"
 PUBLIC = {"ref": "github:example/app#12", "scope": "public", "complete": False, "readers": []}
@@ -170,6 +170,122 @@ def test_the_norms_of_a_project_above_the_ceiling_stay_out(store, put):
     assert "Thursdays" not in _dump(public) and {"entity": "project:heron", "count": 1} in public["withheld"]
     named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
     assert "Thursdays" in named["project_norms"]
+
+
+def test_channel_rules_naming_a_project_above_the_ceiling_say_nothing_of_it(store, put):
+    """#110: a rule's ``when``, ``rule_from``, ``note`` and ``source`` are held to the ceiling."""
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {"project": "heron"}, "do": {"channel": "email"}, "source": "operator: heron threads go by email"},
+        {"when": {}, "do": "write to the Heron list first", "source": "operator"},
+    ]})
+    store.files[f"{HERON}/rules.yaml"] = dump_yaml({"rules": [{"when": {}, "do": {"channel": "email"}, "source": "operator"}]})
+    public = compose_brief(store, ADA, purpose="reply", project="heron", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
+    [email] = [ch for ch in public["reach"] if ch["channel"] == "email"]  # still offered
+    assert email["when"] == email["source"] == "(withheld by the ceiling)"  # never None: "any context"
+    held = next(row["count"] for row in public["withheld"] if row["entity"] == "reach")
+    assert held == 3  # the when, the source, and the rule whose instruction names Heron
+    assert "channel rule(s) or rule detail(s)" in _section(public["text"], "Withheld")
+    assert "heron" not in _section(public["text"], "How to reach them").lower()
+    named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
+    assert "heron" in json.dumps(named["reach"]).lower()
+    assert all(row["entity"] != "reach" for row in named["withheld"])
+
+
+def test_who_said_a_rule_is_not_read_as_a_record_name(store, put):
+    """A ``source`` starting ``self:`` is not hidden because a record is named "self"; a
+    source starting with a hidden record's name is."""
+    _fixture(store, put)
+    put(store, "people/self", meta={"name": "Self"})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "ada.side@example.net"}, "source": 'self: "write here"'},
+        {"when": {}, "do": {"channel": "signal"}, "source": "heron: their channel"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "person:self" in _entities(public)
+    by = {ch["channel"]: ch for ch in public["reach"]}
+    assert by["email"]["source"] == 'self: "write here"' and by["email"]["address"] == "ada.side@example.net"
+    assert by["signal"]["source"] == "(withheld by the ceiling)"
+
+
+def test_an_address_at_a_hidden_org_is_kept_and_a_hidden_conversation_is_left_out(store, put):
+    _fixture(store, put)
+    put(store, "orgs/example", meta={"name": "Example"})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "ada@example.org"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "slack", "address": "slack:#heron-launch"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "heron-standup"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "org:example" in _entities(public)
+    assert [(ch["channel"], ch["address"]) for ch in public["reach"]] == [("email", "ada@example.org")]
+    assert {"entity": "reach", "count": 2} in public["withheld"]
+    named = compose_brief(store, ADA, purpose="reply", audience=ONLY_ADA, today=TODAY)
+    assert "slack:#heron-launch" in json.dumps(named["reach"])
+
+
+@pytest.mark.parametrize("address", [
+    "slack:@heron-bot", "github:@heron", "telegram:@heron_launch",
+    "mastodon:@heronlaunch@example.org", "matrix:@heron-bot:matrix.org", "heron-team@example.org",
+    "xmpp:ada" + "@" + "heron.chat", "slack:U123" + "@" + "heron-launch.slack.com", "https://mastodon.social/@heron.launch",
+])
+def test_a_handle_behind_an_at_sign_is_judged_whole(store, put, address):
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": address.split(":")[0] if ":" in address else "email", "address": address}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
+    assert {"entity": "reach", "count": 1} in public["withheld"]
+
+
+def test_the_persons_own_identities_are_kept(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "github", "value": "heronfan", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    assert all(row["entity"] != "reach" for row in public["withheld"])
+    # a rule stating one of her own addresses is her own address too
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "github", "address": "heronfan"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["heronfan"]
+    # on another platform, or as a relay, the same words are judged by name
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "slack", "address": "heronfan"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heronfan" not in json.dumps(public["reach"])
+    # a status written loosely is still active
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "github", "value": "heronfan", "status": "Active ", "source": "operator"},
+    ]})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": []})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    # a relay is shared, not hers: its fallback address is judged by name
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
+    assert {"entity": "reach", "count": 1} in public["withheld"]
+
+
+def test_a_mailto_identity_is_her_email_on_an_email_rule(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "mailto", "value": "heron.ada@example.org", "source": "operator"},
+    ]})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "heron.ada@example.org"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["heron.ada@example.org"]
 
 
 def test_already_told_comes_from_interaction_entries(store, put):
