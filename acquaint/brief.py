@@ -19,7 +19,9 @@ card, from :func:`acquaint.disclosure.disclose`:
   ``[sealed-from: …]`` names a reader, nobody, or anyone at all on a channel with readers
   it cannot list (public, an org or group, a reader with no record; an email or DM is
   judged by the readers it names, so forwarding does not count), or when its tag is
-  malformed;
+  malformed. The channel rules are held to it too: a rule's ``when``, ``rule_from``,
+  ``note`` or ``source`` that names a record above the ceiling (or carries such a tag) is
+  blanked, and a channel whose own name, address or instruction does is left out;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -33,7 +35,13 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
-from acquaint.asks import project_statement, said_to, store_said, within_audience
+from acquaint.asks import (
+    mentions,
+    project_statement,
+    said_to,
+    store_said,
+    within_audience,
+)
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
@@ -104,6 +112,51 @@ def _visible(text: str) -> str:
     """Section text with HTML comments and blank runs removed; empty when only guidance comments remain."""
     text = _COMMENT_RE.sub("", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+#: What a channel rule says about itself besides the channel: blanked when it names a record
+#: above the ceiling (#110). The channel, its address and an instruction are what the
+#: drafter acts on; a channel whose own words name one is left out whole.
+_REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
+_REACH_ACTED_ON = ("channel", "address", "instruction")
+
+
+def _leaves(value: Any) -> list[str]:
+    """The scalar values in ``value`` (a rule's ``when`` is a mapping), as strings."""
+    if isinstance(value, Mapping):
+        return [leaf for v in value.values() for leaf in _leaves(v)]
+    if isinstance(value, (list, tuple, set)):
+        return [leaf for v in value for leaf in _leaves(v)]
+    return [] if value is None or value == "" else [str(value)]
+
+
+def _reach_within(
+    channels: Sequence[Mapping[str, Any]],
+    terms: Sequence[str],
+    keep: Callable[[str], bool],
+) -> tuple[list[dict[str, Any]], int]:
+    """The channels held to the ceiling, and how much was held back (#110).
+
+    A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
+    carries a label or seal the audience may not see, is blanked; a channel whose name,
+    address or instruction does is left out.
+    """
+
+    def hidden(value: Any) -> bool:
+        leaves = _leaves(value)
+        return bool(leaves) and (
+            mentions(terms, *leaves) or not all(map(keep, leaves))
+        )
+
+    shown, held = [], 0
+    for channel in channels:
+        if any(hidden(channel.get(k)) for k in _REACH_ACTED_ON):
+            held += 1
+            continue
+        blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k))]
+        held += len(blanked)
+        shown.append({**channel, **dict.fromkeys(blanked)})
+    return shown, held
 
 
 def _minimise(text: str, keep: Callable[[str], bool]) -> tuple[str, int]:
@@ -568,7 +621,11 @@ def compose_brief(
                 counts.get(entity.ref, 0) + len(observations) - len(shown)
             )
         observations = shown
+        terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
+        reach, reach_held = _reach_within(reach, terms, keep)
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
+        if reach_held:
+            at_write_time["withheld"].append({"entity": "reach", "count": reach_held})
         # What the operator already said to them (the statement register): only what the
         # audience may be handed (see ``within_audience``); the rest is counted, never shown.
         context = {
@@ -739,6 +796,8 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
+            else f"- {row['count']} detail(s) of the channel rules naming a record above the ceiling, left out"
+            if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
         )
         for row in brief["withheld"]

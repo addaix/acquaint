@@ -15,7 +15,7 @@ from acquaint.brief import compose_brief
 from acquaint.edit import append_observation
 from acquaint.records import dump_yaml
 from acquaint.store import AcquaintError, Store
-from test_disclosure_schema import ADA, TODAY, build
+from test_disclosure_schema import ADA, HERON, TODAY, build
 
 SEALED_FACT = "Asked when the bird project ships"
 PUBLIC = {"ref": "github:example/app#12", "scope": "public", "complete": False, "readers": []}
@@ -170,6 +170,26 @@ def test_the_norms_of_a_project_above_the_ceiling_stay_out(store, put):
     assert "Thursdays" not in _dump(public) and {"entity": "project:heron", "count": 1} in public["withheld"]
     named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
     assert "Thursdays" in named["project_norms"]
+
+
+def test_channel_rules_naming_a_project_above_the_ceiling_say_nothing_of_it(store, put):
+    """#110: a rule's ``when``, ``rule_from``, ``note`` and ``source`` are held to the ceiling."""
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {"project": "heron"}, "do": {"channel": "email"}, "source": "operator: heron threads go by email"},
+        {"when": {}, "do": "write to the Heron list first", "source": "operator"},
+    ]})
+    store.files[f"{HERON}/rules.yaml"] = dump_yaml({"rules": [{"when": {}, "do": {"channel": "email"}, "source": "operator"}]})
+    public = compose_brief(store, ADA, purpose="reply", project="heron", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
+    assert "email" in [ch["channel"] for ch in public["reach"]]  # the channel itself is still offered
+    held = next(row["count"] for row in public["withheld"] if row["entity"] == "reach")
+    assert held >= 3  # the when, the source, and the instruction's whole channel
+    assert "detail(s) of the channel rules" in _section(public["text"], "Withheld")
+    assert "heron" not in _section(public["text"], "How to reach them").lower()
+    named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
+    assert "heron" in json.dumps(named["reach"]).lower()
+    assert all(row["entity"] != "reach" for row in named["withheld"])
 
 
 def test_already_told_comes_from_interaction_entries(store, put):
