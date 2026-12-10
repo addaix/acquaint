@@ -308,9 +308,14 @@ def _configured(root: Path, run: Runner, ns: SyncNamespace) -> tuple[str, str]:
 
 
 # A conflicted file holds all three markers; requiring all of them spares a record that merely quotes one.
-#: A conflict block's three marker lines; a line may end in CR, as in a file with Windows
-#: line endings, where git's ``$`` comes after the CR (#107).
-_MARKER_PATTERNS = ("^<{7}( |\r?$)", "^={7}\r?$", "^>{7}( |\r?$)")
+#: A conflict block's three marker lines; a line may end in white space, a CR included, as in
+#: a file with Windows line endings, where git's ``$`` comes after the CR (#107, #113). No
+#: control character goes into git's arguments.
+_MARKER_PATTERNS = (
+    "^<{7}( |[[:space:]]*$)",
+    "^={7}[[:space:]]*$",
+    "^>{7}( |[[:space:]]*$)",
+)
 
 
 def _git_z(
@@ -657,7 +662,12 @@ def _record_folders(root: Path, run: Runner, folders: Sequence[str]) -> list[str
 
 
 def _head_files(root: Path, run: Runner, folder: str) -> list[str]:
-    return _lines(root, run, "ls-tree", "-r", "--name-only", "HEAD", "--", folder)
+    """The files under ``folder`` at ``HEAD``, NUL-separated so an odd name comes back exactly
+    (git quotes a non-ASCII one otherwise, #113)."""
+    return _git_z(
+        root, run, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", folder,
+        ok=(0, 128), what="listing the files at HEAD",  # 128: no commit yet, so none
+    )  # fmt: skip
 
 
 def _renamed_from(
