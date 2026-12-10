@@ -42,7 +42,9 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -78,6 +80,8 @@ _GITIGNORE = (
 )
 _GITATTRIBUTES = "# one line-ending convention on every machine, so records parse the same everywhere\n* text=auto eol=lf\n"
 
+#: ``run(args, *, cwd=None)`` -> a ``CompletedProcess`` with text output. A runner shares the
+#: caller's filesystem: a scoped push hands git its paths in a temporary file (#107).
 Runner = Callable[..., Any]
 
 
@@ -170,7 +174,17 @@ def run_command(
     args = list(args)
     env = {**os.environ, "GH_HOST": GITHUB_HOST} if args and args[0] == "gh" else None
     try:
-        return subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=env)
+        # git writes paths as UTF-8 bytes on every platform: read them as such (not in the
+        # Windows code page), and keep any byte that is not UTF-8 as it was
+        return subprocess.run(
+            args,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            env=env,
+        )
     except FileNotFoundError as error:
         raise AcquaintError(
             f"{args[0]} is not installed or not on PATH ({error})"
@@ -294,7 +308,14 @@ def _configured(root: Path, run: Runner, ns: SyncNamespace) -> tuple[str, str]:
 
 
 # A conflicted file holds all three markers; requiring all of them spares a record that merely quotes one.
-_MARKER_PATTERNS = (r"^<{7}( |$)", r"^={7}$", r"^>{7}( |$)")
+#: A conflict block's three marker lines; a line may end in white space, a CR included, as in
+#: a file with Windows line endings, where git's ``$`` comes after the CR (#107, #113). No
+#: control character goes into git's arguments.
+_MARKER_PATTERNS = (
+    "^<{7}( |[[:space:]]*$)",
+    "^={7}[[:space:]]*$",
+    "^>{7}( |[[:space:]]*$)",
+)
 
 
 def _git_z(
@@ -333,7 +354,8 @@ def _conflicted(
     if not markers or paths == []:
         return sorted(unmerged)
     grep = [e for pattern in _MARKER_PATTERNS for e in ("-e", pattern)]
-    scan = ["--", *paths] if paths else []
+    # the whole tree, then only ``paths``: ``git grep`` takes no pathspec file, and one
+    # argument per path can pass the Windows command-line limit on a large push (#107)
     found = _git_z(
         root,
         run,
@@ -346,10 +368,12 @@ def _conflicted(
         "--all-match",
         "-E",
         *grep,
-        *scan,
         ok=(0, 1),  # 1 is "no match"; anything else means the scan itself failed
         what=f"scanning {root} for conflict markers",
     )
+    if paths:
+        wanted = set(paths)
+        found = [p for p in found if p in wanted]
     return sorted({*unmerged, *(p for p in found if p not in allow)})
 
 
@@ -638,7 +662,12 @@ def _record_folders(root: Path, run: Runner, folders: Sequence[str]) -> list[str
 
 
 def _head_files(root: Path, run: Runner, folder: str) -> list[str]:
-    return _lines(root, run, "ls-tree", "-r", "--name-only", "HEAD", "--", folder)
+    """The files under ``folder`` at ``HEAD``, NUL-separated so an odd name comes back exactly
+    (git quotes a non-ASCII one otherwise, #113)."""
+    return _git_z(
+        root, run, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", folder,
+        ok=(0, 128), what="listing the files at HEAD",  # 128: no commit yet, so none
+    )  # fmt: skip
 
 
 def _renamed_from(
@@ -725,6 +754,22 @@ def _plan(
     }
 
 
+@contextmanager
+def _pathspec_file(paths: Sequence[str]) -> Iterator[list[str]]:
+    """The arguments that hand git ``paths`` through a temporary file, NUL-separated: one
+    argument however many paths, where one per path can pass the Windows command-line
+    limit on a large push (#107). An empty list is refused: an empty pathspec file means
+    every path to git."""
+    if not paths:
+        raise ValueError("no paths: an empty pathspec would mean every path")
+    with tempfile.TemporaryDirectory(
+        prefix="acquaint-pathspec-", ignore_cleanup_errors=True
+    ) as folder:  # a scanner holding the file at cleanup must not fail a done commit
+        spec = Path(folder) / "pathspec"
+        spec.write_bytes(b"\0".join(p.encode("utf-8", "surrogateescape") for p in paths))
+        yield ["--pathspec-from-file", str(spec), "--pathspec-file-nul"]
+
+
 def _staged(root: Path, run: Runner, paths: Sequence[str]) -> list[str]:
     """Those of ``paths`` the index now differs from ``HEAD`` in: a file added and then deleted in scope is no longer one (``git commit --only`` refuses a path git does not know)."""
     done = run(["git", "diff", "--cached", "--no-renames", "--name-only", "-z"], cwd=root)
@@ -747,26 +792,20 @@ def _commit(
     changed, touched = plan["changed"], plan["entities"]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     listed = ", ".join(e.rsplit("/", 1)[-1] for e in touched) or f"{len(changed)} files"
-    only = ["--", *changed] if scoped else []
-    _ok(run, ["git", "--literal-pathspecs", "add", "-A", *only], cwd=root, what="git add")
-    if scoped:
-        only = ["--", *_staged(root, run, changed)]
-        if len(only) == 1:  # every path in scope cancelled out (added, then deleted)
-            return False
-    _ok(
-        run,
-        [
-            "git",
-            "--literal-pathspecs",
-            "commit",
-            "-q",
-            "-m",
-            message or ns.sync_message(stamp, listed),
-            *(["--only", *only] if scoped else []),
-        ],
-        cwd=root,
-        what="git commit",
-    )
+    add = ["git", "--literal-pathspecs", "add", "-A"]
+    commit = ["git", "--literal-pathspecs", "commit", "-q"]
+    commit += ["-m", message or ns.sync_message(stamp, listed)]
+    if not scoped:
+        _ok(run, add, cwd=root, what="git add")
+        _ok(run, commit, cwd=root, what="git commit")
+        return True
+    with _pathspec_file(changed) as spec:
+        _ok(run, [*add, *spec], cwd=root, what="git add (git 2.25 or later is needed)")
+    staged = _staged(root, run, changed)
+    if not staged:  # every path in scope cancelled out (added, then deleted)
+        return False
+    with _pathspec_file(staged) as spec:
+        _ok(run, [*commit, "--only", *spec], cwd=root, what="git commit")
     return True
 
 
