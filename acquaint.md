@@ -1,4 +1,4 @@
-> built 2026-12-10 05:12 UTC from 7a7c841 (main) · acquaint 0.0.61. Details: build_info.json
+> built 2026-12-10 11:19 UTC from fde1b21 (main) · acquaint 0.0.62. Details: build_info.json
 
 # index.html.md
 
@@ -3671,16 +3671,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-10 05:12 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/7a7c841a7da4e644bdc2843f8fb707713ebc4636"><code>7a7c841</code></a> on branch <code>main</code>, for **acquaint 0.0.61** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 11:19 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e"><code>fde1b21</code></a> on branch <code>main</code>, for **acquaint 0.0.62** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.62) is behind the latest release on PyPI (0.0.63): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/7a7c841a7da4e644bdc2843f8fb707713ebc4636"><code>7a7c841a7da4e644bdc2843f8fb707713ebc4636</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e"><code>fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3691,9 +3693,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48477449406">48477449406</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48533901228">48533901228</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7a7c841a7da4e644bdc2843f8fb707713ebc4636</code> (in the history of the built commit) |
+| Event commit | <code>fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3718,13 +3720,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.61/">0.0.61</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.63/">0.0.63</a>, newer than the documented version (0.0.62).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 7a7c841a7da4e644bdc2843f8fb707713ebc4636
+git checkout fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
