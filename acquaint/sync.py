@@ -42,7 +42,9 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -333,7 +335,8 @@ def _conflicted(
     if not markers or paths == []:
         return sorted(unmerged)
     grep = [e for pattern in _MARKER_PATTERNS for e in ("-e", pattern)]
-    scan = ["--", *paths] if paths else []
+    # the whole tree, then only ``paths``: ``git grep`` takes no pathspec file, and one
+    # argument per path can pass the Windows command-line limit on a large push (#107)
     found = _git_z(
         root,
         run,
@@ -346,10 +349,12 @@ def _conflicted(
         "--all-match",
         "-E",
         *grep,
-        *scan,
         ok=(0, 1),  # 1 is "no match"; anything else means the scan itself failed
         what=f"scanning {root} for conflict markers",
     )
+    if paths:
+        wanted = set(paths)
+        found = [p for p in found if p in wanted]
     return sorted({*unmerged, *(p for p in found if p not in allow)})
 
 
@@ -725,6 +730,20 @@ def _plan(
     }
 
 
+@contextmanager
+def _pathspec_file(paths: Sequence[str]) -> Iterator[list[str]]:
+    """The arguments that hand git ``paths`` through a temporary file, NUL-separated: one
+    argument however many paths, where one per path can pass the Windows command-line
+    limit on a large push (#107). An empty list is refused: an empty pathspec file means
+    every path to git."""
+    if not paths:
+        raise ValueError("no paths: an empty pathspec would mean every path")
+    with tempfile.TemporaryDirectory(prefix="acquaint-pathspec-") as folder:
+        spec = Path(folder) / "pathspec"
+        spec.write_bytes(b"\0".join(os.fsencode(p) for p in paths))
+        yield ["--pathspec-from-file", str(spec), "--pathspec-file-nul"]
+
+
 def _staged(root: Path, run: Runner, paths: Sequence[str]) -> list[str]:
     """Those of ``paths`` the index now differs from ``HEAD`` in: a file added and then deleted in scope is no longer one (``git commit --only`` refuses a path git does not know)."""
     done = run(["git", "diff", "--cached", "--no-renames", "--name-only", "-z"], cwd=root)
@@ -747,26 +766,20 @@ def _commit(
     changed, touched = plan["changed"], plan["entities"]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     listed = ", ".join(e.rsplit("/", 1)[-1] for e in touched) or f"{len(changed)} files"
-    only = ["--", *changed] if scoped else []
-    _ok(run, ["git", "--literal-pathspecs", "add", "-A", *only], cwd=root, what="git add")
-    if scoped:
-        only = ["--", *_staged(root, run, changed)]
-        if len(only) == 1:  # every path in scope cancelled out (added, then deleted)
-            return False
-    _ok(
-        run,
-        [
-            "git",
-            "--literal-pathspecs",
-            "commit",
-            "-q",
-            "-m",
-            message or ns.sync_message(stamp, listed),
-            *(["--only", *only] if scoped else []),
-        ],
-        cwd=root,
-        what="git commit",
-    )
+    add = ["git", "--literal-pathspecs", "add", "-A"]
+    commit = ["git", "--literal-pathspecs", "commit", "-q"]
+    commit += ["-m", message or ns.sync_message(stamp, listed)]
+    if not scoped:
+        _ok(run, add, cwd=root, what="git add")
+        _ok(run, commit, cwd=root, what="git commit")
+        return True
+    with _pathspec_file(changed) as spec:
+        _ok(run, [*add, *spec], cwd=root, what="git add")
+    staged = _staged(root, run, changed)
+    if not staged:  # every path in scope cancelled out (added, then deleted)
+        return False
+    with _pathspec_file(staged) as spec:
+        _ok(run, [*commit, "--only", *spec], cwd=root, what="git commit")
     return True
 
 

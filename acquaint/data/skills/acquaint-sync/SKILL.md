@@ -29,6 +29,8 @@ acquaint sync push -m "..."  # commit everything; refused when the message leave
 acquaint sync pull       # rebase local work onto the remote
 ```
 
+**An agent pushes its own records by id** (`sync push <id> ...`), never the bare form: another session's unfinished records are in the same store. A bare `sync push` commits everything, which is what the operator means by it; its message check only refuses a message that leaves a changed record unnamed, so a message naming every record still sweeps them all up.
+
 `status` exits 1 if visibility is not `PRIVATE` or the hook is missing or changed. Treat either as an incident: stop pushing, tell the operator.
 
 ## A second machine (for example a server)
