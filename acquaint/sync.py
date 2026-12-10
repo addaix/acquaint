@@ -80,6 +80,8 @@ _GITIGNORE = (
 )
 _GITATTRIBUTES = "# one line-ending convention on every machine, so records parse the same everywhere\n* text=auto eol=lf\n"
 
+#: ``run(args, *, cwd=None)`` -> a ``CompletedProcess`` with text output. A runner shares the
+#: caller's filesystem: a scoped push hands git its paths in a temporary file (#107).
 Runner = Callable[..., Any]
 
 
@@ -172,7 +174,17 @@ def run_command(
     args = list(args)
     env = {**os.environ, "GH_HOST": GITHUB_HOST} if args and args[0] == "gh" else None
     try:
-        return subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=env)
+        # git writes paths as UTF-8 bytes on every platform: read them as such (not in the
+        # Windows code page), and keep any byte that is not UTF-8 as it was
+        return subprocess.run(
+            args,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            env=env,
+        )
     except FileNotFoundError as error:
         raise AcquaintError(
             f"{args[0]} is not installed or not on PATH ({error})"
@@ -740,9 +752,11 @@ def _pathspec_file(paths: Sequence[str]) -> Iterator[list[str]]:
     every path to git."""
     if not paths:
         raise ValueError("no paths: an empty pathspec would mean every path")
-    with tempfile.TemporaryDirectory(prefix="acquaint-pathspec-") as folder:
+    with tempfile.TemporaryDirectory(
+        prefix="acquaint-pathspec-", ignore_cleanup_errors=True
+    ) as folder:  # a scanner holding the file at cleanup must not fail a done commit
         spec = Path(folder) / "pathspec"
-        spec.write_bytes(b"\0".join(os.fsencode(p) for p in paths))
+        spec.write_bytes(b"\0".join(p.encode("utf-8", "surrogateescape") for p in paths))
         yield ["--pathspec-from-file", str(spec), "--pathspec-file-nul"]
 
 
@@ -776,7 +790,7 @@ def _commit(
         _ok(run, commit, cwd=root, what="git commit")
         return True
     with _pathspec_file(changed) as spec:
-        _ok(run, [*add, *spec], cwd=root, what="git add")
+        _ok(run, [*add, *spec], cwd=root, what="git add (git 2.25 or later is needed)")
     staged = _staged(root, run, changed)
     if not staged:  # every path in scope cancelled out (added, then deleted)
         return False

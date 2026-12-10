@@ -745,3 +745,13 @@ def test_an_empty_pathspec_file_is_refused():
     with pytest.raises(ValueError, match="every path"):
         with sync._pathspec_file([]):
             pass
+
+
+def test_a_scoped_push_commits_a_file_with_a_non_ascii_name(store_root, github, scripted_gh):
+    gh = FakeGh()
+    sync.init(store_root, REPO, run=gh)
+    note = store_root / "people" / "ada-lovelace" / "notes-é-日本.md"
+    note.write_text("x\n", encoding="utf-8")
+    assert sync.push(store_root, entities=["people/ada-lovelace"], run=gh)["committed"]
+    committed = _git("-c", "core.quotepath=off", "show", "--name-only", "--format=", "HEAD", cwd=store_root).stdout
+    assert "people/ada-lovelace/notes-é-日本.md" in committed
