@@ -387,10 +387,11 @@ def test_push_refuses_a_record_that_holds_conflict_markers(store_root, github, s
         sync.push(store_root, run=gh)
 
 
-def test_markers_in_a_file_with_windows_line_endings_are_found(store_root, github, scripted_gh):
+@pytest.mark.parametrize("end", ["\r\n", "\r\r\n", " \n", "\t\n"])
+def test_markers_in_a_file_with_windows_line_endings_are_found(store_root, github, scripted_gh, end):
     gh = FakeGh()
     sync.init(store_root, REPO, run=gh)
-    block = b"<<<<<<< Updated upstream\r\nx\r\n=======\r\ny\r\n>>>>>>>\r\n"
+    block = "".join(m + end for m in ("<<<<<<< Updated upstream", "x", "=======", "y", ">>>>>>>")).encode()
     (store_root / "people" / "ada-lovelace" / "PROFILE.md").write_bytes(block)
     with pytest.raises(AcquaintError, match="unresolved conflicts"):
         sync.push(store_root, run=gh)
@@ -755,3 +756,25 @@ def test_a_scoped_push_commits_a_file_with_a_non_ascii_name(store_root, github, 
     assert sync.push(store_root, entities=["people/ada-lovelace"], run=gh)["committed"]
     committed = _git("-c", "core.quotepath=off", "show", "--name-only", "--format=", "HEAD", cwd=store_root).stdout
     assert "people/ada-lovelace/notes-é-日本.md" in committed
+
+
+def test_a_rename_of_a_record_with_a_non_ascii_file_is_still_caught(store_root, github, scripted_gh):
+    """#113: the files at HEAD are read NUL-separated, so a non-ASCII name is not quoted."""
+    gh = FakeGh()
+    old = store_root / "people" / "ada-lovelace"
+    (old / "notes-é.md").write_text("a note long enough to be recognised after a move\n", encoding="utf-8")
+    sync.init(store_root, REPO, run=gh)
+    new = store_root / "people" / "ada-king"
+    old.rename(new)
+    assert sync._head_files(store_root, gh, "people/ada-lovelace") == [
+        "people/ada-lovelace/PROFILE.md", "people/ada-lovelace/notes-é.md",
+    ]
+    with pytest.raises(AcquaintError, match="looks like a rename"):
+        sync.push(store_root, entities=["people/ada-king"], run=gh)
+
+
+def test_the_files_at_head_of_a_store_with_no_commit_are_none(tmp_path):
+    root = tmp_path / "fresh"
+    root.mkdir()
+    _git("init", "-q", str(root))
+    assert sync._head_files(root, sync.run_command, "people/ada") == []
