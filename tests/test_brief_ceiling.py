@@ -228,6 +228,7 @@ def test_an_address_at_a_hidden_org_is_kept_and_a_hidden_conversation_is_left_ou
 @pytest.mark.parametrize("address", [
     "slack:@heron-bot", "github:@heron", "telegram:@heron_launch",
     "mastodon:@heronlaunch@example.org", "matrix:@heron-bot:matrix.org", "heron-team@example.org",
+    "xmpp:ada" + "@" + "heron.chat", "slack:U123" + "@" + "heron-launch.slack.com", "https://mastodon.social/@heron.launch",
 ])
 def test_a_handle_behind_an_at_sign_is_judged_whole(store, put, address):
     _fixture(store, put)
@@ -247,6 +248,12 @@ def test_the_persons_own_identities_are_kept(store, put):
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
     assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
     assert all(row["entity"] != "reach" for row in public["withheld"])
+    # a rule stating one of her own addresses is her own address too
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "github", "address": "heronfan"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["heronfan"]
 
 
 def test_already_told_comes_from_interaction_entries(store, put):

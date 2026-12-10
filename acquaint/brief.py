@@ -23,8 +23,8 @@ card, from :func:`acquaint.disclosure.disclose`:
   ``rule_from``, ``note`` or ``source`` that names a record above the ceiling (or carries
   such a tag) reads ``(withheld by the ceiling)``, and a rule whose channel, stated address
   (an email by its part before the ``@``: an address at a hidden org is still the person's)
-  or instruction does is left out; an address built from the person's own identities is
-  kept. The person's own reach notes are held to the tags only, like the card;
+  or instruction does is left out; one of the person's own addresses (their identities) is
+  judged by its tags only. The person's own reach notes are held to the tags only, like the card;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -125,9 +125,12 @@ def _visible(text: str) -> str:
 #: an address at an org above the ceiling is still the person's address.
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
 WITHHELD = "(withheld by the ceiling)"
-#: An email address, with or without a ``scheme:``: judged by its part before the ``@``.
-#: Anything else with an ``@`` (``slack:@heron-bot``, ``matrix:@a:b.org``) is judged whole.
-_EMAIL = re.compile(r"^(?:[\w.+-]+:)?([^@:\s]+)@[^@\s]+\.[^@\s]+$")
+#: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
+#: Anything else with an ``@`` (``slack:@heron-bot``, an ``xmpp:`` address, a URL) is
+#: judged whole: there the part after the ``@`` can name the conversation.
+_EMAIL = re.compile(
+    r"^(?:email:|mailto:)?([^@:/\s]+)@[^@/\s]+\.[^@/\s]+$", re.IGNORECASE
+)
 
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
@@ -148,16 +151,26 @@ def _reach_within(
     channels: Sequence[Mapping[str, Any]],
     terms: Sequence[str],
     keep: Callable[[str], bool],
+    *,
+    own: Sequence[str] = (),
 ) -> tuple[list[dict[str, Any]], int]:
     """The channels held to the ceiling, and how much was held back (#110).
+
+    ``own`` are the person's own addresses (``platform:value`` and ``value``, from their
+    identities): an address that is one of them is who they are, judged by its tags only
+    (their own record is never on the do-not-identify list either).
 
     A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
     carries a label or seal the audience may not see, reads :data:`WITHHELD`; a rule whose
     channel, address (an email by its part before the ``@``) or instruction does is left out.
     """
 
+    mine = set(own)
+
     def hidden(value: Any, key: str = "") -> bool:
         leaves = _leaves(value)
+        if key == "address" and leaves and all(leaf in mine for leaf in leaves):
+            return not all(map(keep, leaves))
         if key == "source":
             leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
         elif key == "address":
@@ -168,12 +181,7 @@ def _reach_within(
 
     shown, held = [], 0
     for channel in channels:
-        # an address built from the person's own identities is who they are, not a rule's
-        # words: their own record is never on the do-not-identify list either
-        judged = ("channel", "instruction") + (
-            () if channel.get("address_kind") == "identity" else ("address",)
-        )
-        if any(hidden(channel.get(k), k) for k in judged):
+        if any(hidden(channel.get(k), k) for k in ("channel", "address", "instruction")):
             held += 1
             continue
         blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
@@ -645,7 +653,13 @@ def compose_brief(
             )
         observations = shown
         terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
-        reach, reach_held = _reach_within(reach, terms, keep)
+        own = [
+            form
+            for i in entity.identities
+            if i.get("value")
+            for form in (f"{i.get('platform')}:{i.get('value')}", str(i.get("value")))
+        ]
+        reach, reach_held = _reach_within(reach, terms, keep, own=own)
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
         if reach_held:
             at_write_time["withheld"].append({"entity": "reach", "count": reach_held})
