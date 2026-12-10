@@ -388,7 +388,7 @@ def test_push_refuses_a_record_that_holds_conflict_markers(store_root, github, s
 
 
 @pytest.mark.parametrize("end", ["\r\n", "\r\r\n", " \n", "\t\n"])
-def test_markers_in_a_file_with_windows_line_endings_are_found(store_root, github, scripted_gh, end):
+def test_markers_followed_by_white_space_or_windows_line_endings_are_found(store_root, github, scripted_gh, end):
     gh = FakeGh()
     sync.init(store_root, REPO, run=gh)
     block = "".join(m + end for m in ("<<<<<<< Updated upstream", "x", "=======", "y", ">>>>>>>")).encode()
@@ -778,3 +778,16 @@ def test_the_files_at_head_of_a_store_with_no_commit_are_none(tmp_path):
     root.mkdir()
     _git("init", "-q", str(root))
     assert sync._head_files(root, sync.run_command, "people/ada") == []
+
+
+def test_a_record_whose_non_ascii_file_stays_behind_is_not_taken_for_a_rename(store_root, github, scripted_gh):
+    """#113: with the files at HEAD quoted, a file left in the old folder looked gone, and a
+    new record sharing PROFILE.md's text was refused as a rename of it."""
+    gh = FakeGh()
+    old = store_root / "people" / "ada-lovelace"
+    (old / "notes-é.md").write_text("stays here\n", encoding="utf-8")
+    sync.init(store_root, REPO, run=gh)
+    new = store_root / "people" / "ada-king"
+    new.mkdir()
+    (old / "PROFILE.md").rename(new / "PROFILE.md")
+    assert sync.push(store_root, entities=["people/ada-king"], run=gh)["committed"]
