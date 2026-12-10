@@ -186,7 +186,7 @@ def test_channel_rules_naming_a_project_above_the_ceiling_say_nothing_of_it(stor
     assert email["when"] == email["source"] == "(withheld by the ceiling)"  # never None: "any context"
     held = next(row["count"] for row in public["withheld"] if row["entity"] == "reach")
     assert held == 3  # the when, the source, and the rule whose instruction names Heron
-    assert "instruction(s) of the channel rules" in _section(public["text"], "Withheld")
+    assert "channel rule(s) or rule detail(s)" in _section(public["text"], "Withheld")
     assert "heron" not in _section(public["text"], "How to reach them").lower()
     named = compose_brief(store, ADA, purpose="reply", project="heron", audience=ONLY_ADA, today=TODAY)
     assert "heron" in json.dumps(named["reach"]).lower()
@@ -223,6 +223,30 @@ def test_an_address_at_a_hidden_org_is_kept_and_a_hidden_conversation_is_left_ou
     assert {"entity": "reach", "count": 2} in public["withheld"]
     named = compose_brief(store, ADA, purpose="reply", audience=ONLY_ADA, today=TODAY)
     assert "slack:#heron-launch" in json.dumps(named["reach"])
+
+
+@pytest.mark.parametrize("address", [
+    "slack:@heron-bot", "github:@heron", "telegram:@heron_launch",
+    "mastodon:@heronlaunch@example.org", "matrix:@heron-bot:matrix.org", "heron-team@example.org",
+])
+def test_a_handle_behind_an_at_sign_is_judged_whole(store, put, address):
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": address.split(":")[0] if ":" in address else "email", "address": address}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heron" not in json.dumps(public["reach"]).lower()
+    assert {"entity": "reach", "count": 1} in public["withheld"]
+
+
+def test_the_persons_own_identities_are_kept(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "github", "value": "heronfan", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    assert all(row["entity"] != "reach" for row in public["withheld"])
 
 
 def test_already_told_comes_from_interaction_entries(store, put):

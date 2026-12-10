@@ -21,9 +21,10 @@ card, from :func:`acquaint.disclosure.disclose`:
   judged by the readers it names, so forwarding does not count), or when its tag is
   malformed. The channel rules are held to it too: a rule's ``when``, ``address_when``,
   ``rule_from``, ``note`` or ``source`` that names a record above the ceiling (or carries
-  such a tag) reads ``(withheld by the ceiling)``, and a rule whose instruction does is left
-  out; the channel and its address are kept. The person's own reach notes are held to the
-  tags only, like the card;
+  such a tag) reads ``(withheld by the ceiling)``, and a rule whose channel, stated address
+  (an email by its part before the ``@``: an address at a hidden org is still the person's)
+  or instruction does is left out; an address built from the person's own identities is
+  kept. The person's own reach notes are held to the tags only, like the card;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -124,6 +125,10 @@ def _visible(text: str) -> str:
 #: an address at an org above the ceiling is still the person's address.
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
 WITHHELD = "(withheld by the ceiling)"
+#: An email address, with or without a ``scheme:``: judged by its part before the ``@``.
+#: Anything else with an ``@`` (``slack:@heron-bot``, ``matrix:@a:b.org``) is judged whole.
+_EMAIL = re.compile(r"^(?:[\w.+-]+:)?([^@:\s]+)@[^@\s]+\.[^@\s]+$")
+
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
 #: every ``self:`` source). Only these words: any other prefix is judged like the rest.
@@ -156,14 +161,19 @@ def _reach_within(
         if key == "source":
             leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
         elif key == "address":
-            leaves = [leaf.split("@", 1)[0] if "@" in leaf[1:] else leaf for leaf in leaves]
+            leaves = [m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves]
         return bool(leaves) and (
             mentions(terms, *leaves) or not all(map(keep, leaves))
         )
 
     shown, held = [], 0
     for channel in channels:
-        if any(hidden(channel.get(k), k) for k in ("channel", "address", "instruction")):
+        # an address built from the person's own identities is who they are, not a rule's
+        # words: their own record is never on the do-not-identify list either
+        judged = ("channel", "instruction") + (
+            () if channel.get("address_kind") == "identity" else ("address",)
+        )
+        if any(hidden(channel.get(k), k) for k in judged):
             held += 1
             continue
         blanked = [k for k in _REACH_DETAILS if hidden(channel.get(k), k)]
@@ -809,7 +819,7 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
-            else f"- {row['count']} detail(s) or instruction(s) of the channel rules naming a record above the ceiling, left out"
+            else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
             if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
         )
