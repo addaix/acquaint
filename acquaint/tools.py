@@ -79,6 +79,7 @@ from acquaint.lookup import (
     reach_channels,
     resolve_handle,
 )
+from acquaint.resources import data_path
 from acquaint.refresh import CONFIG_FILE, SOURCES_FILE, empty_status, refresh_status
 from acquaint.review import review_person
 from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store, data_dir as _data_dir
@@ -106,6 +107,7 @@ __all__ = [
     "digest_sweep",
     "disclosure",
     "forget",
+    "install_skills",
     "lint",
     "new",
     "pack",
@@ -1674,6 +1676,45 @@ def refresh_due(
 
 
 #: Every tool, in the order surfaces list them.
+def install_skills(*, target: str | None = None, write: bool = False) -> dict:
+    """Link the skills and agents acquaint ships into an agent host's folders (default ``~/.claude``).
+
+    Without ``write`` it only says what it would do. A link that already points at the shipped
+    folder is ``current``; any other file or folder of that name is left alone (``exists``).
+    Links follow the installed package, so they stay right after an upgrade.
+    """
+    base = Path(str(data_path("skills"))).parent
+    host = Path(target).expanduser() if target else Path.home() / ".claude"
+    actions = []
+    for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
+        for found in sorted((base / kind).glob(pattern)):
+            item = found.parent if kind == "skills" else found
+            link = host / kind / item.name
+            if link.is_symlink() and link.resolve() == item.resolve():
+                state = "current"
+            elif link.exists() or link.is_symlink():
+                state = "exists"
+            else:
+                state = "new"
+            actions.append(
+                {"kind": kind, "name": item.name, "link": str(link), "state": state}
+            )
+            if write and state == "new":
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(item)
+    lines = [f"{a['kind']}/{a['name']}: {a['state']}" for a in actions]
+    if not write:
+        lines.append("nothing was changed; repeat with --write to link them")
+    return {
+        "ok": True,
+        "summary": f"{len(actions)} skills and agents" + ("" if write else " (dry run)"),
+        "dry_run": not write,
+        "target": str(host),
+        "skills": actions,
+        "text": "\n".join(lines),
+    }
+
+
 TOOLS = [
     who,
     resolve,
@@ -1712,12 +1753,14 @@ TOOLS = [
     said_add,
     said_correct,
     pack,
+    install_skills,
 ]
 
 #: What each tool changes, for surfaces that must decide what to expose or confirm.
 #: ``read`` changes nothing and stays local; ``append`` adds to a log; ``create`` adds a
 #: record; ``rewrite`` changes existing records; ``destructive`` removes data;
-#: ``external-read`` queries a remote service; ``external`` acts on one.
+#: ``external-read`` queries a remote service; ``external`` acts on one; ``host`` changes the
+#: agent host's own folders (``~/.claude``), never the record store.
 SIDE_EFFECTS = {
     "who": "read",
     "resolve": "read",
@@ -1743,6 +1786,7 @@ SIDE_EFFECTS = {
     "digest_mark": "rewrite",
     "digest_sweep": "rewrite",
     "refresh_due": "read",
+    "install_skills": "host",
     "asks": "read",
     "ask_add": "append",
     # bytes cross the data root (a local file in, a local file out): CLI only, not offered to an MCP client
