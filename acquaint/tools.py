@@ -17,6 +17,7 @@ with a :class:`~acquaint.store.Store`.
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -1675,13 +1676,28 @@ def refresh_due(
     }
 
 
-#: Every tool, in the order surfaces list them.
+def _link_state(link: Path, item: Path, *, kind: str) -> str:
+    """``new``, ``current``, ``stale`` (a link into another install of this package's data, or to
+    nothing: safe to replace) or ``exists`` (anything else: not ours, left alone)."""
+    if link.is_symlink():
+        if link.resolve() == item.resolve():
+            return "current"
+        target = Path(os.readlink(link))
+        if not link.exists() or target.parts[-3:] == ("data", kind, item.name):
+            return "stale"
+        return "exists"
+    return "exists" if link.exists() else "new"
+
+
 def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     """Link the skills and agents acquaint ships into an agent host's folders (default ``~/.claude``).
 
     Without ``write`` it only says what it would do. A link that already points at the shipped
-    folder is ``current``; any other file or folder of that name is left alone (``exists``).
-    Links follow the installed package, so they stay right after an upgrade.
+    folder is ``current``; one into an older install of this package (or to nothing) is ``stale``
+    and ``write`` repoints it; any other file or folder of that name is left alone (``exists``).
+    A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer
+    Mode or an administrator shell). Links follow the installed package, so run it again after
+    ``uv tool upgrade`` moves it.
     """
     base = Path(str(data_path("skills"))).parent
     host = Path(target).expanduser() if target else Path.home() / ".claude"
@@ -1690,24 +1706,35 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
         for found in sorted((base / kind).glob(pattern)):
             item = found.parent if kind == "skills" else found
             link = host / kind / item.name
-            if link.is_symlink() and link.resolve() == item.resolve():
-                state = "current"
-            elif link.exists() or link.is_symlink():
-                state = "exists"
-            else:
-                state = "new"
+            try:
+                for folder in (host, host / kind):
+                    if folder.exists() and not folder.is_dir():
+                        raise OSError(f"{folder} is not a folder")
+                state = _link_state(link, item, kind=kind)
+                if write and state in ("new", "stale"):
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    if state == "stale":
+                        link.unlink()
+                    link.symlink_to(item)
+            except OSError as error:
+                state = f"error: {error.strerror or error}"
             actions.append(
                 {"kind": kind, "name": item.name, "link": str(link), "state": state}
             )
-            if write and state == "new":
-                link.parent.mkdir(parents=True, exist_ok=True)
-                link.symlink_to(item)
+    if not actions:
+        raise AcquaintError(f"no shipped skills or agents found under {base}")
+    counts = {}
+    for a in actions:
+        key = a["state"].split(":")[0]
+        counts[key] = counts.get(key, 0) + 1
     lines = [f"{a['kind']}/{a['name']}: {a['state']}" for a in actions]
     if not write:
         lines.append("nothing was changed; repeat with --write to link them")
+    failed = counts.get("error", 0)
     return {
-        "ok": True,
-        "summary": f"{len(actions)} skills and agents" + ("" if write else " (dry run)"),
+        "ok": not failed,
+        "summary": ", ".join(f"{n} {state}" for state, n in counts.items())
+        + ("" if write else " (dry run)"),
         "dry_run": not write,
         "target": str(host),
         "skills": actions,
@@ -1715,6 +1742,7 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     }
 
 
+#: Every tool, in the order surfaces list them.
 TOOLS = [
     who,
     resolve,

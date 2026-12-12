@@ -48,5 +48,51 @@ def test_a_folder_of_the_same_name_is_left_alone(tmp_path):
     assert (mine / "SKILL.md").read_text() == "mine"
 
 
-def test_it_is_not_an_mcp_tool():
-    assert "acquaint.tools:install_skills" not in refs()
+def test_a_link_into_an_old_install_or_to_nothing_is_repointed_but_a_users_own_link_is_not(
+    tmp_path,
+):
+    skills, _ = _shipped()
+    old, mine, gone = skills[0], skills[1], skills[2]
+    (tmp_path / "skills").mkdir()
+    # an older install of this package (same data/skills/<name> tail), then the user's own copy
+    # elsewhere, then a link to nothing
+    stale_home = tmp_path / "old" / "acquaint" / "data" / "skills" / old
+    stale_home.mkdir(parents=True)
+    (tmp_path / "skills" / old).symlink_to(stale_home)
+    own = tmp_path / "my-skills" / mine
+    own.mkdir(parents=True)
+    (tmp_path / "skills" / mine).symlink_to(own)
+    (tmp_path / "skills" / gone).symlink_to(tmp_path / "nowhere")
+    states = {
+        a["name"]: a["state"]
+        for a in tools.install_skills(target=str(tmp_path))["skills"]
+        if a["kind"] == "skills"
+    }
+    assert (states[old], states[mine], states[gone]) == ("stale", "exists", "stale")
+    tools.install_skills(target=str(tmp_path), write=True)
+    shipped = Path(str(data_path("skills")))
+    assert (tmp_path / "skills" / old).resolve() == (shipped / old).resolve()
+    assert (tmp_path / "skills" / gone).resolve() == (shipped / gone).resolve()
+    assert (
+        tmp_path / "skills" / mine
+    ).resolve() == own.resolve()  # the user's link stays
+
+
+def test_a_target_that_cannot_hold_links_is_an_error_on_its_rows_not_a_traceback(
+    tmp_path,
+):
+    target = tmp_path / "file"
+    target.write_text("not a folder")
+    result = tools.install_skills(target=str(target), write=True)
+    assert result["ok"] is False
+    assert all(a["state"].startswith("error") for a in result["skills"])
+    assert (
+        tools.install_skills(target=str(target))["ok"] is False
+    )  # a dry run says so too
+    folder = tmp_path / "host"
+    folder.mkdir()
+    (folder / "skills").write_text("a file where the folder should be")
+    result = tools.install_skills(target=str(folder))
+    states = {a["kind"]: a["state"] for a in result["skills"]}
+    assert states["skills"].startswith("error") and states["agents"] == "new"
+    assert result["ok"] is False and "error" in result["summary"]
