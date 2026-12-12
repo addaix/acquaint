@@ -17,6 +17,8 @@ with a :class:`~acquaint.store.Store`.
 
 from __future__ import annotations
 
+import os
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -79,6 +81,7 @@ from acquaint.lookup import (
     reach_channels,
     resolve_handle,
 )
+from acquaint.resources import data_path
 from acquaint.refresh import CONFIG_FILE, SOURCES_FILE, empty_status, refresh_status
 from acquaint.review import review_person
 from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store, data_dir as _data_dir
@@ -106,6 +109,7 @@ __all__ = [
     "digest_sweep",
     "disclosure",
     "forget",
+    "install_skills",
     "lint",
     "new",
     "pack",
@@ -1673,6 +1677,90 @@ def refresh_due(
     }
 
 
+def _link_state(link: Path, item: Path, *, kind: str) -> str:
+    """``new``, ``current``, ``stale`` or ``exists`` (not ours: left alone, whatever it is).
+
+    Only a link to nothing whose target ends in ``acquaint/data/<kind>/<name>`` is ``stale``: an
+    earlier install of this package that has since moved or been removed. A live link elsewhere
+    (the user's own copy, another package's skill, a development checkout) is never touched.
+    """
+    if link.is_symlink():
+        try:
+            if link.resolve(strict=True) == item.resolve():
+                return "current"
+        except (FileNotFoundError, NotADirectoryError):  # dangling: nothing is there
+            tail = Path(os.readlink(link)).parts[-4:]
+            return "stale" if tail == ("acquaint", "data", kind, item.name) else "exists"
+        except (
+            OSError,
+            RuntimeError,
+        ):  # unreadable now, or a loop (RuntimeError before 3.13)
+            return "exists"
+        return "exists"
+    return "exists" if link.exists() else "new"
+
+
+def install_skills(*, target: str | None = None, write: bool = False) -> dict:
+    """Link the skills and agents acquaint ships into an agent host's folders (default ``~/.claude``).
+
+    Without ``write`` it only says what it would do. A link that already points at the shipped
+    folder is ``current``; a dangling one into an older install of this package is ``stale`` and
+    ``write`` repoints it; anything else of that name (a folder, the user's own link) is left
+    alone (``exists``).
+    A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer
+    Mode or an administrator shell). Links follow the installed package, so run it again after
+    ``uv tool upgrade`` moves it.
+    """
+    base = Path(str(data_path("skills"))).parent
+    host = Path(target).expanduser() if target else Path.home() / ".claude"
+    actions = []
+    for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
+        for found in sorted((base / kind).glob(pattern)):
+            item = found.parent if kind == "skills" else found
+            link = host / kind / item.name
+            try:
+                for folder in (host, host / kind):
+                    if folder.exists() and not folder.is_dir():
+                        raise OSError(f"{folder} is not a folder")
+                state = _link_state(link, item, kind=kind)
+                if write and state == "new":
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(item, target_is_directory=item.is_dir())
+                elif write and state == "stale":
+                    fresh = link.with_name(f".{item.name}.{uuid.uuid4().hex[:8]}.tmp")
+                    try:
+                        fresh.symlink_to(item, target_is_directory=item.is_dir())
+                        os.replace(
+                            fresh, link
+                        )  # atomic: an old link is never left missing
+                    finally:
+                        fresh.unlink(missing_ok=True)
+            except OSError as error:
+                state = f"error: {error}"
+            actions.append(
+                {"kind": kind, "name": item.name, "link": str(link), "state": state}
+            )
+    if not actions:
+        raise AcquaintError(f"no shipped skills or agents found under {base}")
+    counts = {}
+    for a in actions:
+        key = a["state"].split(":")[0]
+        counts[key] = counts.get(key, 0) + 1
+    lines = [f"{a['kind']}/{a['name']}: {a['state']}" for a in actions]
+    failed = counts.get("error", 0)
+    if not write and not failed:
+        lines.append("nothing was changed; repeat with --write to link them")
+    return {
+        "ok": not failed,
+        "summary": ", ".join(f"{n} {state}" for state, n in counts.items())
+        + ("" if write else " (dry run)"),
+        "dry_run": not write,
+        "target": str(host),
+        "skills": actions,
+        "text": "\n".join(lines),
+    }
+
+
 #: Every tool, in the order surfaces list them.
 TOOLS = [
     who,
@@ -1712,12 +1800,14 @@ TOOLS = [
     said_add,
     said_correct,
     pack,
+    install_skills,
 ]
 
 #: What each tool changes, for surfaces that must decide what to expose or confirm.
 #: ``read`` changes nothing and stays local; ``append`` adds to a log; ``create`` adds a
 #: record; ``rewrite`` changes existing records; ``destructive`` removes data;
-#: ``external-read`` queries a remote service; ``external`` acts on one.
+#: ``external-read`` queries a remote service; ``external`` acts on one; ``host`` changes the
+#: agent host's own folders (``~/.claude``), never the record store.
 SIDE_EFFECTS = {
     "who": "read",
     "resolve": "read",
@@ -1743,6 +1833,7 @@ SIDE_EFFECTS = {
     "digest_mark": "rewrite",
     "digest_sweep": "rewrite",
     "refresh_due": "read",
+    "install_skills": "host",
     "asks": "read",
     "ask_add": "append",
     # bytes cross the data root (a local file in, a local file out): CLI only, not offered to an MCP client

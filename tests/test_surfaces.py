@@ -17,10 +17,10 @@ TOOL_NAMES = [
     "who", "resolve", "check", "fact", "reach", "brief", "remember", "lint", "new", "rename",
     "forget", "sync_init", "sync_push", "sync_pull", "sync_status", "style_lint", "disclosure", "review", "todo_preflight",
     "digest", "digest_new", "digest_append", "digest_mark", "digest_sweep", "refresh_due",
-    "asks", "ask_add", "asset_add", "asset_get", "asset_ls", "asset_gc", "ask_settle", "ask_confirm", "said", "said_add", "said_correct", "pack",
+    "asks", "ask_add", "asset_add", "asset_get", "asset_ls", "asset_gc", "ask_settle", "ask_confirm", "said", "said_add", "said_correct", "pack", "install_skills",
 ]
 SURFACE_LIBS = {"argh", "cw", "click", "typer", "fastapi", "starlette", "uvicorn", "flask", "mcp", "fastmcp", "qh", "uf", "py2mcp"}
-EFFECTS = {"read", "append", "create", "rewrite", "destructive", "external-read", "external"}
+EFFECTS = {"read", "append", "create", "rewrite", "destructive", "external-read", "external", "host"}
 
 
 def _python(code):
@@ -107,7 +107,7 @@ def test_resolve_is_ok_only_for_an_active_identity_on_a_named_platform(tmp_path)
 def test_mcp_exposes_only_local_reading_appending_and_creating_tools():
     exposed = [ref.split(":", 1)[1] for ref in refs()]
     assert exposed == [n for n in (t.__name__ for t in tools.TOOLS) if tools.SIDE_EFFECTS[n] in {"read", "append", "create"}]
-    assert not {"forget", "rename", "sync_init", "sync_push", "sync_pull", "sync_status"} & set(exposed)
+    assert not {"forget", "rename", "sync_init", "sync_push", "sync_pull", "sync_status", "install_skills"} & set(exposed)
 
 
 def test_mcp_server_registers_those_tools_without_data_dir():
