@@ -134,9 +134,9 @@ def test_an_exists_row_says_when_it_is_a_copy_or_another_install(tmp_path):
     result = tools.install_skills(target=str(tmp_path), write=True)
     rows = {a["name"]: a for a in result["skills"]}
     assert {rows[n]["state"] for n in (same, differs, other)} == {"exists"}
-    assert "identical" in rows[same]["detail"] and "differs" in rows[differs]["detail"]
+    assert "matches" in rows[same]["detail"] and "differs" in rows[differs]["detail"]
     assert "another acquaint install" in rows[other]["detail"]
-    assert result["ok"] and "identical" in result["text"]
+    assert result["ok"] and "matches" in result["text"]
     assert not copy.is_symlink() and (mine / "SKILL.md").read_text() == "mine"
 
 
@@ -147,10 +147,26 @@ def test_a_link_to_something_no_longer_shipped_is_reported_not_removed(tmp_path)
     gone.symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / "retired-skill")
     users = tmp_path / "skills" / "my-own"
     users.symlink_to(tmp_path / "elsewhere" / "my-own")
+    renamed = tmp_path / "skills" / "renamed"  # a name of its own: the user's, not an orphan
+    renamed.symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / "retired-two")
     result = tools.install_skills(target=str(tmp_path), write=True)
     orphans = [a for a in result["skills"] if a["state"] == "orphan"]
     assert [a["name"] for a in orphans] == ["retired-skill"]
-    assert result["ok"] and gone.is_symlink() and users.is_symlink()
+    assert "remove the dangling link" in orphans[0]["detail"]
+    assert result["ok"] and gone.is_symlink() and users.is_symlink() and renamed.is_symlink()
+
+
+def test_a_live_link_to_an_unshipped_skill_is_left_alone_not_called_dead(tmp_path):
+    dev = tmp_path / "checkout" / "acquaint" / "data" / "skills" / "next-skill"
+    dev.mkdir(parents=True)
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "next-skill").symlink_to(dev)
+    (row,) = [
+        a
+        for a in tools.install_skills(target=str(tmp_path))["skills"]
+        if a["state"] == "orphan"
+    ]
+    assert "left alone" in row["detail"]
 
 
 def test_the_default_host_follows_claude_config_dir(tmp_path, monkeypatch):
@@ -158,11 +174,14 @@ def test_the_default_host_follows_claude_config_dir(tmp_path, monkeypatch):
     assert tools.install_skills()["target"] == str(tmp_path / "second-account")
 
 
-def test_an_empty_target_is_an_error_not_the_real_home(tmp_path):
-
-
-    with pytest.raises(tools.AcquaintError, match="empty"):
-        tools.install_skills(target="", write=True)
+def test_an_empty_target_is_an_error_not_the_real_home(tmp_path, monkeypatch):
+    # isolated: were the guard to go, the links must land here, not in a real ~/.claude
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "host"))
+    for empty in ("", "   "):
+        with pytest.raises(tools.AcquaintError, match="empty"):
+            tools.install_skills(target=empty, write=True)
+    assert not (tmp_path / "host").exists()
 
 
 def test_a_throwaway_install_refuses_write_and_warns_on_a_dry_run(tmp_path, monkeypatch):
@@ -179,5 +198,6 @@ def test_cache_paths_are_throwaway_and_a_tool_install_is_not(tmp_path):
     uvx = tmp_path / ".cache" / "uv" / "archive-v0" / "abc" / "acquaint" / "data"
     pipx = tmp_path / ".local" / "pipx" / ".cache" / "abc" / "acquaint" / "data"
     tool = tmp_path / ".local" / "share" / "uv" / "tools" / "acquaint" / "data"
-    assert tools._ephemeral(uvx) and tools._ephemeral(pipx)
+    mac = tmp_path / "Library" / "Caches" / "pipx" / "abc" / "acquaint" / "data"
+    assert tools._ephemeral(uvx) and tools._ephemeral(pipx) and tools._ephemeral(mac)
     assert not tools._ephemeral(tool)

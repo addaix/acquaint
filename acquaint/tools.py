@@ -1718,13 +1718,20 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
         (item / "SKILL.md", link / "SKILL.md") if kind == "skills" else (item, link)
     )
     try:
-        same = there.is_file() and there.read_bytes() == shipped.read_bytes()
+        same = (
+            there.is_file()
+            and there.stat().st_size == shipped.stat().st_size
+            and there.read_bytes() == shipped.read_bytes()
+        )
     except OSError:
         return ""
+    label = "its SKILL.md" if kind == "skills" else "it"
     if same:
-        return "a copy identical to the shipped one; remove it to link instead"
+        return f"a copy: {label} matches the shipped one; remove it to link instead"
     if there.is_file():
-        return "a copy that differs from the shipped one (yours, or an older acquaint)"
+        return (
+            f"a copy: {label} differs from the shipped one (yours, or an older acquaint)"
+        )
     return ""
 
 
@@ -1744,7 +1751,12 @@ def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
                         "name": name,
                         "link": str(link),
                         "state": "orphan",
-                        "detail": "acquaint no longer ships it; remove the link by hand",
+                        "detail": "not shipped by this install of acquaint; "
+                        + (
+                            "remove the dangling link by hand"
+                            if not link.exists()
+                            else "left alone"
+                        ),
                     }
                 )
     return rows
@@ -1752,7 +1764,12 @@ def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
 
 #: Parts of a path that mark a throwaway install (``uvx``, ``uv run --with``, ``pipx run``):
 #: a cache that ``uv cache clean`` or pipx empties, taking every link with it.
-_EPHEMERAL_MARKS = (("archive-v0",), ("pipx", ".cache"))
+_EPHEMERAL_MARKS = (
+    ("archive-v0",),
+    ("pipx", ".cache"),
+    ("pipx", "Caches"),  # macOS: ~/Library/Caches/pipx
+    ("pipx", "Cache"),  # Windows: ...\\pipx\\pipx\\Cache
+)
 
 
 def _ephemeral(base: Path) -> bool:
@@ -1762,7 +1779,9 @@ def _ephemeral(base: Path) -> bool:
 
 def _default_host() -> Path:
     """The agent host: ``$CLAUDE_CONFIG_DIR`` when set (a second account), else ``~/.claude``."""
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
+    return Path(
+        (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip() or "~/.claude"
+    ).expanduser()
 
 
 def install_skills(*, target: str | None = None, write: bool = False) -> dict:
@@ -1790,7 +1809,7 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             "cache is cleaned. Install it for good first (uv tool install acquaint), then "
             "run install-skills from that install."
         )
-    host = Path(target).expanduser() if target else _default_host()
+    host = Path(str(target).strip()).expanduser() if target else _default_host()
     actions = []
     shipped = set()
     for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
