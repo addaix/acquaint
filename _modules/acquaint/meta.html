@@ -162,7 +162,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
 </span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.lookup</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_entity</span>
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.lookup</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_entity</span><span class="p">,</span> <span class="n">identity_status</span>
 </span><span data-line="32"><span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquaintError</span><span class="p">,</span> <span class="n">Store</span>
 </span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.sync</span><span class="w"> </span><span class="kn">import</span> <span class="n">Runner</span><span class="p">,</span> <span class="n">run_command</span>
 </span><span data-line="34">
@@ -214,7 +214,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="74">    <span class="k">for</span> <span class="n">identity</span> <span class="ow">in</span> <span class="n">person</span><span class="o">.</span><span class="n">identities</span><span class="p">:</span>
 </span><span data-line="75">        <span class="k">if</span> <span class="p">(</span>
 </span><span data-line="76">            <span class="nb">str</span><span class="p">(</span><span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"github"</span>
-</span><span data-line="77">            <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"active"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"active"</span>
+</span><span data-line="77">            <span class="ow">and</span> <span class="n">identity_status</span><span class="p">(</span><span class="n">identity</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"active"</span>
 </span><span data-line="78">        <span class="p">):</span>
 </span><span data-line="79">            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span>
 </span><span data-line="80">    <span class="k">return</span> <span class="kc">None</span>
@@ -363,7 +363,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
+      <script src="../../_static/documentation_options.js?v=b153cf10"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

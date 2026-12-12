@@ -878,7 +878,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="705"><span class="k">def</span><span class="w"> </span><span class="nf">_identity_index</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 </span><span data-line="706"><span class="w">    </span><span class="sd">"""``{(platform, handle): record key}`` for every handle exactly one record owns: built once per ``cache``, not once per reader."""</span>
 </span><span data-line="707">    <span class="k">if</span> <span class="s2">"</span><span class="se">\0</span><span class="s2">index"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
-</span><span data-line="708">        <span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.lookup</span><span class="w"> </span><span class="kn">import</span> <span class="n">USABLE_STATUSES</span><span class="p">,</span> <span class="n">_status</span> <span class="k">as</span> <span class="n">_identity_status</span>
+</span><span data-line="708">        <span class="kn">from</span><span class="w"> </span><span class="nn">acquaint.lookup</span><span class="w"> </span><span class="kn">import</span> <span class="n">USABLE_STATUSES</span><span class="p">,</span> <span class="n">identity_status</span> <span class="k">as</span> <span class="n">_identity_status</span>
 </span><span data-line="709">
 </span><span data-line="710">        <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 </span><span data-line="711">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">store</span><span class="p">:</span>
@@ -1297,7 +1297,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
+      <script src="../../_static/documentation_options.js?v=b153cf10"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
