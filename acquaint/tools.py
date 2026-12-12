@@ -1677,14 +1677,19 @@ def refresh_due(
 
 
 def _link_state(link: Path, item: Path, *, kind: str) -> str:
-    """``new``, ``current``, ``stale`` (a link into another install of this package's data, or to
-    nothing: safe to replace) or ``exists`` (anything else: not ours, left alone)."""
+    """``new``, ``current``, ``stale`` or ``exists`` (not ours: left alone, whatever it is).
+
+    Only a link to nothing whose target ends in ``acquaint/data/<kind>/<name>`` is ``stale``: an
+    earlier install of this package that has since moved or been removed. A live link elsewhere
+    (the user's own copy, another package's skill, a development checkout) is never touched.
+    """
     if link.is_symlink():
-        if link.resolve() == item.resolve():
-            return "current"
-        target = Path(os.readlink(link))
-        if not link.exists() or target.parts[-3:] == ("data", kind, item.name):
-            return "stale"
+        try:
+            if link.resolve(strict=True) == item.resolve():
+                return "current"
+        except (OSError, RuntimeError):  # dangling, or a loop (RuntimeError before 3.13)
+            tail = Path(os.readlink(link)).parts[-4:]
+            return "stale" if tail == ("acquaint", "data", kind, item.name) else "exists"
         return "exists"
     return "exists" if link.exists() else "new"
 
@@ -1693,8 +1698,9 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     """Link the skills and agents acquaint ships into an agent host's folders (default ``~/.claude``).
 
     Without ``write`` it only says what it would do. A link that already points at the shipped
-    folder is ``current``; one into an older install of this package (or to nothing) is ``stale``
-    and ``write`` repoints it; any other file or folder of that name is left alone (``exists``).
+    folder is ``current``; a dangling one into an older install of this package is ``stale`` and
+    ``write`` repoints it; anything else of that name (a folder, the user's own link) is left
+    alone (``exists``).
     A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer
     Mode or an administrator shell). Links follow the installed package, so run it again after
     ``uv tool upgrade`` moves it.
@@ -1713,11 +1719,12 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
                 state = _link_state(link, item, kind=kind)
                 if write and state in ("new", "stale"):
                     link.parent.mkdir(parents=True, exist_ok=True)
-                    if state == "stale":
-                        link.unlink()
-                    link.symlink_to(item)
+                    fresh = link.with_name(f".{item.name}.acquaint-tmp")
+                    fresh.unlink(missing_ok=True)
+                    fresh.symlink_to(item)
+                    os.replace(fresh, link)  # atomic: an old link is never left missing
             except OSError as error:
-                state = f"error: {error.strerror or error}"
+                state = f"error: {error}"
             actions.append(
                 {"kind": kind, "name": item.name, "link": str(link), "state": state}
             )
@@ -1728,9 +1735,9 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
         key = a["state"].split(":")[0]
         counts[key] = counts.get(key, 0) + 1
     lines = [f"{a['kind']}/{a['name']}: {a['state']}" for a in actions]
-    if not write:
-        lines.append("nothing was changed; repeat with --write to link them")
     failed = counts.get("error", 0)
+    if not write and not failed:
+        lines.append("nothing was changed; repeat with --write to link them")
     return {
         "ok": not failed,
         "summary": ", ".join(f"{n} {state}" for state, n in counts.items())

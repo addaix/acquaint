@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from acquaint import tools
-from acquaint.mcp import refs
 from acquaint.resources import data_path
 
 
@@ -48,34 +47,38 @@ def test_a_folder_of_the_same_name_is_left_alone(tmp_path):
     assert (mine / "SKILL.md").read_text() == "mine"
 
 
-def test_a_link_into_an_old_install_or_to_nothing_is_repointed_but_a_users_own_link_is_not(
-    tmp_path,
-):
+def test_only_a_dangling_link_into_an_old_install_is_repointed(tmp_path):
     skills, _ = _shipped()
-    old, mine, gone = skills[0], skills[1], skills[2]
+    old, other, dev, mine, gone, loop = skills[:6]
     (tmp_path / "skills").mkdir()
-    # an older install of this package (same data/skills/<name> tail), then the user's own copy
-    # elsewhere, then a link to nothing
-    stale_home = tmp_path / "old" / "acquaint" / "data" / "skills" / old
-    stale_home.mkdir(parents=True)
-    (tmp_path / "skills" / old).symlink_to(stale_home)
-    own = tmp_path / "my-skills" / mine
-    own.mkdir(parents=True)
-    (tmp_path / "skills" / mine).symlink_to(own)
-    (tmp_path / "skills" / gone).symlink_to(tmp_path / "nowhere")
+    link = lambda name: tmp_path / "skills" / name  # noqa: E731
+    # an older install that has since been removed: dangling, with this package's data tail
+    link(old).symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / old)
+    # live links that are not ours: another package's skill of the same name, a development
+    # checkout of this package, the user's own copy
+    for name, home in (
+        (other, tmp_path / "otherpkg" / "data" / "skills" / other),
+        (dev, tmp_path / "checkout" / "acquaint" / "data" / "skills" / dev),
+        (mine, tmp_path / "my-skills" / mine),
+    ):
+        home.mkdir(parents=True)
+        link(name).symlink_to(home)
+    link(gone).symlink_to(tmp_path / "unmounted" / "x")  # the user's, dangling
+    link(loop).symlink_to(link(loop))  # a loop
     states = {
         a["name"]: a["state"]
         for a in tools.install_skills(target=str(tmp_path))["skills"]
         if a["kind"] == "skills"
     }
-    assert (states[old], states[mine], states[gone]) == ("stale", "exists", "stale")
+    assert states[old] == "stale"
+    assert {states[n] for n in (other, dev, mine, gone, loop)} == {"exists"}
     tools.install_skills(target=str(tmp_path), write=True)
     shipped = Path(str(data_path("skills")))
-    assert (tmp_path / "skills" / old).resolve() == (shipped / old).resolve()
-    assert (tmp_path / "skills" / gone).resolve() == (shipped / gone).resolve()
-    assert (
-        tmp_path / "skills" / mine
-    ).resolve() == own.resolve()  # the user's link stays
+    assert link(old).resolve() == (shipped / old).resolve()
+    for name in (other, dev, mine):  # untouched
+        assert link(name).resolve() == link(name).readlink().resolve()
+    assert str(link(gone).readlink()).endswith("unmounted/x")
+    assert not list((tmp_path / "skills").glob(".*acquaint-tmp"))
 
 
 def test_a_target_that_cannot_hold_links_is_an_error_on_its_rows_not_a_traceback(

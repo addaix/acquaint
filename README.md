@@ -116,7 +116,7 @@ Eight skills ship inside the package (`acquaint/data/skills/`) and install with 
 gh skill install thorwhalen/acquaint acquaint --agent claude-code
 ```
 
-`gh skill` needs a recent `gh`. Without it, `acquaint install-skills` links the skills and agents from the installed package into `~/.claude/` (`--target DIR` for another host; a dry run unless you pass `--write`, and it never replaces a folder of the same name). The links follow the package: run it again after `uv tool upgrade` moves it, and a link into the old install is repointed (`stale`). If you already have a user-level skill named `deslop`, skip acquaint's or install it under another name: two skills with the same name at the same scope replace each other.
+`gh skill` needs a recent `gh`. Without it, `acquaint install-skills` links the skills and agents from the installed package into `~/.claude/` (`--target DIR` for another host; a dry run unless you pass `--write`, and it never replaces a folder of the same name). The links follow the package: run it again after `uv tool upgrade` moves it, and a dangling link into the old install is repointed (`stale`); a link of yours is never touched. If you already have a user-level skill named `deslop`, skip acquaint's or install it under another name: two skills with the same name at the same scope replace each other.
 
 ## MCP
 
