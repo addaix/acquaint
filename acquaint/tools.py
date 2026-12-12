@@ -18,6 +18,7 @@ with a :class:`~acquaint.store.Store`.
 from __future__ import annotations
 
 import os
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -1687,9 +1688,14 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
         try:
             if link.resolve(strict=True) == item.resolve():
                 return "current"
-        except (OSError, RuntimeError):  # dangling, or a loop (RuntimeError before 3.13)
+        except (FileNotFoundError, NotADirectoryError):  # dangling: nothing is there
             tail = Path(os.readlink(link)).parts[-4:]
             return "stale" if tail == ("acquaint", "data", kind, item.name) else "exists"
+        except (
+            OSError,
+            RuntimeError,
+        ):  # unreadable now, or a loop (RuntimeError before 3.13)
+            return "exists"
         return "exists"
     return "exists" if link.exists() else "new"
 
@@ -1717,12 +1723,18 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
                     if folder.exists() and not folder.is_dir():
                         raise OSError(f"{folder} is not a folder")
                 state = _link_state(link, item, kind=kind)
-                if write and state in ("new", "stale"):
+                if write and state == "new":
                     link.parent.mkdir(parents=True, exist_ok=True)
-                    fresh = link.with_name(f".{item.name}.acquaint-tmp")
-                    fresh.unlink(missing_ok=True)
-                    fresh.symlink_to(item)
-                    os.replace(fresh, link)  # atomic: an old link is never left missing
+                    link.symlink_to(item, target_is_directory=item.is_dir())
+                elif write and state == "stale":
+                    fresh = link.with_name(f".{item.name}.{uuid.uuid4().hex[:8]}.tmp")
+                    try:
+                        fresh.symlink_to(item, target_is_directory=item.is_dir())
+                        os.replace(
+                            fresh, link
+                        )  # atomic: an old link is never left missing
+                    finally:
+                        fresh.unlink(missing_ok=True)
             except OSError as error:
                 state = f"error: {error}"
             actions.append(

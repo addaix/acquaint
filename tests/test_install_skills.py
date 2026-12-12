@@ -56,11 +56,10 @@ def test_only_a_dangling_link_into_an_old_install_is_repointed(tmp_path):
     link(old).symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / old)
     # live links that are not ours: another package's skill of the same name, a development
     # checkout of this package, the user's own copy
-    for name, home in (
-        (other, tmp_path / "otherpkg" / "data" / "skills" / other),
-        (dev, tmp_path / "checkout" / "acquaint" / "data" / "skills" / dev),
-        (mine, tmp_path / "my-skills" / mine),
-    ):
+    other_home = tmp_path / "otherpkg" / "data" / "skills" / other
+    dev_home = tmp_path / "checkout" / "acquaint" / "data" / "skills" / dev
+    mine_home = tmp_path / "my-skills" / mine
+    for name, home in ((other, other_home), (dev, dev_home), (mine, mine_home)):
         home.mkdir(parents=True)
         link(name).symlink_to(home)
     link(gone).symlink_to(tmp_path / "unmounted" / "x")  # the user's, dangling
@@ -75,10 +74,11 @@ def test_only_a_dangling_link_into_an_old_install_is_repointed(tmp_path):
     tools.install_skills(target=str(tmp_path), write=True)
     shipped = Path(str(data_path("skills")))
     assert link(old).resolve() == (shipped / old).resolve()
-    for name in (other, dev, mine):  # untouched
-        assert link(name).resolve() == link(name).readlink().resolve()
-    assert str(link(gone).readlink()).endswith("unmounted/x")
-    assert not list((tmp_path / "skills").glob(".*acquaint-tmp"))
+    for name, home in ((other, other_home), (dev, dev_home), (mine, mine_home)):
+        assert link(name).readlink() == home  # untouched
+    assert link(gone).readlink() == tmp_path / "unmounted" / "x"
+    assert link(loop).readlink() == link(loop)
+    assert not list((tmp_path / "skills").glob(".*.tmp"))
 
 
 def test_a_target_that_cannot_hold_links_is_an_error_on_its_rows_not_a_traceback(
