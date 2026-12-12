@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-12 10:04 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/e066203e774f4cb19f3e32f1aa50a5da4bb6d01d"><code>e066203</code></a> on branch <code>main</code>, for **acquaint 0.0.64** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 11:27 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/f71160ded8369f7cb41e2745dc83fd5ad704c72f"><code>f71160d</code></a> on branch <code>main</code>, for **acquaint 0.0.65** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/e066203e774f4cb19f3e32f1aa50a5da4bb6d01d"><code>e066203e774f4cb19f3e32f1aa50a5da4bb6d01d</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/f71160ded8369f7cb41e2745dc83fd5ad704c72f"><code>f71160ded8369f7cb41e2745dc83fd5ad704c72f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48960905358">48960905358</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48968408940">48968408940</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e066203e774f4cb19f3e32f1aa50a5da4bb6d01d</code> (in the history of the built commit) |
+| Event commit | <code>f71160ded8369f7cb41e2745dc83fd5ad704c72f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.64/">0.0.64</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.65/">0.0.65</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout e066203e774f4cb19f3e32f1aa50a5da4bb6d01d
+git checkout f71160ded8369f7cb41e2745dc83fd5ad704c72f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -33,6 +33,7 @@ acquaint.tools
       digest_sweep
       disclosure
       forget
+      install_skills
       lint
       new
       pack
