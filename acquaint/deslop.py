@@ -236,7 +236,9 @@ def link_findings(text: str, *, via: str | None = None) -> list[dict]:
     for m in _LINK.finditer(text):
         span = (m.start(), m.start() + len(m.group().rstrip(_TRAILING)))
         found.append(
-            _finding(LINK_RULE, "E" if enforced else "W", LINK_MESSAGE, enforced, text, span)
+            _finding(
+                LINK_RULE, "E" if enforced else "W", LINK_MESSAGE, enforced, text, span
+            )
         )
     return found
 
