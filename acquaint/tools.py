@@ -55,7 +55,7 @@ from acquaint.assets import (
 )
 from acquaint.brief import audience_clearance, compose_brief
 from acquaint.factread import leaked_facts, read_fact
-from acquaint.deslop import link_findings, lint_text, recipient_card
+from acquaint.deslop import link_findings, lint_text, normalize_via, recipient_card
 from acquaint.facts import fact_value
 from acquaint.digests import digests as _digests
 from acquaint.digests import (
@@ -772,12 +772,13 @@ def style_lint(
     via: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """The deterministic half of deslop: machine-writing tells in a draft, at the recipient's tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with ``via="gmail-connector"`` (a connector that rewrites links into expiring redirects)."""
+    """The deterministic half of deslop: machine-writing tells in a draft, at the recipient's tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with ``via="gmail-connector"`` (a connector that rewrites links into expiring redirects), nothing with ``via="direct"``; any other ``via`` is an error."""
     card: dict[str, Any] = {"tolerance": "unknown", "blocklist": [], "warnings": []}
     if recipient:
         store = _store(data_dir)
         card = recipient_card(store[find_entity(store, recipient)])
     level = tolerance or card["tolerance"]
+    via = normalize_via(via)  # a typo must not silently downgrade the check
     result = lint_text(text, tolerance=level, blocklist=card["blocklist"])
     if links := link_findings(text, via=via):
         result["findings"] = sorted(
@@ -801,6 +802,8 @@ def style_lint(
         for f in [*enforced, *(f for f in links if not f["enforced"])]
     ]
     summary = f"{len(enforced)} finding(s) to fix at tolerance {level}; route: {route}"
+    if n := sum(1 for f in links if not f["enforced"]):
+        summary += f"; {n} link warning(s)"
     return {
         **result,
         "recipient": recipient,

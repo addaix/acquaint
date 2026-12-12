@@ -162,5 +162,40 @@ def test_a_draft_without_links_is_not_flagged_and_an_address_or_file_name_is_not
 
 
 def test_a_via_that_does_not_rewrite_links_only_warns():
-    result = tools.style_lint("see https://a.dev", via="outlook")
-    assert result["ok"]
+    result = tools.style_lint("see https://a.dev", via="direct")
+    assert result["ok"] and not [f for f in result["findings"] if f["rule"] == "link-rewritten-by-connector"]
+    assert "link warning" in tools.style_lint("see https://a.dev")["summary"]
+
+
+@pytest.mark.parametrize("via", ["gmail", "outlook", "", "gmail connector!"])
+def test_an_unknown_via_is_an_error_not_a_silent_downgrade(via):
+    with pytest.raises(ValueError, match="via must be one of"):
+        tools.style_lint("see https://a.dev", via=via)
+
+
+def test_a_via_is_normalised():
+    assert not tools.style_lint("https://a.dev", via=" Gmail_Connector ")["ok"]
+
+
+@pytest.mark.parametrize("draft", ["See Example.com today", "zoom.us/j/123", "www.example.de", "ftp://x.org/f", "see (https://a.dev/x)."])
+def test_links_the_first_version_missed_are_found(draft):
+    assert tools.style_lint(draft, via="gmail-connector")["findings"]
+
+
+@pytest.mark.parametrize("draft", ["logger.info(x)", "him.Me too", "main.py and v1.2"])
+def test_code_and_sentence_breaks_are_not_links(draft):
+    assert not [f for f in tools.style_lint(draft, via="gmail-connector")["findings"] if f["rule"] == "link-rewritten-by-connector"]
+
+
+def test_the_span_does_not_swallow_trailing_punctuation():
+    (f,) = [f for f in tools.style_lint("go to https://a.dev/x.", via=None)["findings"] if f["rule"] == "link-rewritten-by-connector"]
+    assert f["excerpt"].endswith("x.") and f["span"][1] == len("go to https://a.dev/x")
+
+
+def test_the_cli_exits_non_zero_for_a_link_with_via(tmp_path):
+    import subprocess, sys, os
+
+    env = {**os.environ, "HOME": str(tmp_path), "PYTHONPATH": os.pathsep.join(sys.path)}
+    run = lambda *a: subprocess.run([sys.executable, "-m", "acquaint", "style-lint", *a], capture_output=True, text=True, env=env, cwd=str(tmp_path))
+    assert run("see https://a.dev", "--via", "gmail-connector").returncode != 0
+    assert run("see https://a.dev").returncode == 0
