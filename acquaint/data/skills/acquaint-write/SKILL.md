@@ -59,7 +59,7 @@ For writing and sparring; a decision verdict has its own setup (Mode C, below).
    - **A Gmail draft made through the Gmail connector (`create_draft`, `update_draft`) cannot carry a working link.** The connector rewrites every URL it stores, with or without `https://` and inside an `<a href>` as well, into a `google.com/url?q=…` redirect that expires a day later, and the redirect is what the recipient gets. After making a draft, read it back (`get_draft`); if it holds a link, leave the URL out and say where to find the page instead (a GitHub notification, the repository's name), or tell the operator to paste the link into the draft in Gmail before sending.
 5. **Sweeps.**
    - Every *Don't* and *Blocklist* item.
-   - `acquaint style-lint --recipient <id> -` with the draft on stdin. Rewrite only the flagged spans, then re-run. Stop after two rounds.
+   - `acquaint style-lint --recipient <id> -` with the draft on stdin; add `--via gmail-connector` when it goes through the Gmail connector (`create_draft`, `update_draft`), which makes any link an error, or `--via direct` when it is sent as written. Rewrite only the flagged spans, then re-run. Stop after two rounds.
    - `acquaint check -` with the draft on stdin, for names written wrongly or as two people.
 6. **Red-team check.** For anything beyond a short routine message, spawn the **recipient-reader** agent with the brief and the draft (see *Red-team check* below). Revise for what it finds.
 7. **Final checklist.**

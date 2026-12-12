@@ -36,6 +36,10 @@ __all__ = [
     "TOLERANCES",
     "shipped_catalogue",
     "lint_text",
+    "link_findings",
+    "LINK_REWRITING_VIAS",
+    "LINK_KEEPING_VIAS",
+    "normalize_via",
     "normalize_tolerance",
     "recipient_card",
     "text_metrics",
@@ -161,6 +165,80 @@ def _finding(
         "span": list(span) if span else None,
         "excerpt": excerpt,
     }
+
+
+#: Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
+#: connector turns each URL into a ``google.com/url`` link that stops working).
+LINK_REWRITING_VIAS = frozenset({"gmail-connector"})
+#: Destinations that keep a link as written: no link finding for them at all.
+LINK_KEEPING_VIAS = frozenset({"direct"})
+
+#: A URL with a scheme, or a ``www.`` name, or a bare ``name.tld`` (not part of an address
+#: or a longer name). The TLDs are the ones that appear in drafts, the common country codes
+#: among them; a file name (``main.py``) is not one. A TLD in capitals after lower-case
+#: text (``him.Me too``) is a sentence break, and a name followed by ``(`` is code.
+_LINK = re.compile(
+    r"\b[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s<>)\]]+"
+    r"|(?<![\w@.\-/])(?:www\.|(?:[a-zA-Z0-9][a-zA-Z0-9\-]*\.)+(?=(?:com|org|net|io|dev|ai|app|co|edu|gov|"
+    r"info|me|xyz|ly|us|uk|de|fr|nl|ch|eu|ca|au|jp|it|es|se|no)\b))"
+    r"(?:[a-zA-Z0-9][a-zA-Z0-9\-]*\.)*[a-zA-Z0-9\-]+(?:/[^\s<>)\]]*)?(?![\w(])",
+)
+_TRAILING = ".,;:!?'\"*"
+
+LINK_RULE = "link-rewritten-by-connector"
+LINK_MESSAGE = (
+    "a connector that rewrites links turns this into an expiring redirect: name the place "
+    "in words, or have the operator paste the link in Gmail before sending"
+)
+
+
+def normalize_via(via: str | None) -> str | None:
+    """``via`` lower-cased with ``_`` and spaces as ``-``; an unknown one is an error.
+
+    >>> normalize_via(" Gmail_Connector "), normalize_via(None)
+    ('gmail-connector', None)
+    """
+    if via is None:
+        return None
+    name = via.strip().lower().replace("_", "-").replace(" ", "-")
+    known = LINK_REWRITING_VIAS | LINK_KEEPING_VIAS
+    if name not in known:
+        raise ValueError(f"via must be one of {', '.join(sorted(known))}; got {via!r}")
+    return name
+
+
+def link_findings(text: str, *, via: str | None = None) -> list[dict]:
+    """A finding for each URL or bare domain in ``text``, for a draft that goes through a
+    link-rewriting connector.
+
+    With ``via`` one of :data:`LINK_REWRITING_VIAS` the finding is enforced (tier ``E``);
+    with one of :data:`LINK_KEEPING_VIAS` there is none; with ``via`` unset (the default) it
+    is a warning (tier ``W``, not enforced) that names the rule, since a session that does
+    not know where the draft goes cannot tell. An unknown ``via`` is a ``ValueError``.
+
+    >>> [(f["tier"], f["enforced"]) for f in link_findings("see example.com/x")]
+    [('W', False)]
+    >>> [f["enforced"] for f in link_findings("https://a.dev/x", via="gmail-connector")]
+    [True]
+    >>> link_findings("https://a.dev", via="direct")
+    []
+    >>> link_findings("Write to ada@example.com or open main.py"), link_findings("e.g. this")
+    ([], [])
+    >>> [m for m in ("zoom.us/j/1", "www.example.fr", "him.Me too", "logger.info(x)")
+    ...  if link_findings(m)]
+    ['zoom.us/j/1', 'www.example.fr']
+    """
+    via = normalize_via(via)
+    if via in LINK_KEEPING_VIAS:
+        return []
+    enforced = via in LINK_REWRITING_VIAS
+    found = []
+    for m in _LINK.finditer(text):
+        span = (m.start(), m.start() + len(m.group().rstrip(_TRAILING)))
+        found.append(
+            _finding(LINK_RULE, "E" if enforced else "W", LINK_MESSAGE, enforced, text, span)
+        )
+    return found
 
 
 def _whole_phrase(phrase: str) -> str:

@@ -143,3 +143,59 @@ def test_recipient_blocklist_matches_whole_words_only():
     assert _enforced(result) == ["recipient-blocklist"]
     result = lint_text("We must prikrutit' it.", tolerance="averse", blocklist=["prikrutit'"])
     assert _enforced(result) == ["recipient-blocklist"]
+
+
+def test_style_lint_warns_about_a_link_by_default_and_refuses_it_for_a_rewriting_connector():
+    draft = "The notes are at https://github.com/addaix/acquaint/issues/118 and example.com."
+    warned = tools.style_lint(draft)
+    assert warned["ok"] and "link-rewritten-by-connector" in warned["text"]
+    assert [f["enforced"] for f in warned["findings"] if f["rule"] == "link-rewritten-by-connector"] == [False, False]
+    refused = tools.style_lint(draft, via="gmail-connector")
+    assert not refused["ok"] and "paste the link in Gmail" in refused["text"]
+    assert "2 finding(s) to fix" in refused["summary"]
+
+
+def test_a_draft_without_links_is_not_flagged_and_an_address_or_file_name_is_not_a_link():
+    for draft in ("Name the place in words.", "Mail ada@example.com about main.py, e.g. v1.2."):
+        result = tools.style_lint(draft, via="gmail-connector")
+        assert not [f for f in result["findings"] if f["rule"] == "link-rewritten-by-connector"], draft
+
+
+def test_a_via_that_does_not_rewrite_links_only_warns():
+    result = tools.style_lint("see https://a.dev", via="direct")
+    assert result["ok"] and not [f for f in result["findings"] if f["rule"] == "link-rewritten-by-connector"]
+    assert "link warning" in tools.style_lint("see https://a.dev")["summary"]
+
+
+@pytest.mark.parametrize("via", ["gmail", "outlook", "", "gmail connector!"])
+def test_an_unknown_via_is_an_error_not_a_silent_downgrade(via):
+    with pytest.raises(ValueError, match="via must be one of"):
+        tools.style_lint("see https://a.dev", via=via)
+
+
+def test_a_via_is_normalised():
+    assert not tools.style_lint("https://a.dev", via=" Gmail_Connector ")["ok"]
+
+
+@pytest.mark.parametrize("draft", ["See Example.com today", "zoom.us/j/123", "www.example.de", "ftp://x.org/f", "see (https://a.dev/x)."])
+def test_links_the_first_version_missed_are_found(draft):
+    assert tools.style_lint(draft, via="gmail-connector")["findings"]
+
+
+@pytest.mark.parametrize("draft", ["logger.info(x)", "him.Me too", "main.py and v1.2"])
+def test_code_and_sentence_breaks_are_not_links(draft):
+    assert not [f for f in tools.style_lint(draft, via="gmail-connector")["findings"] if f["rule"] == "link-rewritten-by-connector"]
+
+
+def test_the_span_does_not_swallow_trailing_punctuation():
+    (f,) = [f for f in tools.style_lint("go to https://a.dev/x.", via=None)["findings"] if f["rule"] == "link-rewritten-by-connector"]
+    assert f["excerpt"].endswith("x.") and f["span"][1] == len("go to https://a.dev/x")
+
+
+def test_the_cli_exits_non_zero_for_a_link_with_via(tmp_path):
+    import subprocess, sys, os
+
+    env = {**os.environ, "HOME": str(tmp_path), "PYTHONPATH": os.pathsep.join(sys.path)}
+    run = lambda *a: subprocess.run([sys.executable, "-m", "acquaint", "style-lint", *a], capture_output=True, text=True, env=env, cwd=str(tmp_path))
+    assert run("see https://a.dev", "--via", "gmail-connector").returncode != 0
+    assert run("see https://a.dev").returncode == 0
