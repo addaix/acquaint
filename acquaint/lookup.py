@@ -393,7 +393,9 @@ def _usable_identities(entity: Entity) -> list[dict]:
         and i.get("platform")
         and i.get("value") is not None
     ]
-    return sorted(found, key=lambda i: _status(i) != "active")  # a relay is shared: after hers
+    return sorted(
+        found, key=lambda i: _status(i) != "active"
+    )  # a relay is shared: after hers
 
 
 def _address(entity: Entity, channel: str) -> tuple[str | None, str | None]:

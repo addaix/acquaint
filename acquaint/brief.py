@@ -667,8 +667,7 @@ def compose_brief(
         own = [  # active only: a relay is shared, a former one is no longer hers
             (str(i.get("platform")), str(i.get("value")))
             for i in entity.identities
-            if i.get("value")
-            and identity_status(i) == "active"
+            if i.get("value") and identity_status(i) == "active"
         ]
         derived = sum(1 for ch in reach if ch.get("address_kind") == "identity")
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
@@ -931,7 +930,9 @@ def _org_norms(
 
 def _only_addresses_held(brief: dict[str, Any]) -> bool:
     """Whether every reach row the ceiling dropped was an address from the identity records (one predicate for the Reach and Withheld wording)."""
-    held = sum(row["count"] for row in brief.get("withheld") or () if row["entity"] == "reach")
+    held = sum(
+        row["count"] for row in brief.get("withheld") or () if row["entity"] == "reach"
+    )
     return bool(held) and brief.get("reach_held_addresses") == held
 
 
