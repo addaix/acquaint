@@ -55,7 +55,7 @@ from acquaint.assets import (
 )
 from acquaint.brief import audience_clearance, compose_brief
 from acquaint.factread import leaked_facts, read_fact
-from acquaint.deslop import lint_text, recipient_card
+from acquaint.deslop import link_findings, lint_text, recipient_card
 from acquaint.facts import fact_value
 from acquaint.digests import digests as _digests
 from acquaint.digests import (
@@ -769,15 +769,22 @@ def style_lint(
     *,
     recipient: str | None = None,
     tolerance: str | None = None,
+    via: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """The deterministic half of deslop: machine-writing tells in a draft, at the recipient's tolerance and against their blocklist."""
+    """The deterministic half of deslop: machine-writing tells in a draft, at the recipient's tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with ``via="gmail-connector"`` (a connector that rewrites links into expiring redirects)."""
     card: dict[str, Any] = {"tolerance": "unknown", "blocklist": [], "warnings": []}
     if recipient:
         store = _store(data_dir)
         card = recipient_card(store[find_entity(store, recipient)])
     level = tolerance or card["tolerance"]
     result = lint_text(text, tolerance=level, blocklist=card["blocklist"])
+    if links := link_findings(text, via=via):
+        result["findings"] = sorted(
+            [*result["findings"], *links],
+            key=lambda f: (not f["enforced"], "ESW".index(f["tier"]), f["span"] or [0]),
+        )
+        result["ok"] = result["ok"] and not any(f["enforced"] for f in links)
     route = (
         result["relational_message"]
         if result["relational"]
@@ -791,7 +798,7 @@ def style_lint(
     lines = [
         f"{f['tier']} {f['rule']}: {f['message']}"
         + (f"  …{f['excerpt']}…" if f["excerpt"] else "")
-        for f in enforced
+        for f in [*enforced, *(f for f in links if not f["enforced"])]
     ]
     summary = f"{len(enforced)} finding(s) to fix at tolerance {level}; route: {route}"
     return {

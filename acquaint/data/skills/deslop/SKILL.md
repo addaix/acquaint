@@ -37,6 +37,7 @@ The author's own writing outranks every rule here. Before drafting, read one or 
 
 ```bash
 acquaint style-lint --recipient <id> -        # draft on stdin; tolerance and blocklist from their card
+acquaint style-lint --via gmail-connector -   # a draft made through the Gmail connector: any link is an error
 acquaint style-lint --tolerance averse -      # no recipient on record
 ```
 

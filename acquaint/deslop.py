@@ -36,6 +36,8 @@ __all__ = [
     "TOLERANCES",
     "shipped_catalogue",
     "lint_text",
+    "link_findings",
+    "LINK_REWRITING_VIAS",
     "normalize_tolerance",
     "recipient_card",
     "text_metrics",
@@ -161,6 +163,47 @@ def _finding(
         "span": list(span) if span else None,
         "excerpt": excerpt,
     }
+
+
+#: Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
+#: connector turns each URL into a ``google.com/url`` link that stops working).
+LINK_REWRITING_VIAS = frozenset({"gmail-connector"})
+
+#: A URL with a scheme, or a bare ``name.tld`` (not part of an address or a longer name).
+#: The TLDs are the ones that appear in drafts; a file name (``main.py``) is not one.
+_LINK = re.compile(
+    r"https?://[^\s<>)\]]+"
+    r"|(?<![\w@.\-/])(?:[a-z0-9][a-z0-9\-]*\.)+(?:com|org|net|io|dev|ai|app|co|edu|gov|info|me|xyz|ly)\b(?:/[^\s<>)\]]*)?",
+    re.I,
+)
+
+LINK_RULE = "link-rewritten-by-connector"
+LINK_MESSAGE = (
+    "a connector that rewrites links turns this into an expiring redirect: name the place "
+    "in words, or have the operator paste the link in Gmail before sending"
+)
+
+
+def link_findings(text: str, *, via: str | None = None) -> list[dict]:
+    """A finding for each URL or bare domain in ``text``, for a draft that goes through a
+    link-rewriting connector.
+
+    With ``via`` one of :data:`LINK_REWRITING_VIAS` the finding is enforced (tier ``E``);
+    otherwise (``via`` unset, the default) it is a warning (tier ``W``, not enforced) that
+    names the rule, since a session that does not know where the draft goes cannot tell.
+
+    >>> [(f["tier"], f["enforced"]) for f in link_findings("see example.com/x")]
+    [('W', False)]
+    >>> [f["enforced"] for f in link_findings("https://a.dev/x", via="gmail-connector")]
+    [True]
+    >>> link_findings("Write to ada@example.com or open main.py"), link_findings("e.g. this")
+    ([], [])
+    """
+    enforced = via in LINK_REWRITING_VIAS
+    return [
+        _finding(LINK_RULE, "E" if enforced else "W", LINK_MESSAGE, enforced, text, m.span())
+        for m in _LINK.finditer(text)
+    ]
 
 
 def _whole_phrase(phrase: str) -> str:

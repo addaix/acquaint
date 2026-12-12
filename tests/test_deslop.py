@@ -143,3 +143,24 @@ def test_recipient_blocklist_matches_whole_words_only():
     assert _enforced(result) == ["recipient-blocklist"]
     result = lint_text("We must prikrutit' it.", tolerance="averse", blocklist=["prikrutit'"])
     assert _enforced(result) == ["recipient-blocklist"]
+
+
+def test_style_lint_warns_about_a_link_by_default_and_refuses_it_for_a_rewriting_connector():
+    draft = "The notes are at https://github.com/addaix/acquaint/issues/118 and example.com."
+    warned = tools.style_lint(draft)
+    assert warned["ok"] and "link-rewritten-by-connector" in warned["text"]
+    assert [f["enforced"] for f in warned["findings"] if f["rule"] == "link-rewritten-by-connector"] == [False, False]
+    refused = tools.style_lint(draft, via="gmail-connector")
+    assert not refused["ok"] and "paste the link in Gmail" in refused["text"]
+    assert "2 finding(s) to fix" in refused["summary"]
+
+
+def test_a_draft_without_links_is_not_flagged_and_an_address_or_file_name_is_not_a_link():
+    for draft in ("Name the place in words.", "Mail ada@example.com about main.py, e.g. v1.2."):
+        result = tools.style_lint(draft, via="gmail-connector")
+        assert not [f for f in result["findings"] if f["rule"] == "link-rewritten-by-connector"], draft
+
+
+def test_a_via_that_does_not_rewrite_links_only_warns():
+    result = tools.style_lint("see https://a.dev", via="outlook")
+    assert result["ok"]
