@@ -85,7 +85,7 @@ def identity_status(item: dict) -> str:
     return str(item.get("status") or "active").strip().lower()
 
 
-_status = identity_status
+_status = identity_status  # the private name the module used before
 
 
 def _forms(entity: Entity) -> set[str]:
@@ -386,13 +386,14 @@ def _tier_of(rule: dict, default: str) -> str:
 
 
 def _usable_identities(entity: Entity) -> list[dict]:
-    return [
+    found = [
         i
         for i in entity.identities
         if _status(i) in USABLE_STATUSES
         and i.get("platform")
         and i.get("value") is not None
     ]
+    return sorted(found, key=lambda i: _status(i) != "active")  # a relay is shared: after hers
 
 
 def _address(entity: Entity, channel: str) -> tuple[str | None, str | None]:

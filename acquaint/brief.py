@@ -672,8 +672,8 @@ def compose_brief(
         ]
         derived = sum(1 for ch in reach if ch.get("address_kind") == "identity")
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
-        # how many dropped rows were addresses built from her identities (no rule involved):
-        # the wording says "addresses" when they are all there is
+        # how many dropped rows were addresses taken from the identity records: the wording
+        # says so when they are all that was held back
         at_write_time["reach_held_addresses"] = derived - sum(
             1 for ch in reach if ch.get("address_kind") == "identity"
         )
@@ -851,8 +851,8 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
             else (
-                f"- {row['count']} address(es) built from her identities, naming a record above the ceiling, left out"
-                if brief.get("reach_held_addresses") == row["count"]
+                f"- {row['count']} address(es) taken from the identity records, naming a record above the ceiling, left out"
+                if _only_addresses_held(brief)
                 else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
             )
             if row["entity"] == "reach"
@@ -929,13 +929,19 @@ def _org_norms(
     return found
 
 
+def _only_addresses_held(brief: dict[str, Any]) -> bool:
+    """Whether every reach row the ceiling dropped was an address from the identity records (one predicate for the Reach and Withheld wording)."""
+    held = sum(row["count"] for row in brief.get("withheld") or () if row["entity"] == "reach")
+    return bool(held) and brief.get("reach_held_addresses") == held
+
+
 def _reach_lines(brief: dict[str, Any]) -> list[str]:
     notes = [brief["reach_notes"]] if brief.get("reach_notes") else []
     if not brief["reach"]:
         if any(row["entity"] == "reach" for row in brief.get("withheld") or ()):
             what = (
-                "Her addresses are"
-                if brief.get("reach_held_addresses")
+                "The addresses from the identity records are"
+                if _only_addresses_held(brief)
                 else "Every channel rule here is"
             )
             return [f"{what} held back by the ceiling.", *notes]

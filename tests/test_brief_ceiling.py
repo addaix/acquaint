@@ -25,7 +25,7 @@ ONLY_ADA = {
     "complete": True,
     "readers": [{"channel": "email", "native_id": "ada@example.org"}],
 }
-NEW_KEYS = {"ceiling", "do_not_identify", "withheld", "already_told", "already_said", "already_said_older", "register_context"}
+NEW_KEYS = {"ceiling", "do_not_identify", "withheld", "already_told", "already_said", "already_said_older", "register_context", "reach_held_addresses"}
 
 
 def _fixture(store, put):
@@ -332,8 +332,8 @@ def test_when_only_her_addresses_are_held_back_the_brief_says_addresses(store, p
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
     assert public["reach_held_addresses"] == 1
-    assert "Her addresses are held back by the ceiling." in public["text"]
-    assert "address(es) built from her identities" in public["text"]
+    assert "The addresses from the identity records are held back by the ceiling." in public["text"]
+    assert "address(es) taken from the identity records" in public["text"]
     assert "Every channel rule here is held back" not in public["text"]
 
 
@@ -344,7 +344,7 @@ def test_when_a_rule_is_held_back_too_the_brief_keeps_the_channel_rule_wording(s
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
     assert public["reach_held_addresses"] == 0
-    assert "Her addresses are" not in public["text"]
+    assert "addresses from the identity records are" not in public["text"]
 
 
 def test_a_loosely_written_status_reads_the_same_everywhere():
@@ -357,3 +357,31 @@ def test_a_loosely_written_status_reads_the_same_everywhere():
         identities = [{"platform": "github", "value": "ada", "status": " ACTIVE "}]
 
     assert _github_login(P()) == "ada"
+
+
+def test_a_dropped_rule_and_a_dropped_address_use_the_rule_wording_in_both_sections(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+    ]})
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "slack"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "heron-standup"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert public["reach"] == [] and public["reach_held_addresses"] == 1
+    assert "Every channel rule here is held back" in public["text"]
+    assert "channel rule(s) or rule detail(s)" in public["text"]
+    assert "from the identity records" not in public["text"]
+
+
+def test_the_fallback_addresses_list_an_active_identity_before_a_relay(store, put):
+    from acquaint.lookup import reach_channels
+
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#general", "status": "relay", "source": "operator"},
+        {"platform": "slack", "value": "ada", "source": "operator"},
+    ]})
+    rows = reach_channels(store, ADA)["channels"]
+    assert [r["address"] for r in rows] == ["slack:ada", "slack:#general"]

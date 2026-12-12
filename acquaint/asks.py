@@ -705,7 +705,7 @@ def _handle_form(handle: str) -> tuple[str | None, str]:
 def _identity_index(store: Any, cache: dict) -> dict:
     """``{(platform, handle): record key}`` for every handle exactly one record owns: built once per ``cache``, not once per reader."""
     if "\0index" not in cache:
-        from acquaint.lookup import USABLE_STATUSES, _status as _identity_status
+        from acquaint.lookup import USABLE_STATUSES, identity_status as _identity_status
 
         seen: dict[tuple, set] = {}
         for key in store:
