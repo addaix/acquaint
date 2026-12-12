@@ -127,17 +127,19 @@ def test_an_exists_row_says_when_it_is_a_copy_or_another_install(tmp_path):
     (copy / "SKILL.md").write_bytes((shipped / same / "SKILL.md").read_bytes())
     mine = tmp_path / "skills" / differs
     mine.mkdir()
-    (mine / "SKILL.md").write_text("mine")
+    shipped_md = (shipped / differs / "SKILL.md").read_bytes()
+    (mine / "SKILL.md").write_bytes(bytes([shipped_md[0] ^ 1]) + shipped_md[1:])  # same size
     other_install = tmp_path / "venv" / "acquaint" / "data" / "skills" / other
     other_install.mkdir(parents=True)
     (tmp_path / "skills" / other).symlink_to(other_install)
     result = tools.install_skills(target=str(tmp_path), write=True)
     rows = {a["name"]: a for a in result["skills"]}
     assert {rows[n]["state"] for n in (same, differs, other)} == {"exists"}
-    assert "matches" in rows[same]["detail"] and "differs" in rows[differs]["detail"]
+    assert "matches" in rows[same]["detail"] or "identical" in rows[same]["detail"]
+    assert "differs" in rows[differs]["detail"]
     assert "another acquaint install" in rows[other]["detail"]
-    assert result["ok"] and "matches" in result["text"]
-    assert not copy.is_symlink() and (mine / "SKILL.md").read_text() == "mine"
+    assert result["ok"] and "a copy" in result["text"]
+    assert not copy.is_symlink() and (mine / "SKILL.md").read_bytes() != shipped_md
 
 
 def test_a_link_to_something_no_longer_shipped_is_reported_not_removed(tmp_path):
@@ -178,10 +180,11 @@ def test_an_empty_target_is_an_error_not_the_real_home(tmp_path, monkeypatch):
     # isolated: were the guard to go, the links must land here, not in a real ~/.claude
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "host"))
+    monkeypatch.chdir(tmp_path)  # a blank path would be the current folder
     for empty in ("", "   "):
         with pytest.raises(tools.AcquaintError, match="empty"):
             tools.install_skills(target=empty, write=True)
-    assert not (tmp_path / "host").exists()
+    assert not any(tmp_path.iterdir())
 
 
 def test_a_throwaway_install_refuses_write_and_warns_on_a_dry_run(tmp_path, monkeypatch):
@@ -199,5 +202,38 @@ def test_cache_paths_are_throwaway_and_a_tool_install_is_not(tmp_path):
     pipx = tmp_path / ".local" / "pipx" / ".cache" / "abc" / "acquaint" / "data"
     tool = tmp_path / ".local" / "share" / "uv" / "tools" / "acquaint" / "data"
     mac = tmp_path / "Library" / "Caches" / "pipx" / "abc" / "acquaint" / "data"
-    assert tools._ephemeral(uvx) and tools._ephemeral(pipx) and tools._ephemeral(mac)
+    linux = tmp_path / ".cache" / "pipx" / "abc" / "acquaint" / "data"
+    win = tmp_path / "AppData" / "Local" / "pipx" / "pipx" / "Cache" / "abc" / "acquaint"
+    assert all(tools._ephemeral(p) for p in (uvx, pipx, mac, linux, win))
+    scattered = tmp_path / "home" / "pipx" / "work" / ".cache" / "venvs" / "acquaint"
+    assert not tools._ephemeral(scattered)
     assert not tools._ephemeral(tool)
+
+
+def test_removal_is_suggested_only_for_a_whole_identical_copy(tmp_path):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    name = skills[0]
+    (tmp_path / "skills").mkdir()
+    copy = tmp_path / "skills" / name
+    copy.mkdir()
+    (copy / "SKILL.md").write_bytes((shipped / name / "SKILL.md").read_bytes())
+    (copy / "my-notes.md").write_text("mine")
+    (row,) = [
+        a for a in tools.install_skills(target=str(tmp_path))["skills"] if a["name"] == name
+    ]
+    assert "other files differ" in row["detail"] and "remove it to link" not in row["detail"]
+
+
+def test_a_dangling_link_named_like_ours_gets_no_removal_advice(tmp_path):
+    skills, _ = _shipped()
+    (tmp_path / "skills").mkdir()
+    # a loop whose target path ends in acquaint/data/skills/<name>: not another install
+    loop_home = tmp_path / "x" / "acquaint" / "data" / "skills" / skills[1]
+    loop_home.parent.mkdir(parents=True)
+    loop_home.symlink_to(loop_home)
+    (tmp_path / "skills" / skills[1]).symlink_to(loop_home)
+    rows = {
+        a["name"]: a for a in tools.install_skills(target=str(tmp_path))["skills"]
+    }
+    assert "detail" not in rows[skills[1]]

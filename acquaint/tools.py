@@ -1708,31 +1708,48 @@ def _our_tail(link: Path, kind: str) -> str | None:
     return parts[-1] if parts[-4:-1] == ("acquaint", "data", kind) else None
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    return a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+
+
+def _same_tree(a: Path, b: Path) -> bool:
+    """Whether folders ``a`` and ``b`` hold the same files with the same bytes."""
+
+    def files(root: Path) -> dict[Path, Path]:
+        return {f.relative_to(root): f for f in root.rglob("*") if f.is_file()}
+
+    fa, fb = files(a), files(b)
+    return fa.keys() == fb.keys() and all(_same_file(fa[k], fb[k]) for k in fa)
+
+
 def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
-    """Why an ``exists`` row was left alone, so an old copy of ours can be told from the user's."""
+    """Why an ``exists`` row was left alone, so an old copy of ours can be told from the user's.
+
+    Removal is suggested only for a link that resolves into another acquaint install, or a
+    copy identical to the shipped one: anything else may hold the user's own files.
+    """
     if link.is_symlink():
-        if _our_tail(link, kind) == item.name:
+        if _our_tail(link, kind) == item.name and link.exists():
             return f"links to another acquaint install ({os.readlink(link)}); remove it to relink"
         return ""
-    shipped, there = (
-        (item / "SKILL.md", link / "SKILL.md") if kind == "skills" else (item, link)
-    )
+    there = link / "SKILL.md" if kind == "skills" else link
+    shipped = item / "SKILL.md" if kind == "skills" else item
     try:
-        same = (
-            there.is_file()
-            and there.stat().st_size == shipped.stat().st_size
-            and there.read_bytes() == shipped.read_bytes()
-        )
+        if not there.is_file():
+            return ""
+        if kind == "skills" and _same_tree(link, item):
+            return "a copy identical to the shipped one; remove it to link instead"
+        if kind == "agents" and _same_file(there, shipped):
+            return "a copy identical to the shipped one; remove it to link instead"
+        if kind == "skills" and _same_file(there, shipped):
+            return (
+                "a copy: its SKILL.md matches the shipped one but other files differ "
+                "(check them before removing it)"
+            )
     except OSError:
         return ""
     label = "its SKILL.md" if kind == "skills" else "it"
-    if same:
-        return f"a copy: {label} matches the shipped one; remove it to link instead"
-    if there.is_file():
-        return (
-            f"a copy: {label} differs from the shipped one (yours, or an older acquaint)"
-        )
-    return ""
+    return f"a copy: {label} differs from the shipped one (yours, or an older acquaint)"
 
 
 def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
@@ -1764,17 +1781,23 @@ def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
 
 #: Parts of a path that mark a throwaway install (``uvx``, ``uv run --with``, ``pipx run``):
 #: a cache that ``uv cache clean`` or pipx empties, taking every link with it.
+#: Each mark is a run of consecutive path parts.
 _EPHEMERAL_MARKS = (
-    ("archive-v0",),
-    ("pipx", ".cache"),
-    ("pipx", "Caches"),  # macOS: ~/Library/Caches/pipx
-    ("pipx", "Cache"),  # Windows: ...\\pipx\\pipx\\Cache
+    ("archive-v0",),  # uv: uvx and uv run --with resolve into its archive
+    ("pipx", ".cache"),  # pipx run, older: $PIPX_HOME/.cache
+    (".cache", "pipx"),  # pipx run, Linux: ~/.cache/pipx
+    ("Caches", "pipx"),  # pipx run, macOS: ~/Library/Caches/pipx
+    ("pipx", "Cache"),  # pipx run, Windows: ...\\pipx\\pipx\\Cache
 )
 
 
 def _ephemeral(base: Path) -> bool:
-    parts = set(base.resolve().parts)
-    return any(set(mark) <= parts for mark in _EPHEMERAL_MARKS)
+    parts = base.resolve().parts
+    return any(
+        parts[i : i + len(mark)] == mark
+        for mark in _EPHEMERAL_MARKS
+        for i in range(len(parts) - len(mark) + 1)
+    )
 
 
 def _default_host() -> Path:
@@ -1847,10 +1870,11 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             actions.append(row)
     if not actions:
         raise AcquaintError(f"no shipped skills or agents found under {base}")
+    warnings: list[str] = []
     try:
         actions += _orphans(host, shipped)
-    except OSError:  # an unreadable host folder already shows as error rows
-        pass
+    except OSError as error:  # a folder that can be written but not listed
+        warnings.append(f"warning: could not look for orphans: {error}")
     counts = {}
     for a in actions:
         key = a["state"].split(":")[0]
@@ -1860,6 +1884,7 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
         + (f" ({a['detail']})" if a.get("detail") else "")
         for a in actions
     ]
+    lines += warnings
     if ephemeral:
         lines.append(
             f"warning: acquaint runs from a throwaway install ({base}); --write is refused "
