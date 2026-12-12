@@ -267,7 +267,7 @@ with a <a class="reference internal" href="acquaint.store.html#acquaint.store.St
 <td><p>Remove an entity's folder and leave a salted tombstone.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.tools.install_skills" title="acquaint.tools.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>(*[, target, write])</p></td>
-<td><p>Link the skills and agents acquaint ships into an agent host's folders (default <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>).</p></td>
+<td><p>Link the skills and agents acquaint ships into an agent host's folders.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.tools.lint" title="acquaint.tools.lint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lint</span></code></a>([entity, data_dir])</p></td>
 <td><p>Check records: every preference, view and rule sourced; tiers, labels and seals set by the operator; nothing POLICY.md forbids; files parse; entry files within budget.</p></td>
@@ -563,14 +563,18 @@ agent host’s own folders (<code class="docutils literal notranslate"><span cla
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.tools.install_skills">
 <span class="sig-prename descclassname"><span class="pre">acquaint.tools.</span></span><span class="sig-name descname"><span class="pre">install_skills</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">write</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/tools.html#install_skills"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.tools.install_skills" title="Link to this definition">#</a></dt>
-<dd><p>Link the skills and agents acquaint ships into an agent host’s folders (default <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>).</p>
-<p>Without <code class="docutils literal notranslate"><span class="pre">write</span></code> it only says what it would do. A link that already points at the shipped
-folder is <code class="docutils literal notranslate"><span class="pre">current</span></code>; a dangling one into an older install of this package is <code class="docutils literal notranslate"><span class="pre">stale</span></code> and
-<code class="docutils literal notranslate"><span class="pre">write</span></code> repoints it; anything else of that name (a folder, the user’s own link) is left
-alone (<code class="docutils literal notranslate"><span class="pre">exists</span></code>).
+<dd><p>Link the skills and agents acquaint ships into an agent host’s folders.</p>
+<p>The host is <code class="docutils literal notranslate"><span class="pre">target</span></code>, else <code class="docutils literal notranslate"><span class="pre">$CLAUDE_CONFIG_DIR</span></code>, else <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>. Without <code class="docutils literal notranslate"><span class="pre">write</span></code> it
+only says what it would do. A link that already points at the shipped folder is
+<code class="docutils literal notranslate"><span class="pre">current</span></code>; a dangling one into an older install of this package is <code class="docutils literal notranslate"><span class="pre">stale</span></code> and <code class="docutils literal notranslate"><span class="pre">write</span></code>
+repoints it; anything else of that name (a folder, the user’s own link) is left alone
+(<code class="docutils literal notranslate"><span class="pre">exists</span></code>, with a <code class="docutils literal notranslate"><span class="pre">detail</span></code> saying when it is a copy or a link into another acquaint).
+A link into acquaint for something it no longer ships is an <code class="docutils literal notranslate"><span class="pre">orphan</span></code>: reported only.
+After <code class="docutils literal notranslate"><span class="pre">write</span></code>, the rows it changed read <code class="docutils literal notranslate"><span class="pre">linked</span></code> or <code class="docutils literal notranslate"><span class="pre">repointed</span></code>.
 A link that cannot be made is an <code class="docutils literal notranslate"><span class="pre">error</span></code> on its row (on Windows, symlinks need Developer
 Mode or an administrator shell). Links follow the installed package, so run it again after
-<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">tool</span> <span class="pre">upgrade</span></code> moves it.</p>
+<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">tool</span> <span class="pre">upgrade</span></code> moves it; from a throwaway install (<code class="docutils literal notranslate"><span class="pre">uvx</span></code>, <code class="docutils literal notranslate"><span class="pre">pipx</span> <span class="pre">run</span></code>) <code class="docutils literal notranslate"><span class="pre">write</span></code> is
+refused, since the links would die with the cache.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -836,7 +840,7 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=152b4b09"></script>
+      <script src="../_static/documentation_options.js?v=22d3c163"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
