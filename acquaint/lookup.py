@@ -80,8 +80,12 @@ def normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", folded.lower())
 
 
-def _status(item: dict) -> str:
+def identity_status(item: dict) -> str:
+    """An identity's (or rule's) status as written loosely: ``"Active "`` is ``"active"``; none recorded is active."""
     return str(item.get("status") or "active").strip().lower()
+
+
+_status = identity_status
 
 
 def _forms(entity: Entity) -> set[str]:
@@ -400,6 +404,8 @@ def _address(entity: Entity, channel: str) -> tuple[str | None, str | None]:
     ]
     usable = [i for i in recorded if _status(i) in USABLE_STATUSES]
     if usable:
+        # a relay is shared, not hers: an active identity comes first, whatever the order
+        usable.sort(key=lambda i: _status(i) != "active")
         return f"{usable[0]['platform']}:{usable[0].get('value')}", None
     if recorded:
         return (

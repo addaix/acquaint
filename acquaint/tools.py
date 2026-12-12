@@ -74,6 +74,7 @@ from acquaint.lookup import (
     NO_CHANNEL_NAMED,
     check_text,
     find_entity,
+    identity_status,
     match,
     reach_channels,
     resolve_handle,
@@ -150,7 +151,7 @@ def _field(store: Store, entity: Entity, field: str) -> Any:
             i.get("value")
             for i in entity.identities
             if str(i.get("platform", "")).lower() == platform
-            and str(i.get("status") or "active").lower() == "active"
+            and identity_status(i) == "active"
         ]
 
     if field == "aka":

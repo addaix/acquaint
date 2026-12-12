@@ -50,7 +50,7 @@ from acquaint.digests import digests
 from acquaint.disclosure import disclose, may_see, parse_audience, person_key
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
-from acquaint.lookup import NO_CHANNEL_NAMED, reach_channels
+from acquaint.lookup import NO_CHANNEL_NAMED, identity_status, reach_channels
 from acquaint.records import fact_tags, item_blocks, parse_log, split_frontmatter
 from acquaint.resources import data_yaml
 from acquaint.store import AcquaintError, Store
@@ -668,9 +668,15 @@ def compose_brief(
             (str(i.get("platform")), str(i.get("value")))
             for i in entity.identities
             if i.get("value")
-            and str(i.get("status") or "active").strip().lower() == "active"
+            and identity_status(i) == "active"
         ]
+        derived = sum(1 for ch in reach if ch.get("address_kind") == "identity")
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
+        # how many dropped rows were addresses built from her identities (no rule involved):
+        # the wording says "addresses" when they are all there is
+        at_write_time["reach_held_addresses"] = derived - sum(
+            1 for ch in reach if ch.get("address_kind") == "identity"
+        )
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
         if reach_held:
             at_write_time["withheld"].append({"entity": "reach", "count": reach_held})
@@ -844,7 +850,11 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
         (
             f"- {row['count']} earlier statement(s) not told to this whole audience (or naming a record above the ceiling), left out"
             if row["entity"] == "statements"
-            else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
+            else (
+                f"- {row['count']} address(es) built from her identities, naming a record above the ceiling, left out"
+                if brief.get("reach_held_addresses") == row["count"]
+                else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
+            )
             if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"
         )
@@ -923,7 +933,12 @@ def _reach_lines(brief: dict[str, Any]) -> list[str]:
     notes = [brief["reach_notes"]] if brief.get("reach_notes") else []
     if not brief["reach"]:
         if any(row["entity"] == "reach" for row in brief.get("withheld") or ()):
-            return ["Every channel rule here is held back by the ceiling.", *notes]
+            what = (
+                "Her addresses are"
+                if brief.get("reach_held_addresses")
+                else "Every channel rule here is"
+            )
+            return [f"{what} held back by the ceiling.", *notes]
         return ["No active identities or channel rules recorded.", *notes]
     lines = []
     for n, ch in enumerate(brief["reach"], start=1):

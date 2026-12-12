@@ -28,7 +28,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from acquaint.lookup import find_entity
+from acquaint.lookup import find_entity, identity_status
 from acquaint.store import AcquaintError, Store
 from acquaint.sync import Runner, run_command
 
@@ -74,7 +74,7 @@ def _github_login(person) -> str | None:
     for identity in person.identities:
         if (
             str(identity.get("platform", "")).lower() == "github"
-            and str(identity.get("status") or "active").lower() == "active"
+            and identity_status(identity) == "active"
         ):
             return str(identity.get("value", "")).strip() or None
     return None

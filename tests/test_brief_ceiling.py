@@ -307,3 +307,53 @@ def test_a_verdict_brief_never_drops_the_ceiling_sections(store, put):
     for always in ("## Ceiling", "## Do not identify", "## Withheld", "## Already told"):
         assert always in text, always
     assert "## Writing card" not in text
+
+
+def test_a_relay_listed_first_does_not_hide_her_active_address(store, put):
+    from acquaint.lookup import _address
+
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+        {"platform": "slack", "value": "ada", "source": "operator"},
+    ]})
+    entity = store[ADA]
+    assert _address(entity, "slack") == ("slack:ada", None)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+    ]})
+    assert _address(store[ADA], "slack")[0] == "slack:#heron-launch"  # a lone relay is still offered
+
+
+def test_when_only_her_addresses_are_held_back_the_brief_says_addresses(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert public["reach_held_addresses"] == 1
+    assert "Her addresses are held back by the ceiling." in public["text"]
+    assert "address(es) built from her identities" in public["text"]
+    assert "Every channel rule here is held back" not in public["text"]
+
+
+def test_when_a_rule_is_held_back_too_the_brief_keeps_the_channel_rule_wording(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "heron-standup"}, "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert public["reach_held_addresses"] == 0
+    assert "Her addresses are" not in public["text"]
+
+
+def test_a_loosely_written_status_reads_the_same_everywhere():
+    from acquaint.lookup import identity_status
+
+    assert identity_status({"status": "Active "}) == "active" and identity_status({}) == "active"
+    from acquaint.meta import _github_login
+
+    class P:
+        identities = [{"platform": "github", "value": "ada", "status": " ACTIVE "}]
+
+    assert _github_login(P()) == "ada"
