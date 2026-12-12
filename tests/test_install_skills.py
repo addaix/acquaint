@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from acquaint import tools
 from acquaint.resources import data_path
 
@@ -101,3 +103,137 @@ def test_a_target_that_cannot_hold_links_is_an_error_on_its_rows_not_a_traceback
     states = {a["kind"]: a["state"] for a in result["skills"]}
     assert states["skills"].startswith("error") and states["agents"] == "new"
     assert result["ok"] is False and "error" in result["summary"]
+
+
+def test_write_rows_say_what_was_done(tmp_path):
+    skills, _ = _shipped()
+    (tmp_path / "skills").mkdir()
+    old = tmp_path / "skills" / skills[0]
+    old.symlink_to(tmp_path / "gone" / "acquaint" / "data" / "skills" / skills[0])
+    states = {
+        a["name"]: a["state"]
+        for a in tools.install_skills(target=str(tmp_path), write=True)["skills"]
+    }
+    assert states[skills[0]] == "repointed" and states[skills[1]] == "linked"
+
+
+def test_an_exists_row_says_when_it_is_a_copy_or_another_install(tmp_path):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    same, differs, other = skills[:3]
+    (tmp_path / "skills").mkdir()
+    copy = tmp_path / "skills" / same
+    copy.mkdir()
+    (copy / "SKILL.md").write_bytes((shipped / same / "SKILL.md").read_bytes())
+    mine = tmp_path / "skills" / differs
+    mine.mkdir()
+    shipped_md = (shipped / differs / "SKILL.md").read_bytes()
+    (mine / "SKILL.md").write_bytes(bytes([shipped_md[0] ^ 1]) + shipped_md[1:])  # same size
+    other_install = tmp_path / "venv" / "acquaint" / "data" / "skills" / other
+    other_install.mkdir(parents=True)
+    (tmp_path / "skills" / other).symlink_to(other_install)
+    result = tools.install_skills(target=str(tmp_path), write=True)
+    rows = {a["name"]: a for a in result["skills"]}
+    assert {rows[n]["state"] for n in (same, differs, other)} == {"exists"}
+    assert "matches" in rows[same]["detail"] or "identical" in rows[same]["detail"]
+    assert "differs" in rows[differs]["detail"]
+    assert "another acquaint install" in rows[other]["detail"]
+    assert result["ok"] and "a copy" in result["text"]
+    assert not copy.is_symlink() and (mine / "SKILL.md").read_bytes() != shipped_md
+
+
+def test_a_link_to_something_no_longer_shipped_is_reported_not_removed(tmp_path):
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "agents").mkdir()
+    gone = tmp_path / "skills" / "retired-skill"
+    gone.symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / "retired-skill")
+    users = tmp_path / "skills" / "my-own"
+    users.symlink_to(tmp_path / "elsewhere" / "my-own")
+    renamed = tmp_path / "skills" / "renamed"  # a name of its own: the user's, not an orphan
+    renamed.symlink_to(tmp_path / "old" / "acquaint" / "data" / "skills" / "retired-two")
+    result = tools.install_skills(target=str(tmp_path), write=True)
+    orphans = [a for a in result["skills"] if a["state"] == "orphan"]
+    assert [a["name"] for a in orphans] == ["retired-skill"]
+    assert "remove the dangling link" in orphans[0]["detail"]
+    assert result["ok"] and gone.is_symlink() and users.is_symlink() and renamed.is_symlink()
+
+
+def test_a_live_link_to_an_unshipped_skill_is_left_alone_not_called_dead(tmp_path):
+    dev = tmp_path / "checkout" / "acquaint" / "data" / "skills" / "next-skill"
+    dev.mkdir(parents=True)
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "next-skill").symlink_to(dev)
+    (row,) = [
+        a
+        for a in tools.install_skills(target=str(tmp_path))["skills"]
+        if a["state"] == "orphan"
+    ]
+    assert "left alone" in row["detail"]
+
+
+def test_the_default_host_follows_claude_config_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "second-account"))
+    assert tools.install_skills()["target"] == str(tmp_path / "second-account")
+
+
+def test_an_empty_target_is_an_error_not_the_real_home(tmp_path, monkeypatch):
+    # isolated: were the guard to go, the links must land here, not in a real ~/.claude
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "host"))
+    monkeypatch.chdir(tmp_path)  # a blank path would be the current folder
+    for empty in ("", "   "):
+        with pytest.raises(tools.AcquaintError, match="empty"):
+            tools.install_skills(target=empty, write=True)
+    assert not any(tmp_path.iterdir())
+
+
+def test_a_throwaway_install_refuses_write_and_warns_on_a_dry_run(tmp_path, monkeypatch):
+
+
+    monkeypatch.setattr(tools, "_ephemeral", lambda base: True)
+    assert "throwaway" in tools.install_skills(target=str(tmp_path))["text"]
+    with pytest.raises(tools.AcquaintError, match="uv tool install"):
+        tools.install_skills(target=str(tmp_path), write=True)
+    assert not any(tmp_path.iterdir())
+
+
+def test_cache_paths_are_throwaway_and_a_tool_install_is_not(tmp_path):
+    uvx = tmp_path / ".cache" / "uv" / "archive-v0" / "abc" / "acquaint" / "data"
+    pipx = tmp_path / ".local" / "pipx" / ".cache" / "abc" / "acquaint" / "data"
+    tool = tmp_path / ".local" / "share" / "uv" / "tools" / "acquaint" / "data"
+    mac = tmp_path / "Library" / "Caches" / "pipx" / "abc" / "acquaint" / "data"
+    linux = tmp_path / ".cache" / "pipx" / "abc" / "acquaint" / "data"
+    win = tmp_path / "AppData" / "Local" / "pipx" / "pipx" / "Cache" / "abc" / "acquaint"
+    assert all(tools._ephemeral(p) for p in (uvx, pipx, mac, linux, win))
+    scattered = tmp_path / "home" / "pipx" / "work" / ".cache" / "venvs" / "acquaint"
+    assert not tools._ephemeral(scattered)
+    assert not tools._ephemeral(tool)
+
+
+def test_removal_is_suggested_only_for_a_whole_identical_copy(tmp_path):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    name = skills[0]
+    (tmp_path / "skills").mkdir()
+    copy = tmp_path / "skills" / name
+    copy.mkdir()
+    (copy / "SKILL.md").write_bytes((shipped / name / "SKILL.md").read_bytes())
+    (copy / "my-notes.md").write_text("mine")
+    (row,) = [
+        a for a in tools.install_skills(target=str(tmp_path))["skills"] if a["name"] == name
+    ]
+    assert "other files differ" in row["detail"] and "remove it to link" not in row["detail"]
+
+
+def test_a_dangling_link_named_like_ours_gets_no_removal_advice(tmp_path):
+    skills, _ = _shipped()
+    (tmp_path / "skills").mkdir()
+    # a loop whose target path ends in acquaint/data/skills/<name>: not another install
+    loop_home = tmp_path / "x" / "acquaint" / "data" / "skills" / skills[1]
+    loop_home.parent.mkdir(parents=True)
+    loop_home.symlink_to(loop_home)
+    (tmp_path / "skills" / skills[1]).symlink_to(loop_home)
+    rows = {
+        a["name"]: a for a in tools.install_skills(target=str(tmp_path))["skills"]
+    }
+    assert "detail" not in rows[skills[1]]

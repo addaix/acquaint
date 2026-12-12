@@ -1689,8 +1689,7 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
             if link.resolve(strict=True) == item.resolve():
                 return "current"
         except (FileNotFoundError, NotADirectoryError):  # dangling: nothing is there
-            tail = Path(os.readlink(link)).parts[-4:]
-            return "stale" if tail == ("acquaint", "data", kind, item.name) else "exists"
+            return "stale" if _our_tail(link, kind) == item.name else "exists"
         except (
             OSError,
             RuntimeError,
@@ -1700,32 +1699,159 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
     return "exists" if link.exists() else "new"
 
 
-def install_skills(*, target: str | None = None, write: bool = False) -> dict:
-    """Link the skills and agents acquaint ships into an agent host's folders (default ``~/.claude``).
+def _our_tail(link: Path, kind: str) -> str | None:
+    """The item name when ``link`` points at ``.../acquaint/data/<kind>/<name>``, else None."""
+    try:
+        parts = Path(os.readlink(link)).parts
+    except OSError:
+        return None
+    return parts[-1] if parts[-4:-1] == ("acquaint", "data", kind) else None
 
-    Without ``write`` it only says what it would do. A link that already points at the shipped
-    folder is ``current``; a dangling one into an older install of this package is ``stale`` and
-    ``write`` repoints it; anything else of that name (a folder, the user's own link) is left
-    alone (``exists``).
+
+def _same_file(a: Path, b: Path) -> bool:
+    return a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+
+
+def _same_tree(a: Path, b: Path) -> bool:
+    """Whether folders ``a`` and ``b`` hold the same files with the same bytes."""
+
+    def files(root: Path) -> dict[Path, Path]:
+        return {f.relative_to(root): f for f in root.rglob("*") if f.is_file()}
+
+    fa, fb = files(a), files(b)
+    return fa.keys() == fb.keys() and all(_same_file(fa[k], fb[k]) for k in fa)
+
+
+def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
+    """Why an ``exists`` row was left alone, so an old copy of ours can be told from the user's.
+
+    Removal is suggested only for a link that resolves into another acquaint install, or a
+    copy identical to the shipped one: anything else may hold the user's own files.
+    """
+    if link.is_symlink():
+        if _our_tail(link, kind) == item.name and link.exists():
+            return f"links to another acquaint install ({os.readlink(link)}); remove it to relink"
+        return ""
+    there = link / "SKILL.md" if kind == "skills" else link
+    shipped = item / "SKILL.md" if kind == "skills" else item
+    try:
+        if not there.is_file():
+            return ""
+        if kind == "skills" and _same_tree(link, item):
+            return "a copy identical to the shipped one; remove it to link instead"
+        if kind == "agents" and _same_file(there, shipped):
+            return "a copy identical to the shipped one; remove it to link instead"
+        if kind == "skills" and _same_file(there, shipped):
+            return (
+                "a copy: its SKILL.md matches the shipped one but other files differ "
+                "(check them before removing it)"
+            )
+    except OSError:
+        return ""
+    label = "its SKILL.md" if kind == "skills" else "it"
+    return f"a copy: {label} differs from the shipped one (yours, or an older acquaint)"
+
+
+def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
+    """Links into an acquaint install for a skill or agent it no longer ships: reported, not removed."""
+    rows = []
+    for kind in ("skills", "agents"):
+        folder = host / kind
+        if not folder.is_dir():
+            continue
+        for link in sorted(folder.iterdir()):
+            name = _our_tail(link, kind) if link.is_symlink() else None
+            if name and name == link.name and (kind, name) not in shipped:
+                rows.append(
+                    {
+                        "kind": kind,
+                        "name": name,
+                        "link": str(link),
+                        "state": "orphan",
+                        "detail": "not shipped by this install of acquaint; "
+                        + (
+                            "remove the dangling link by hand"
+                            if not link.exists()
+                            else "left alone"
+                        ),
+                    }
+                )
+    return rows
+
+
+#: Parts of a path that mark a throwaway install (``uvx``, ``uv run --with``, ``pipx run``):
+#: a cache that ``uv cache clean`` or pipx empties, taking every link with it.
+#: Each mark is a run of consecutive path parts.
+_EPHEMERAL_MARKS = (
+    ("archive-v0",),  # uv: uvx and uv run --with resolve into its archive
+    ("pipx", ".cache"),  # pipx run, older: $PIPX_HOME/.cache
+    (".cache", "pipx"),  # pipx run, Linux: ~/.cache/pipx
+    ("Caches", "pipx"),  # pipx run, macOS: ~/Library/Caches/pipx
+    ("pipx", "Cache"),  # pipx run, Windows: ...\\pipx\\pipx\\Cache
+)
+
+
+def _ephemeral(base: Path) -> bool:
+    parts = base.resolve().parts
+    return any(
+        parts[i : i + len(mark)] == mark
+        for mark in _EPHEMERAL_MARKS
+        for i in range(len(parts) - len(mark) + 1)
+    )
+
+
+def _default_host() -> Path:
+    """The agent host: ``$CLAUDE_CONFIG_DIR`` when set (a second account), else ``~/.claude``."""
+    return Path(
+        (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip() or "~/.claude"
+    ).expanduser()
+
+
+def install_skills(*, target: str | None = None, write: bool = False) -> dict:
+    """Link the skills and agents acquaint ships into an agent host's folders.
+
+    The host is ``target``, else ``$CLAUDE_CONFIG_DIR``, else ``~/.claude``. Without ``write`` it
+    only says what it would do. A link that already points at the shipped folder is
+    ``current``; a dangling one into an older install of this package is ``stale`` and ``write``
+    repoints it; anything else of that name (a folder, the user's own link) is left alone
+    (``exists``, with a ``detail`` saying when it is a copy or a link into another acquaint).
+    A link into acquaint for something it no longer ships is an ``orphan``: reported only.
+    After ``write``, the rows it changed read ``linked`` or ``repointed``.
     A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer
     Mode or an administrator shell). Links follow the installed package, so run it again after
-    ``uv tool upgrade`` moves it.
+    ``uv tool upgrade`` moves it; from a throwaway install (``uvx``, ``pipx run``) ``write`` is
+    refused, since the links would die with the cache.
     """
+    if target is not None and not str(target).strip():
+        raise AcquaintError("--target is empty; leave it out for the default host")
     base = Path(str(data_path("skills"))).parent
-    host = Path(target).expanduser() if target else Path.home() / ".claude"
+    ephemeral = _ephemeral(base)
+    if write and ephemeral:
+        raise AcquaintError(
+            f"acquaint runs from a throwaway install ({base}): links into it die when the "
+            "cache is cleaned. Install it for good first (uv tool install acquaint), then "
+            "run install-skills from that install."
+        )
+    host = Path(str(target).strip()).expanduser() if target else _default_host()
     actions = []
+    shipped = set()
     for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
         for found in sorted((base / kind).glob(pattern)):
             item = found.parent if kind == "skills" else found
+            shipped.add((kind, item.name))
             link = host / kind / item.name
+            detail = ""
             try:
                 for folder in (host, host / kind):
                     if folder.exists() and not folder.is_dir():
                         raise OSError(f"{folder} is not a folder")
                 state = _link_state(link, item, kind=kind)
+                if state == "exists":
+                    detail = _exists_detail(link, item, kind=kind)
                 if write and state == "new":
                     link.parent.mkdir(parents=True, exist_ok=True)
                     link.symlink_to(item, target_is_directory=item.is_dir())
+                    state = "linked"
                 elif write and state == "stale":
                     fresh = link.with_name(f".{item.name}.{uuid.uuid4().hex[:8]}.tmp")
                     try:
@@ -1735,18 +1861,35 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
                         )  # atomic: an old link is never left missing
                     finally:
                         fresh.unlink(missing_ok=True)
+                    state = "repointed"
             except OSError as error:
                 state = f"error: {error}"
-            actions.append(
-                {"kind": kind, "name": item.name, "link": str(link), "state": state}
-            )
+            row = {"kind": kind, "name": item.name, "link": str(link), "state": state}
+            if detail:
+                row["detail"] = detail
+            actions.append(row)
     if not actions:
         raise AcquaintError(f"no shipped skills or agents found under {base}")
+    warnings: list[str] = []
+    try:
+        actions += _orphans(host, shipped)
+    except OSError as error:  # a folder that can be written but not listed
+        warnings.append(f"warning: could not look for orphans: {error}")
     counts = {}
     for a in actions:
         key = a["state"].split(":")[0]
         counts[key] = counts.get(key, 0) + 1
-    lines = [f"{a['kind']}/{a['name']}: {a['state']}" for a in actions]
+    lines = [
+        f"{a['kind']}/{a['name']}: {a['state']}"
+        + (f" ({a['detail']})" if a.get("detail") else "")
+        for a in actions
+    ]
+    lines += warnings
+    if ephemeral:
+        lines.append(
+            f"warning: acquaint runs from a throwaway install ({base}); --write is refused "
+            "here. Install it for good first: uv tool install acquaint"
+        )
     failed = counts.get("error", 0)
     if not write and not failed:
         lines.append("nothing was changed; repeat with --write to link them")
