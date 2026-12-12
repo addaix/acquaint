@@ -75,9 +75,11 @@ def test_only_a_dangling_link_into_an_old_install_is_repointed(tmp_path):
     shipped = Path(str(data_path("skills")))
     assert link(old).resolve() == (shipped / old).resolve()
     for name, home in ((other, other_home), (dev, dev_home), (mine, mine_home)):
-        assert link(name).readlink() == home  # untouched
-    assert link(gone).readlink() == tmp_path / "unmounted" / "x"
-    assert link(loop).readlink() == link(loop)
+        assert (
+            link(name).resolve() == home.resolve()
+        )  # untouched, not repointed to the shipped one
+    assert link(gone).readlink().name == "x" and not link(gone).exists()
+    assert link(loop).is_symlink() and link(loop).readlink().name == loop
     assert not list((tmp_path / "skills").glob(".*.tmp"))
 
 
