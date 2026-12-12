@@ -359,9 +359,9 @@ Everything the store says about one person’s disclosure standing, with sources
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.style_lint(text, , recipient=None, tolerance=None, data_dir=None)
+### acquaint.style_lint(text, , recipient=None, tolerance=None, via=None, data_dir=None)
 
-The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist.
+The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with `via="gmail-connector"` (a connector that rewrites links into expiring redirects), nothing with `via="direct"`; any other `via` is an error.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

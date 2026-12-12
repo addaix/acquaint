@@ -4,12 +4,21 @@ acquaint.deslop
 .. automodule:: acquaint.deslop
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LINK_REWRITING_VIAS
+      LINK_KEEPING_VIAS
+   
    .. rubric:: Functions
 
    .. autosummary::
    
       shipped_catalogue
       lint_text
+      link_findings
+      normalize_via
       normalize_tolerance
       recipient_card
       text_metrics

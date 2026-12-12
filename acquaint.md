@@ -1,4 +1,4 @@
-> built 2026-12-10 11:19 UTC from fde1b21 (main) · acquaint 0.0.62. Details: build_info.json
+> built 2026-12-12 09:50 UTC from 8355e9e (main) · acquaint 0.0.63. Details: build_info.json
 
 # index.html.md
 
@@ -76,7 +76,7 @@ The same thirty-two functions are the Python API (`acquaint.tools`), the CLI, an
 | `said [ENTITY] [--to WHO --rests-on REF --since TIME]` · `said-add ENTITY --ref REF --at TIME --readers WHO ... --claims GIST ... [--rests-on REF ...]` · `said-correct ENTITY ID NOTE --anchor MESSAGE`                                                                                                                                                                                                                                           | the statement register (`said.yaml`, read as one register across the whole store: a message to a group is stored once, on any record, by convention the operator’s own `self`, and found by its readers; `brief` and `pack` show it only to a fully named audience every member of which was told it already (otherwise it is counted as withheld)): one row per message the operator sent, as gists of its asks and claims (25 words or fewer each, never the text) with what each rests on. When a finding turns out wrong, `said --rests-on issue:owner/repo#4` lists the messages to correct; a correction is appended to the row. `lint` flags a digest ahead of its watermark, an open ask nobody re-checked for 14 days, a sweep that is stale on a conversation with open asks, and an ask settled in another conversation of the same `thread` |
 | `refresh-due ENTITY [--today DATE]`                                                                                                                                                                                                                                                                                                                                                                                                                | is a record mined from someone’s own writing (an operator’s views) due for a refresh? Per corpus listed in the record’s `refresh.toml`: its watermark in `sources.md`, how many items are newer, the threshold; plus the age of the last refresh-log entry against `max_age_days` (default 7). Sourcers: `jsonl` (a JSON Lines file), `json-folder` (a folder of JSON files, with `items` for a list inside each), `mtime` (files by modification time); keys `watermark_row` / `watermark_where` pick the table row, `missing_ok = true` lets a file not yet created count as nothing new; a host adds its own via `acquaint.refresh.refresh_status(sourcers=...)`. Reads only: the refresh itself stays a reviewed pass                                                                                                                               |
 | `lint [ENTITY]`                                                                                                                                                                                                                                                                                                                                                                                                                                    | sources on every preference; tiers, labels and seals set by the operator, with known values and review dates; parseable files; entry-file budget; policy tripwires                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `style-lint TEXT [--recipient --tolerance]`                                                                                                                                                                                                                                                                                                                                                                                                        | machine-writing tells, enforced by the reader’s tolerance of AI-sounding text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `style-lint TEXT [--recipient --tolerance --via]`                                                                                                                                                                                                                                                                                                                                                                                                  | machine-writing tells, enforced by the reader’s tolerance of AI-sounding text; every URL or bare domain is a warning, an error with `--via gmail-connector` (that connector rewrites links into expiring redirects)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `new KIND NAME [--qualifier --description]`                                                                                                                                                                                                                                                                                                                                                                                                        | scaffold from a template; readable slug ids (`ada-lovelace`, `john-smith--example-org`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `rename ID TO`                                                                                                                                                                                                                                                                                                                                                                                                                                     | new id or name; links elsewhere rewritten (never inside URLs or logs); old forms kept as aliases                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `forget ID [--confirm]`                                                                                                                                                                                                                                                                                                                                                                                                                            | remove the whole folder, leaving a salted tombstone so the person is not silently re-created                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -640,14 +640,61 @@ changes.
 True
 ```
 
+### Module Attributes
+
+| [`LINK_REWRITING_VIAS`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.LINK_REWRITING_VIAS)   | Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail connector turns each URL into a `google.com/url` link that stops working).   |
+|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`LINK_KEEPING_VIAS`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.LINK_KEEPING_VIAS)     | no link finding for them at all.                                                                                                                                    |
+
 ### Functions
 
 | [`shipped_catalogue`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.shipped_catalogue)()                              | The default catalogue: `ductus`'s tells and thresholds, this package's calibration.                               |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`lint_text`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.lint_text)(text, \*[, tolerance, blocklist, ...]) | Check a draft against the tells catalogue at a reader's tolerance: `{"ok", "findings", "metrics", "relational"}`. |
+| [`link_findings`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.link_findings)(text, \*[, via])                   | A finding for each URL or bare domain in `text`, for a draft that goes through a link-rewriting connector.        |
+| [`normalize_via`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.normalize_via)(via)                               | `via` lower-cased with `_` and spaces as `-`; an unknown one is an error.                                         |
 | [`normalize_tolerance`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.normalize_tolerance)(value)                       | A recorded `ai_tolerance` as one of `TOLERANCES`, with a warning when it was something else.                      |
 | [`recipient_card`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.recipient_card)(entity)                           | What the check needs from a recipient's writing card (`style.md`): tolerance, disclosure, blocklist, warnings.    |
 | [`text_metrics`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.text_metrics)(text)                               | Counts the checks use: words, sentences, sentence-length variation, em-dash rate, headers, bold.                  |
+
+### acquaint.deslop.LINK_KEEPING_VIAS *= frozenset({'direct'})*
+
+no link finding for them at all.
+
+* **Type:**
+  Destinations that keep a link as written
+
+### acquaint.deslop.LINK_REWRITING_VIAS *= frozenset({'gmail-connector'})*
+
+Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
+connector turns each URL into a `google.com/url` link that stops working).
+
+### acquaint.deslop.link_findings(text, , via=None)
+
+A finding for each URL or bare domain in `text`, for a draft that goes through a
+link-rewriting connector.
+
+With `via` one of [`LINK_REWRITING_VIAS`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.LINK_REWRITING_VIAS) the finding is enforced (tier `E`);
+with one of [`LINK_KEEPING_VIAS`](_autosummary/acquaint.deslop.html.md#acquaint.deslop.LINK_KEEPING_VIAS) there is none; with `via` unset (the default) it
+is a warning (tier `W`, not enforced) that names the rule, since a session that does
+not know where the draft goes cannot tell. An unknown `via` is a `ValueError`.
+
+```pycon
+>>> [(f["tier"], f["enforced"]) for f in link_findings("see example.com/x")]
+[('W', False)]
+>>> [f["enforced"] for f in link_findings("https://a.dev/x", via="gmail-connector")]
+[True]
+>>> link_findings("https://a.dev", via="direct")
+[]
+>>> link_findings("Write to ada@example.com or open main.py"), link_findings("e.g. this")
+([], [])
+>>> [m for m in ("zoom.us/j/1", "www.example.fr", "him.Me too", "logger.info(x)")
+...  if link_findings(m)]
+['zoom.us/j/1', 'www.example.fr']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### acquaint.deslop.lint_text(text, , tolerance='neutral', blocklist=(), catalog=None)
 
@@ -674,6 +721,18 @@ A recorded `ai_tolerance` as one of `TOLERANCES`, with a warning when it was som
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### acquaint.deslop.normalize_via(via)
+
+`via` lower-cased with `_` and spaces as `-`; an unknown one is an error.
+
+```pycon
+>>> normalize_via(" Gmail_Connector "), normalize_via(None)
+('gmail-connector', None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### acquaint.deslop.recipient_card(entity)
 
@@ -1492,9 +1551,9 @@ Everything the store says about one person’s disclosure standing, with sources
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.style_lint(text, , recipient=None, tolerance=None, data_dir=None)
+### acquaint.style_lint(text, , recipient=None, tolerance=None, via=None, data_dir=None)
 
-The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist.
+The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with `via="gmail-connector"` (a connector that rewrites links into expiring redirects), nothing with `via="direct"`; any other `via` is an error.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3420,9 +3479,9 @@ Mark a recorded statement as corrected or withdrawn: `note` (25 words or fewer) 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.tools.style_lint(text, , recipient=None, tolerance=None, data_dir=None)
+### acquaint.tools.style_lint(text, , recipient=None, tolerance=None, via=None, data_dir=None)
 
-The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist.
+The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with `via="gmail-connector"` (a connector that rewrites links into expiring redirects), nothing with `via="direct"`; any other `via` is an error.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3671,18 +3730,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-10 11:19 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e"><code>fde1b21</code></a> on branch <code>main</code>, for **acquaint 0.0.62** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 09:50 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/8355e9e11a795ebb469c2b5d295b8df70686a815"><code>8355e9e</code></a> on branch <code>main</code>, for **acquaint 0.0.63** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.62) is behind the latest release on PyPI (0.0.63): `pip install acquaint` gives newer code than these docs describe.
+- The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e"><code>fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/8355e9e11a795ebb469c2b5d295b8df70686a815"><code>8355e9e11a795ebb469c2b5d295b8df70686a815</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3693,9 +3752,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48533901228">48533901228</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/48959625120">48959625120</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e</code> (in the history of the built commit) |
+| Event commit | <code>8355e9e11a795ebb469c2b5d295b8df70686a815</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3720,13 +3779,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.63/">0.0.63</a>, newer than the documented version (0.0.62).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.64/">0.0.64</a>, newer than the documented version (0.0.63).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout fde1b21639a9deb6a7c1ef88a3e3601dbb77fd7e
+git checkout 8355e9e11a795ebb469c2b5d295b8df70686a815
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

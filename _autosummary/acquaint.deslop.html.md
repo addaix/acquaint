@@ -25,14 +25,61 @@ changes.
 True
 ```
 
+### Module Attributes
+
+| [`LINK_REWRITING_VIAS`](#acquaint.deslop.LINK_REWRITING_VIAS)   | Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail connector turns each URL into a `google.com/url` link that stops working).   |
+|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`LINK_KEEPING_VIAS`](#acquaint.deslop.LINK_KEEPING_VIAS)     | no link finding for them at all.                                                                                                                                    |
+
 ### Functions
 
 | [`shipped_catalogue`](#acquaint.deslop.shipped_catalogue)()                              | The default catalogue: `ductus`'s tells and thresholds, this package's calibration.                               |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | [`lint_text`](#acquaint.deslop.lint_text)(text, \*[, tolerance, blocklist, ...]) | Check a draft against the tells catalogue at a reader's tolerance: `{"ok", "findings", "metrics", "relational"}`. |
+| [`link_findings`](#acquaint.deslop.link_findings)(text, \*[, via])                   | A finding for each URL or bare domain in `text`, for a draft that goes through a link-rewriting connector.        |
+| [`normalize_via`](#acquaint.deslop.normalize_via)(via)                               | `via` lower-cased with `_` and spaces as `-`; an unknown one is an error.                                         |
 | [`normalize_tolerance`](#acquaint.deslop.normalize_tolerance)(value)                       | A recorded `ai_tolerance` as one of `TOLERANCES`, with a warning when it was something else.                      |
 | [`recipient_card`](#acquaint.deslop.recipient_card)(entity)                           | What the check needs from a recipient's writing card (`style.md`): tolerance, disclosure, blocklist, warnings.    |
 | [`text_metrics`](#acquaint.deslop.text_metrics)(text)                               | Counts the checks use: words, sentences, sentence-length variation, em-dash rate, headers, bold.                  |
+
+### acquaint.deslop.LINK_KEEPING_VIAS *= frozenset({'direct'})*
+
+no link finding for them at all.
+
+* **Type:**
+  Destinations that keep a link as written
+
+### acquaint.deslop.LINK_REWRITING_VIAS *= frozenset({'gmail-connector'})*
+
+Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
+connector turns each URL into a `google.com/url` link that stops working).
+
+### acquaint.deslop.link_findings(text, , via=None)
+
+A finding for each URL or bare domain in `text`, for a draft that goes through a
+link-rewriting connector.
+
+With `via` one of [`LINK_REWRITING_VIAS`](#acquaint.deslop.LINK_REWRITING_VIAS) the finding is enforced (tier `E`);
+with one of [`LINK_KEEPING_VIAS`](#acquaint.deslop.LINK_KEEPING_VIAS) there is none; with `via` unset (the default) it
+is a warning (tier `W`, not enforced) that names the rule, since a session that does
+not know where the draft goes cannot tell. An unknown `via` is a `ValueError`.
+
+```pycon
+>>> [(f["tier"], f["enforced"]) for f in link_findings("see example.com/x")]
+[('W', False)]
+>>> [f["enforced"] for f in link_findings("https://a.dev/x", via="gmail-connector")]
+[True]
+>>> link_findings("https://a.dev", via="direct")
+[]
+>>> link_findings("Write to ada@example.com or open main.py"), link_findings("e.g. this")
+([], [])
+>>> [m for m in ("zoom.us/j/1", "www.example.fr", "him.Me too", "logger.info(x)")
+...  if link_findings(m)]
+['zoom.us/j/1', 'www.example.fr']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### acquaint.deslop.lint_text(text, , tolerance='neutral', blocklist=(), catalog=None)
 
@@ -59,6 +106,18 @@ A recorded `ai_tolerance` as one of `TOLERANCES`, with a warning when it was som
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### acquaint.deslop.normalize_via(via)
+
+`via` lower-cased with `_` and spaces as `-`; an unknown one is an error.
+
+```pycon
+>>> normalize_via(" Gmail_Connector "), normalize_via(None)
+('gmail-connector', None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### acquaint.deslop.recipient_card(entity)
 

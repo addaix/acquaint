@@ -102,8 +102,12 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#acquaint.deslop.LINK_KEEPING_VIAS"><code class="docutils literal notranslate"><span class="pre">LINK_KEEPING_VIAS</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.deslop.LINK_REWRITING_VIAS"><code class="docutils literal notranslate"><span class="pre">LINK_REWRITING_VIAS</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.deslop.link_findings"><code class="docutils literal notranslate"><span class="pre">link_findings()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.deslop.lint_text"><code class="docutils literal notranslate"><span class="pre">lint_text()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.deslop.normalize_tolerance"><code class="docutils literal notranslate"><span class="pre">normalize_tolerance()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.deslop.normalize_via"><code class="docutils literal notranslate"><span class="pre">normalize_via()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.deslop.recipient_card"><code class="docutils literal notranslate"><span class="pre">recipient_card()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.deslop.shipped_catalogue"><code class="docutils literal notranslate"><span class="pre">shipped_catalogue()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.deslop.text_metrics"><code class="docutils literal notranslate"><span class="pre">text_metrics()</span></code></a></li>
@@ -169,6 +173,19 @@ changes.</p>
 </span><span data-line="5"><span class="go">True</span>
 </span></pre></div>
 </div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.deslop.LINK_REWRITING_VIAS" title="acquaint.deslop.LINK_REWRITING_VIAS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LINK_REWRITING_VIAS</span></code></a></p></td>
+<td><p>Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail connector turns each URL into a <code class="docutils literal notranslate"><span class="pre">google.com/url</span></code> link that stops working).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.deslop.LINK_KEEPING_VIAS" title="acquaint.deslop.LINK_KEEPING_VIAS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LINK_KEEPING_VIAS</span></code></a></p></td>
+<td><p>no link finding for them at all.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -178,6 +195,12 @@ changes.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.deslop.lint_text" title="acquaint.deslop.lint_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lint_text</span></code></a>(text, *[, tolerance, blocklist, ...])</p></td>
 <td><p>Check a draft against the tells catalogue at a reader's tolerance: <code class="docutils literal notranslate"><span class="pre">{&quot;ok&quot;,</span> <span class="pre">&quot;findings&quot;,</span> <span class="pre">&quot;metrics&quot;,</span> <span class="pre">&quot;relational&quot;}</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.deslop.link_findings" title="acquaint.deslop.link_findings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">link_findings</span></code></a>(text, *[, via])</p></td>
+<td><p>A finding for each URL or bare domain in <code class="docutils literal notranslate"><span class="pre">text</span></code>, for a draft that goes through a link-rewriting connector.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.deslop.normalize_via" title="acquaint.deslop.normalize_via"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_via</span></code></a>(via)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">via</span></code> lower-cased with <code class="docutils literal notranslate"><span class="pre">_</span></code> and spaces as <code class="docutils literal notranslate"><span class="pre">-</span></code>; an unknown one is an error.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.deslop.normalize_tolerance" title="acquaint.deslop.normalize_tolerance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_tolerance</span></code></a>(value)</p></td>
 <td><p>A recorded <code class="docutils literal notranslate"><span class="pre">ai_tolerance</span></code> as one of <code class="xref py py-data docutils literal notranslate"><span class="pre">TOLERANCES</span></code>, with a warning when it was something else.</p></td>
@@ -191,6 +214,53 @@ changes.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.deslop.LINK_KEEPING_VIAS">
+<span class="sig-prename descclassname"><span class="pre">acquaint.deslop.</span></span><span class="sig-name descname"><span class="pre">LINK_KEEPING_VIAS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'direct'})</span></span><a class="headerlink" href="#acquaint.deslop.LINK_KEEPING_VIAS" title="Link to this definition">#</a></dt>
+<dd><p>no link finding for them at all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Destinations that keep a link as written</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.deslop.LINK_REWRITING_VIAS">
+<span class="sig-prename descclassname"><span class="pre">acquaint.deslop.</span></span><span class="sig-name descname"><span class="pre">LINK_REWRITING_VIAS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'gmail-connector'})</span></span><a class="headerlink" href="#acquaint.deslop.LINK_REWRITING_VIAS" title="Link to this definition">#</a></dt>
+<dd><p>Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
+connector turns each URL into a <code class="docutils literal notranslate"><span class="pre">google.com/url</span></code> link that stops working).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.deslop.link_findings">
+<span class="sig-prename descclassname"><span class="pre">acquaint.deslop.</span></span><span class="sig-name descname"><span class="pre">link_findings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">via</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/deslop.html#link_findings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.deslop.link_findings" title="Link to this definition">#</a></dt>
+<dd><p>A finding for each URL or bare domain in <code class="docutils literal notranslate"><span class="pre">text</span></code>, for a draft that goes through a
+link-rewriting connector.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">via</span></code> one of <a class="reference internal" href="#acquaint.deslop.LINK_REWRITING_VIAS" title="acquaint.deslop.LINK_REWRITING_VIAS"><code class="xref py py-data docutils literal notranslate"><span class="pre">LINK_REWRITING_VIAS</span></code></a> the finding is enforced (tier <code class="docutils literal notranslate"><span class="pre">E</span></code>);
+with one of <a class="reference internal" href="#acquaint.deslop.LINK_KEEPING_VIAS" title="acquaint.deslop.LINK_KEEPING_VIAS"><code class="xref py py-data docutils literal notranslate"><span class="pre">LINK_KEEPING_VIAS</span></code></a> there is none; with <code class="docutils literal notranslate"><span class="pre">via</span></code> unset (the default) it
+is a warning (tier <code class="docutils literal notranslate"><span class="pre">W</span></code>, not enforced) that names the rule, since a session that does
+not know where the draft goes cannot tell. An unknown <code class="docutils literal notranslate"><span class="pre">via</span></code> is a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">f</span><span class="p">[</span><span class="s2">"tier"</span><span class="p">],</span> <span class="n">f</span><span class="p">[</span><span class="s2">"enforced"</span><span class="p">])</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">link_findings</span><span class="p">(</span><span class="s2">"see example.com/x"</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[('W', False)]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">f</span><span class="p">[</span><span class="s2">"enforced"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">link_findings</span><span class="p">(</span><span class="s2">"https://a.dev/x"</span><span class="p">,</span> <span class="n">via</span><span class="o">=</span><span class="s2">"gmail-connector"</span><span class="p">)]</span>
+</span><span data-line="4"><span class="go">[True]</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">link_findings</span><span class="p">(</span><span class="s2">"https://a.dev"</span><span class="p">,</span> <span class="n">via</span><span class="o">=</span><span class="s2">"direct"</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">[]</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">link_findings</span><span class="p">(</span><span class="s2">"Write to ada@example.com or open main.py"</span><span class="p">),</span> <span class="n">link_findings</span><span class="p">(</span><span class="s2">"e.g. this"</span><span class="p">)</span>
+</span><span data-line="8"><span class="go">([], [])</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"zoom.us/j/1"</span><span class="p">,</span> <span class="s2">"www.example.fr"</span><span class="p">,</span> <span class="s2">"him.Me too"</span><span class="p">,</span> <span class="s2">"logger.info(x)"</span><span class="p">)</span>
+</span><span data-line="10"><span class="gp">... </span> <span class="k">if</span> <span class="n">link_findings</span><span class="p">(</span><span class="n">m</span><span class="p">)]</span>
+</span><span data-line="11"><span class="go">['zoom.us/j/1', 'www.example.fr']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.deslop.lint_text">
 <span class="sig-prename descclassname"><span class="pre">acquaint.deslop.</span></span><span class="sig-name descname"><span class="pre">lint_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'neutral'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocklist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">catalog</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/deslop.html#lint_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.deslop.lint_text" title="Link to this definition">#</a></dt>
@@ -219,6 +289,21 @@ with <a class="reference internal" href="#acquaint.deslop.normalize_tolerance" t
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.deslop.normalize_via">
+<span class="sig-prename descclassname"><span class="pre">acquaint.deslop.</span></span><span class="sig-name descname"><span class="pre">normalize_via</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">via</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/deslop.html#normalize_via"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.deslop.normalize_via" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">via</span></code> lower-cased with <code class="docutils literal notranslate"><span class="pre">_</span></code> and spaces as <code class="docutils literal notranslate"><span class="pre">-</span></code>; an unknown one is an error.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">normalize_via</span><span class="p">(</span><span class="s2">" Gmail_Connector "</span><span class="p">),</span> <span class="n">normalize_via</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">('gmail-connector', None)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -316,7 +401,7 @@ deliberately lacks: who tolerates what.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=dea2dbc4"></script>
+      <script src="../_static/documentation_options.js?v=7ada5fdd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
