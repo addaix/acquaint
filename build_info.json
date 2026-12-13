@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-12T20:58:18Z",
+  "built_at": "2026-12-13T14:45:48Z",
   "package": {
     "name": "acquaint",
-    "version": "0.0.66",
+    "version": "0.0.67",
     "display_name": "acquaint",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "5f9ee5052af42cab48871c4828e03b6199afc768",
-    "short_commit": "5f9ee50",
+    "commit": "cd6a7c627a9cb09c1df5fd6f58963965850b6f39",
+    "short_commit": "cd6a7c6",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/acquaint",
-    "commit_url": "https://github.com/addaix/acquaint/commit/5f9ee5052af42cab48871c4828e03b6199afc768",
+    "commit_url": "https://github.com/addaix/acquaint/commit/cd6a7c627a9cb09c1df5fd6f58963965850b6f39",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/acquaint",
-    "sha": "5f9ee5052af42cab48871c4828e03b6199afc768",
+    "sha": "cd6a7c627a9cb09c1df5fd6f58963965850b6f39",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49025235774",
-    "run_url": "https://github.com/addaix/acquaint/actions/runs/49025235774",
+    "run_id": "49123121858",
+    "run_url": "https://github.com/addaix/acquaint/actions/runs/49123121858",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 20,
-    "objects_documented": 288
+    "objects_documented": 299
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.66",
-    "relation": "same",
+    "latest": "0.0.68",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout 5f9ee5052af42cab48871c4828e03b6199afc768\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/acquaint && cd acquaint\ngit checkout cd6a7c627a9cb09c1df5fd6f58963965850b6f39\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.67) is behind the latest release on PyPI (0.0.68): `pip install acquaint` gives newer code than these docs describe."
+    ]
   }
 }

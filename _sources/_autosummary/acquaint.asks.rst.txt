@@ -9,6 +9,9 @@ acquaint.asks
    .. autosummary::
    
       OPERATOR
+      ASK_PHASES
+      PHASE_STATE
+      DATE_BASES
       MAX_WORDS
       DFLT_STALE_DAYS
       DFLT_LOCK_TIMEOUT
@@ -18,6 +21,10 @@ acquaint.asks
    .. autosummary::
    
       ask_problems
+      ask_view
+      asks_from_sent
+      propose_from_sent
+      read_correspond_sent
       confirm_ask
       correct_said
       find_row
@@ -25,9 +32,12 @@ acquaint.asks
       list_asks
       list_said
       mentions
+      migrate_asks
+      move_ask
       new_ask
       new_said
       open_threads_view
+      phase_of
       project_ask
       project_statement
       read_asks
@@ -36,6 +46,7 @@ acquaint.asks
       settle_ask
       store_said
       update_rows
+      whose_move
       within_audience
       write_asks
       write_said

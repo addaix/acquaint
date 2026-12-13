@@ -18,12 +18,26 @@ asks:
   at: '2026-11-03T10:15:00+01:00'   # the message time, with its offset (the anchor of the ask)
   ask: Send the Q4 numbers before Friday
   state: open                       # open, answered, declined, withdrawn or superseded
+  phase: requested                  # where the conversation for action is (see below)
   next: ada-lovelace                # who holds the next move
+  respond_by: {date: '2026-11-07', basis: stated}   # optional: stated in a message, or inferred
+  complete_by: {date: '2026-11-14', basis: inferred}
   thread: q4-numbers                # optional: one exchange that spans conversations
   proposed: true                    # an agent's proposal until a round confirms it
   history:                          # append-only: the row's state is its last entry
   - {state: open, anchor: '2026-11-03T10:15:00+01:00', recorded: '2026-11-04'}
 ```
+
+`phase` follows the request through its conversation for action (Winograd and Flores):
+`requested` → (`countered`) → `promised` → `delivered` → `satisfied`, with the exits
+`declined`, `withdrawn`, `reneged` and `lapsed`. It sits **beside** `state`, which
+every reader already knows, and each phase reads as one state ([`PHASE_STATE`](#acquaint.asks.PHASE_STATE)): a
+reader that knows only `state` keeps working. Rows written before phases existed get one
+from their state with [`migrate_asks()`](#acquaint.asks.migrate_asks) (expand, then migrate; dropping `state` for the
+phase is a later, separate step). Who holds the next move follows the phase
+([`whose_move()`](#acquaint.asks.whose_move)); whether the ask is overdue is computed from its dates and never stored
+([`ask_view()`](#acquaint.asks.ask_view)). The follow-up clock is not kept here: an openloops `waiting` loop per
+open ask, linked by the ask’s id, owns it.
 
 `said.yaml` – one row per message the operator sent: where and when, to whom, the asks
 and claims it made (gists, **never the message text**), and what the message rests on (a
@@ -47,35 +61,57 @@ dropped from the file.
 
 | [`OPERATOR`](#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
 |--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`ASK_PHASES`](#acquaint.asks.ASK_PHASES)        | The steps of a conversation for action, the open ones first.                                                               |
+| [`PHASE_STATE`](#acquaint.asks.PHASE_STATE)       | The state each phase reads as, for a reader that knows only `state`.                                                       |
+| [`DATE_BASES`](#acquaint.asks.DATE_BASES)        | said in a message, or inferred by whoever wrote the row.                                                                   |
 | [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                    |
 | [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)). |
 | [`DFLT_LOCK_TIMEOUT`](#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock (a write takes milliseconds).                                                  |
 
 ### Functions
 
-| [`ask_problems`](#acquaint.asks.ask_problems)(entity, \*[, today, stale_days])      | `(severity, file, rule, message)` for the ledger and the digests it should agree with.                                                                                   |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`confirm_ask`](#acquaint.asks.confirm_ask)(row, \*, anchor[, recorded])           | Turn an agent's proposed row into a confirmed one; `anchor` is the message the round read.                                                                               |
-| [`correct_said`](#acquaint.asks.correct_said)(row, \*, note, anchor[, recorded])    | Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.                                                 |
-| [`find_row`](#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                              |
-| [`ledger_lock`](#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.                                                                                        |
-| [`list_asks`](#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, thread])  | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else. |
-| [`list_said`](#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.           |
-| [`mentions`](#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                             |
-| [`new_ask`](#acquaint.asks.new_ask)(rows, \*, sender, to, ref, at, ask[, ...]) | The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).                                                                              |
-| [`new_said`](#acquaint.asks.new_said)(rows, \*, ref, at, readers, claims)       | The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).                                                 |
-| [`open_threads_view`](#acquaint.asks.open_threads_view)(rows, ref)                       | The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.                                                                             |
-| [`project_ask`](#acquaint.asks.project_ask)(row)                                   | The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).                                                                          |
-| [`project_statement`](#acquaint.asks.project_statement)(row)                             | The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown).                                                             |
-| [`read_asks`](#acquaint.asks.read_asks)(entity)                                  | Every row of the entity's `asks.yaml`, malformed ones included (empty when the file is missing); raises on a file that does not parse.                                   |
-| [`read_said`](#acquaint.asks.read_said)(entity)                                  | Every row of the entity's `said.yaml`, malformed ones included; raises on a file that does not parse.                                                                    |
-| [`said_to`](#acquaint.asks.said_to)(store, entity[, rows])                     | The statements whose readers include `entity` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.                                |
-| [`settle_ask`](#acquaint.asks.settle_ask)(row, \*, state, anchor[, rows, ...])    | Change a row's state and keep the old one in `history`.                                                                                                                  |
-| [`store_said`](#acquaint.asks.store_said)(store, \*[, unreadable])                | Every well-formed statement of every record of `store`, oldest first.                                                                                                    |
-| [`update_rows`](#acquaint.asks.update_rows)(entity, file, change)                  | Change `file` (`asks.yaml` or `said.yaml`) of `entity` safely against other writers.                                                                                     |
-| [`within_audience`](#acquaint.asks.within_audience)(store, rows, context, \*, ...)     | `(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.                                    |
-| `write_asks`(entity, rows)                                                                          |                                                                                                                                                                          |
-| `write_said`(entity, rows)                                                                          |                                                                                                                                                                          |
+| [`ask_problems`](#acquaint.asks.ask_problems)(entity, \*[, today, stale_days])      | `(severity, file, rule, message)` for the ledger and the digests it should agree with.                                                                                                                                                                  |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ask_view`](#acquaint.asks.ask_view)(row, \*[, now])                           | What is computed about a row and never stored: its phase, whose move it is, and which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by` until it is delivered; `None` when neither).                                        |
+| [`asks_from_sent`](#acquaint.asks.asks_from_sent)(records, \*, resolve)               | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                            |
+| [`propose_from_sent`](#acquaint.asks.propose_from_sent)(store, \*, resolve[, read, ...]) | Open a proposed `request` row (an awaited reply) for each sent message that expects one, on the record of each recipient: [`asks_from_sent()`](#acquaint.asks.asks_from_sent) over `read(since=since)` (correspond's records by default). |
+| [`read_correspond_sent`](#acquaint.asks.read_correspond_sent)([since])                      | The default reader for [`propose_from_sent()`](#acquaint.asks.propose_from_sent): correspond's outbound records that were sent and expect a reply (`correspond drafts --state sent --expects-reply`).                                        |
+| [`confirm_ask`](#acquaint.asks.confirm_ask)(row, \*, anchor[, recorded])           | Turn an agent's proposed row into a confirmed one; `anchor` is the message the round read.                                                                                                                                                              |
+| [`correct_said`](#acquaint.asks.correct_said)(row, \*, note, anchor[, recorded])    | Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.                                                                                                                                |
+| [`find_row`](#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                                                                                                             |
+| [`ledger_lock`](#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.                                                                                                                                                                       |
+| [`list_asks`](#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, thread])  | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else.                                                                                |
+| [`list_said`](#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.                                                                                          |
+| [`mentions`](#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                                                                                                            |
+| [`migrate_asks`](#acquaint.asks.migrate_asks)(rows)                                 | Give every well-formed row without a phase the one its state reads as; how many changed.                                                                                                                                                                |
+| [`move_ask`](#acquaint.asks.move_ask)(row, \*, phase, anchor, by[, note, ...])  | Move a row to its next `phase`, with the `anchor` of the message (or the moment) that moved it and who moved it (`by`: a party, `me` for the operator, or `timer`).                                                                                     |
+| [`new_ask`](#acquaint.asks.new_ask)(rows, \*, sender, to, ref, at, ask[, ...]) | The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).                                                                                                                                                             |
+| [`new_said`](#acquaint.asks.new_said)(rows, \*, ref, at, readers, claims)       | The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).                                                                                                                                |
+| [`open_threads_view`](#acquaint.asks.open_threads_view)(rows, ref)                       | The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.                                                                                                                                                            |
+| [`phase_of`](#acquaint.asks.phase_of)(row)                                      | The row's phase: its own, or the one its state reads as (`None` for a superseded row).                                                                                                                                                                  |
+| [`project_ask`](#acquaint.asks.project_ask)(row)                                   | The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).                                                                                                                                                         |
+| [`project_statement`](#acquaint.asks.project_statement)(row)                             | The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown).                                                                                                                                            |
+| [`read_asks`](#acquaint.asks.read_asks)(entity)                                  | Every row of the entity's `asks.yaml`, malformed ones included (empty when the file is missing); raises on a file that does not parse.                                                                                                                  |
+| [`read_said`](#acquaint.asks.read_said)(entity)                                  | Every row of the entity's `said.yaml`, malformed ones included; raises on a file that does not parse.                                                                                                                                                   |
+| [`said_to`](#acquaint.asks.said_to)(store, entity[, rows])                     | The statements whose readers include `entity` (a reader resolved to its record: by id, handle, address or key), or that are stored on it.                                                                                                               |
+| [`settle_ask`](#acquaint.asks.settle_ask)(row, \*, state, anchor[, rows, ...])    | Change a row's state and keep the old one in `history`.                                                                                                                                                                                                 |
+| [`store_said`](#acquaint.asks.store_said)(store, \*[, unreadable])                | Every well-formed statement of every record of `store`, oldest first.                                                                                                                                                                                   |
+| [`update_rows`](#acquaint.asks.update_rows)(entity, file, change)                  | Change `file` (`asks.yaml` or `said.yaml`) of `entity` safely against other writers.                                                                                                                                                                    |
+| [`whose_move`](#acquaint.asks.whose_move)(row)                                    | Who holds the next move, from the phase: the one asked (`requested`), the asker (`countered`), the performer (`promised`), the customer (`delivered`, to declare it satisfied), or `nobody` once it ended.                                              |
+| [`within_audience`](#acquaint.asks.within_audience)(store, rows, context, \*, ...)     | `(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.                                                                                                                   |
+| `write_asks`(entity, rows)                                                                          |                                                                                                                                                                                                                                                         |
+| `write_said`(entity, rows)                                                                          |                                                                                                                                                                                                                                                         |
+
+### acquaint.asks.ASK_PHASES *= ('requested', 'countered', 'promised', 'delivered', 'satisfied', 'declined', 'withdrawn', 'reneged', 'lapsed')*
+
+The steps of a conversation for action, the open ones first.
+
+### acquaint.asks.DATE_BASES *= ('stated', 'inferred')*
+
+said in a message, or inferred by whoever wrote the row.
+
+* **Type:**
+  How a due date is known
 
 ### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
 
@@ -96,6 +132,10 @@ more words, characters or claims than these is refused.
 
 How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).
 
+### acquaint.asks.PHASE_STATE *= {'countered': 'open', 'declined': 'declined', 'delivered': 'open', 'lapsed': 'withdrawn', 'promised': 'open', 'reneged': 'withdrawn', 'requested': 'open', 'satisfied': 'answered', 'withdrawn': 'withdrawn'}*
+
+The state each phase reads as, for a reader that knows only `state`.
+
 ### acquaint.asks.ask_problems(entity, , today=None, stale_days=14)
 
 `(severity, file, rule, message)` for the ledger and the digests it should agree with.
@@ -109,6 +149,34 @@ digest of a conversation with open rows that was last checked over `stale_days` 
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.asks.ask_view(row, , now=None)
+
+What is computed about a row and never stored: its phase, whose move it is, and
+which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by`
+until it is delivered; `None` when neither).
+
+```pycon
+>>> row = new_ask([], sender="me", to="ada", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send it", respond_by="2026-11-05")
+>>> ask_view(row, now="2026-11-06T09:00:00+01:00")["overdue"]
+'respond_by'
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.asks.asks_from_sent(records, , resolve)
+
+`(proposals, unresolved)` for correspond’s sent records that expect a reply.
+
+One proposal per recipient `resolve` links to a record (`resolve(handle)` is its id,
+or `None`): the record’s id and the keywords of [`new_ask()`](#acquaint.asks.new_ask) for a `request` from
+the operator, waiting on that person, anchored at the send, its `source` the outbound
+record. correspond knows no people: the link from a handle to a person is made here, and
+a handle nobody owns is returned in `unresolved` rather than guessed.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### acquaint.asks.confirm_ask(row, , anchor, recorded=None)
 
@@ -186,19 +254,50 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### acquaint.asks.new_ask(rows, , sender, to, ref, at, ask, kind='request', next_move=None, thread=None, proposed=False, recorded=None)
+### acquaint.asks.migrate_asks(rows)
+
+Give every well-formed row without a phase the one its state reads as; how many changed.
+
+The expand step: readers that know only `state` are untouched (the phase sits beside
+it). A superseded row keeps no phase.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### acquaint.asks.move_ask(row, , phase, anchor, by, note=None, recorded=None)
+
+Move a row to its next `phase`, with the `anchor` of the message (or the moment)
+that moved it and who moved it (`by`: a party, `me` for the operator, or `timer`).
+
+Refused: a proposal; a superseded row; a step the conversation does not take (a closed
+ask reopens with `settle_ask(state="open")`); `withdrawn` or `lapsed` by anyone but
+the operator (only the operator ends an ask unsatisfied); `satisfied` by anyone but the
+one the ask serves, except a question a `timer` closes after its grace period (undone by
+reopening it). `state` and `next` follow the phase; the old ones stay in `history`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.asks.new_ask(rows, , sender, to, ref, at, ask, kind='request', next_move=None, thread=None, proposed=False, recorded=None, phase=None, respond_by=None, complete_by=None, source=None)
 
 The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).
 
 `kind` decides who holds the next move: the one asked (request, question, offer) or
 the one who promised; `next_move` overrides it. `proposed` marks an agent’s row.
+`phase` is where it starts (`requested`, or `promised` for a promise; an open phase
+only); `respond_by` and `complete_by` are the dates a message stated (or a mapping
+`{date, basis: inferred}`); `source` names what opened the row (a correspond outbound
+record, say), so the same source never opens it twice.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.new_said(rows, , ref, at, readers, claims, rests_on=(), recorded=None)
+### acquaint.asks.new_said(rows, , ref, at, readers, claims, rests_on=(), recorded=None, sendlog=None)
 
 The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).
+
+`sendlog` is the key of correspond’s record of the send, so each fact about a send
+(its recipients, its time, its fingerprint) has one store.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -216,6 +315,17 @@ The ledger as a digest’s “Open threads” lines for one conversation: each o
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### acquaint.asks.phase_of(row)
+
+The row’s phase: its own, or the one its state reads as (`None` for a superseded row).
+
+While rows written by readers that know only `state` are about, `state` wins: a
+phase that reads as another state (the row was settled by an older version, or by
+hand) gives way to the one its state reads as.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### acquaint.asks.project_ask(row)
 
 The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).
@@ -230,9 +340,27 @@ The fields of a register row a brief or pack may print, and nothing else (what i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### acquaint.asks.propose_from_sent(store, , resolve, read=None, since=None, write=False)
+
+Open a proposed `request` row (an awaited reply) for each sent message that expects
+one, on the record of each recipient: [`asks_from_sent()`](#acquaint.asks.asks_from_sent) over `read(since=since)`
+(correspond’s records by default). A row whose source already opened one is not opened
+again. Nothing is written unless `write`; the result lists what was (or would be) added.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### acquaint.asks.read_asks(entity)
 
 Every row of the entity’s `asks.yaml`, malformed ones included (empty when the file is missing); raises on a file that does not parse.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.asks.read_correspond_sent(since=None)
+
+The default reader for [`propose_from_sent()`](#acquaint.asks.propose_from_sent): correspond’s outbound records that
+were sent and expect a reply (`correspond drafts --state sent --expects-reply`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -258,7 +386,8 @@ The statements whose readers include `entity` (a reader resolved to its record: 
 Change a row’s state and keep the old one in `history`. `open` again is a re-check (or a reopening).
 
 Refused: no `anchor` (the message that shows the change); a row that is still a
-proposal; `superseded` without `replaced_by`, the id of another row of `rows`
+proposal, except to reject it (`withdrawn`: the row stays, so whatever proposed it
+does not propose it again); `superseded` without `replaced_by`, the id of another row of `rows`
 (and `replaced_by` with any other state). A row reopened waits on whoever its kind
 says (`next_move` overrides). The ask’s own text and times never change.
 
@@ -289,6 +418,21 @@ whole, and `result` is returned. Nothing is written when `change` raises.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### acquaint.asks.whose_move(row)
+
+Who holds the next move, from the phase: the one asked (`requested`), the asker
+(`countered`), the performer (`promised`), the customer (`delivered`, to declare
+it satisfied), or `nobody` once it ended.
+
+```pycon
+>>> row = {"kind": "request", "from": "me", "to": "ada-lovelace", "state": "open", "phase": "delivered"}
+>>> whose_move(row), whose_move({**row, "phase": "promised"})
+('me', 'ada-lovelace')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### acquaint.asks.within_audience(store, rows, context, , readers_of, project)
 
