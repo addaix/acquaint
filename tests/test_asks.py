@@ -969,6 +969,7 @@ def test_the_asks_tool_reads_registers_named_in_the_config(tmp_path, monkeypatch
     (config / "acquaint").mkdir(parents=True)
     (config / "acquaint" / "config.toml").write_text('[registers]\naskafter = "fake_register:phase"\n', encoding="utf-8")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    monkeypatch.setenv("APPDATA", str(config))  # where Windows keeps it
     [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
     assert row["view"]["phase"] == "delivered" and row["view"]["move"] == "me"
     module.phase = lambda code: "satisfied"  # the register closed it: no longer listed as open
