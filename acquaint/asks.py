@@ -1113,10 +1113,10 @@ MIN_CASES = 30
 MIN_FOUND = 10
 #: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
 #: rarely to the operator, so it opens no row.
-SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository", "thread", "workspace"})
+SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository", "workspace"})
 #: Kinds that may be a shared space or a direct message (correspond calls a Slack or Discord DM a
-#: ``channel`` too): a request there opens no row, and is listed in ``skipped`` so it is seen.
-UNSURE_KINDS = frozenset({"channel", "chat"})  # ``chat``: a WhatsApp or Telegram chat, one person or a group
+#: ``channel`` too, a thread may sit under either, a ``chat`` may be one person or a group): a request there opens no row, and is listed in ``skipped`` so it is seen.
+UNSURE_KINDS = frozenset({"channel", "chat", "thread"})  # ``chat``: a WhatsApp or Telegram chat, one person or a group
 
 _REQUEST_PATTERNS = re.compile(
     r"""(?ix)
@@ -1184,7 +1184,11 @@ def detect_request(text: str) -> str | None:
     True
     """
     own = _own_text(text)
-    opening = [part for part in _SENTENCES.split(own) if part.strip() and not _GREETING.match(part.strip())]
+    opening = [
+        part
+        for part in _SENTENCES.split(own)
+        if part.strip() and not (_GREETING.match(part.strip()) and not _REQUEST_PATTERNS.search(part))
+    ]  # a greeting that asks something is a sentence of its own
     if any(_AUTOMATED.search(part) for part in opening[:1]):  # an absence notice says so first, after any greeting
         return None
     for sentence in _SENTENCES.split(own):

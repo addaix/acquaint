@@ -1027,12 +1027,12 @@ def test_the_round_cannot_add_a_second_row_for_a_proposed_message(tmp_path):
                       source="note:1", data_dir=data)  # fmt: skip
 
 
-def test_a_request_in_a_thread_or_a_workspace_opens_nothing_and_one_in_a_chat_is_listed(tmp_path):
+def test_a_request_in_a_workspace_opens_nothing_and_one_in_a_chat_is_listed(tmp_path):
     import json
 
     _person(tmp_path)
     items = []
-    for n, kind in enumerate(("thread", "workspace", "chat")):
+    for n, kind in enumerate(("workspace", "chat")):
         item = _item("Could you send the slides?", mid=f"k{n}")
         item["message"]["conversation"] = {"ref": f"slack:T1/C{n}", "kind": kind}
         items.append(item)
