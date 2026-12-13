@@ -1570,12 +1570,18 @@ def ask_migrate(
         else [k for k in store if ASKS_FILE in Entity(store, k)]
     )
     changed: dict[str, int] = {}
+    unreadable: dict[str, str] = {}
     for key in keys:
         found = Entity(store, key)
-        if write:
-            count = update_rows(found, ASKS_FILE, lambda rows: (rows, migrate_asks(rows)))
-        else:
+        try:
             count = migrate_asks([dict(r) for r in read_asks(found)])
+            if count and write:  # a ledger with nothing to change is not rewritten
+                count = update_rows(
+                    found, ASKS_FILE, lambda rows: (rows, migrate_asks(rows))
+                )
+        except AcquaintError as error:
+            unreadable[found.slug] = str(error)
+            continue
         if count:
             changed[found.slug] = count
     total = sum(changed.values())
@@ -1583,6 +1589,7 @@ def ask_migrate(
     return {
         "ok": True,
         "changed": changed,
+        "unreadable": unreadable,
         "written": write,
         "summary": f"{verb} {total} row(s) a phase across {len(changed)} record(s)",
     }
@@ -1591,12 +1598,15 @@ def ask_migrate(
 def asks_from_sent(
     *, since: str | None = None, write: bool = False, data_dir: str | None = None
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped; a handle nobody owns is listed in ``unresolved``, never guessed. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed; a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
     store = _store(data_dir)
 
-    def link(handle: str) -> str | None:
-        found = resolve(handle, data_dir=data_dir)
-        return found["id"] if found.get("ok") else None
+    def link(
+        handle: str,
+    ) -> str | None:  # as `resolve`: one entity, by an identity on the named platform
+        found = resolve_handle(store, handle)
+        keys = sorted({m["key"] for m in found["matches"]})
+        return keys[0] if len(keys) == 1 and found["platform"] else None
 
     got = propose_from_sent(store, resolve=link, since=since, write=write)
     verb = "proposed" if write else "would propose"
@@ -1605,7 +1615,8 @@ def asks_from_sent(
         **got,
         "written": write,
         "summary": f"{verb} {len(got['added'])} awaited repl(ies) from {got['records']} sent record(s)"
-        + (f"; no one owns {', '.join(got['unresolved'])}" if got["unresolved"] else ""),
+        + (f"; no one owns {', '.join(got['unresolved'])}" if got["unresolved"] else "")
+        + (f"; {len(got['skipped'])} skipped" if got["skipped"] else ""),
     }
 
 

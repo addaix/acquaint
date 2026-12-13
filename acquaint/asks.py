@@ -490,6 +490,11 @@ def _ask_shape(row: Mapping) -> str | None:
         return f"{row['id']}: history must be a list of mappings"
     try:
         _moment(row["at"], "at")
+        for name in ("respond_by", "complete_by"):
+            if row.get(name) is not None and (
+                not isinstance(row[name], Mapping) or _due(row[name], name) is None
+            ):
+                raise AcquaintError(f"{name} must be {{date, basis}}")
     except AcquaintError as error:
         return f"{row['id']}: {error}"
     return None
@@ -558,7 +563,9 @@ def new_ask(
     holder = (
         _party(next_move, "next")
         if next_move
-        else whose_move({"kind": kind, "from": sender, "to": to, "phase": phase})
+        else whose_move(
+            {"kind": kind, "from": sender, "to": to, "phase": phase, "state": "open"}
+        )
     )
     at = _iso(at, "at")
     row: dict[str, Any] = {
@@ -602,7 +609,8 @@ def settle_ask(
     """Change a row's state and keep the old one in ``history``. ``open`` again is a re-check (or a reopening).
 
     Refused: no ``anchor`` (the message that shows the change); a row that is still a
-    proposal; ``superseded`` without ``replaced_by``, the id of another row of ``rows``
+    proposal, except to reject it (``withdrawn``: the row stays, so whatever proposed it
+    does not propose it again); ``superseded`` without ``replaced_by``, the id of another row of ``rows``
     (and ``replaced_by`` with any other state). A row reopened waits on whoever its kind
     says (``next_move`` overrides). The ask's own text and times never change.
     """
@@ -610,9 +618,10 @@ def settle_ask(
         raise AcquaintError(
             f"state must be one of {', '.join(ASK_STATES)}; got {state!r}"
         )
-    if row.get("proposed"):
+    if row.get("proposed") and state != "withdrawn":
         raise AcquaintError(
             f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then settle it"
+            " (or reject it: state withdrawn)"
         )
     entry: dict[str, Any] = {
         "state": state,
@@ -669,8 +678,15 @@ def _performer(row: Mapping) -> str:
 
 
 def phase_of(row: Mapping) -> str | None:
-    """The row's phase: its own, or the one its state reads as (``None`` for a superseded row)."""
-    if row.get("phase") in ASK_PHASES:
+    """The row's phase: its own, or the one its state reads as (``None`` for a superseded row).
+
+    While rows written by readers that know only ``state`` are about, ``state`` wins: a
+    phase that reads as another state (the row was settled by an older version, or by
+    hand) gives way to the one its state reads as.
+    """
+    if row.get("state") == "superseded":
+        return None
+    if row.get("phase") in ASK_PHASES and PHASE_STATE[row["phase"]] == row.get("state"):
         return row["phase"]
     if row.get("state") == "open":
         return "promised" if row.get("kind") == "promise" else "requested"
@@ -682,7 +698,7 @@ def whose_move(row: Mapping) -> str:
     (``countered``), the performer (``promised``), the customer (``delivered``, to declare
     it satisfied), or ``nobody`` once it ended.
 
-    >>> row = {"kind": "request", "from": "me", "to": "ada-lovelace", "phase": "delivered"}
+    >>> row = {"kind": "request", "from": "me", "to": "ada-lovelace", "state": "open", "phase": "delivered"}
     >>> whose_move(row), whose_move({**row, "phase": "promised"})
     ('me', 'ada-lovelace')
     """
@@ -720,11 +736,16 @@ def move_ask(
         raise AcquaintError(
             f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then move it"
         )
-    current = phase_of(row)
-    if current is None:
+    if row.get("state") == "superseded":
         raise AcquaintError(
             f"{row.get('id')} is superseded: move the row that replaced it"
         )
+    if "phase" in row and row["phase"] != phase_of(row):
+        raise AcquaintError(
+            f"{row.get('id')} is {row.get('state')} but its phase says {row.get('phase')}: "
+            "settle it (or run ask-migrate) before moving it"
+        )
+    current = phase_of(row)
     if phase not in ASK_PHASES:
         raise AcquaintError(
             f"phase must be one of {', '.join(ASK_PHASES)}; got {phase!r}"
@@ -737,11 +758,16 @@ def move_ask(
             else f"{row.get('id')} has ended ({current}): reopen it with state open first"
         )
     mover = TIMER if str(by).strip().lower() == TIMER else _party(by, "by")
+    same = lambda a, b: a.casefold() == str(b).casefold()  # noqa: E731
     if phase in ("withdrawn", "lapsed") and mover != OPERATOR:
         raise AcquaintError(
             f"only the operator ({OPERATOR}) ends an ask {phase}, not {mover}"
         )
-    if phase == "satisfied" and mover != _customer(row):
+    if phase == "declined" and not same(mover, row["to"]):
+        raise AcquaintError(f"only {row['to']}, who was asked, declines it")
+    if phase == "reneged" and not same(mover, _performer(row)):
+        raise AcquaintError(f"only {_performer(row)}, who promised, reneges")
+    if phase == "satisfied" and not same(mover, _customer(row)):
         if not (mover == TIMER and row.get("kind") == "question"):
             raise AcquaintError(
                 f"only {_customer(row)}, whom the ask serves, declares it satisfied"
@@ -866,8 +892,12 @@ SENT_SOURCE = "correspond:"
 def read_correspond_sent(since: str | None = None) -> list[dict]:
     """The default reader for :func:`propose_from_sent`: correspond's outbound records that
     were sent and expect a reply (``correspond drafts --state sent --expects-reply``)."""
-    from correspond import tools as correspond_tools
-
+    try:
+        from correspond import tools as correspond_tools
+    except ImportError as error:
+        raise AcquaintError(
+            f"reading sent messages needs correspond installed ({error})"
+        ) from None
     drafts = getattr(correspond_tools, "drafts", None)
     if drafts is None:
         raise AcquaintError(
@@ -878,12 +908,13 @@ def read_correspond_sent(since: str | None = None) -> list[dict]:
 
 
 def _shortened(text: Any) -> str:
-    """``text`` cut to a gist's size (:data:`MAX_WORDS` words, :data:`MAX_CHARS` characters)."""
-    words = " ".join(str(text or "").split()).split(" ")
-    out = " ".join(words[:MAX_WORDS])
-    if len(out) > MAX_CHARS - 1:
-        out = out[: MAX_CHARS - 1].rsplit(" ", 1)[0]
-    return out + ("…" if out != " ".join(words) else "")
+    """``text`` cut to a gist's size (:data:`MAX_WORDS` words as a gist counts them, :data:`MAX_CHARS` characters)."""
+    whole = " ".join(str(text or "").split())
+    out = whole
+    while out and (_words(out) > MAX_WORDS or len(out) > MAX_CHARS - 1):
+        cut = out.rsplit(" ", 1)[0]
+        out = cut if cut != out else out[: MAX_CHARS - 1]
+    return out + ("…" if out != whole else "")
 
 
 def asks_from_sent(
@@ -906,7 +937,7 @@ def asks_from_sent(
         at = sent.get("at") or record.get("state_at")
         if not (record.get("id") and record.get("ref") and at):
             continue
-        gist = _shortened(record.get("intent") or record.get("subject") or "a reply")
+        gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
         for handle in record.get("recipients") or []:
             entity = resolve(str(handle))
             if entity is None:
@@ -922,7 +953,6 @@ def asks_from_sent(
                         "at": str(at),
                         "ask": gist,
                         "kind": "request",
-                        "thread": record.get("thread") or None,
                         "source": f"{SENT_SOURCE}{record['id']}",
                         "proposed": True,
                     },
@@ -946,8 +976,18 @@ def propose_from_sent(
     """
     records = (read or read_correspond_sent)(since=since)
     proposals, unresolved = asks_from_sent(records, resolve=resolve)
+    try:
+        own = store.operator_key()
+    except AcquaintError:
+        own = None
     added: list[dict] = []
+    skipped: list[str] = []
+    planned: dict[
+        str, list[dict]
+    ] = {}  # a dry run's rows: two handles of one person count once
     for entity_key, fields in proposals:
+        if entity_key == own:  # a message to oneself awaits nobody
+            continue
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
@@ -956,13 +996,23 @@ def propose_from_sent(
             made = new_ask(rows, **fields)
             return [*rows, made], made
 
-        if write:
-            made = update_rows(entity, ASKS_FILE, add)
-        else:
-            _, made = add(read_asks(entity))
+        try:
+            if write:
+                made = update_rows(entity, ASKS_FILE, add)
+            else:
+                rows = planned.setdefault(entity_key, list(read_asks(entity)))
+                rows[:], made = add(rows)
+        except AcquaintError as error:  # one bad record never stops the others
+            skipped.append(f"{fields['source']} for {entity.slug}: {error}")
+            continue
         if made is not None:
-            added.append({"entity": entity.slug, **made})
-    return {"records": len(records), "added": added, "unresolved": unresolved}
+            added.append({"entity": entity.slug, "key": entity.key, **made})
+    return {
+        "records": len(records),
+        "added": added,
+        "unresolved": unresolved,
+        "skipped": skipped,
+    }
 
 
 def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:

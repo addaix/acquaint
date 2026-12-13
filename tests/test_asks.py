@@ -656,3 +656,103 @@ def test_the_tools_show_the_view_and_take_phases_dates_and_the_sendlog_key(tmp_p
     said = tools.said_add("ada-lovelace", ref=REF, at=T0, readers=["ada-lovelace"], claims=["The numbers are late"],
                           sendlog="sends/k1", data_dir=data)  # fmt: skip
     assert said["said"]["sendlog"] == "sends/k1"
+
+
+# --- review of #124: state wins over a stale phase, the CLI resolver, bad records, rejection ------
+
+
+def test_a_phase_settled_away_by_an_older_reader_gives_way_to_its_state():
+    row = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send it", complete_by="2026-11-05")
+    row["state"] = "declined"  # an older acquaint settled it and kept the phase it did not know
+    assert ask_view(row, now="2026-11-09T09:00:00+01:00") == {"phase": "declined", "move": "nobody", "overdue": None}
+    with pytest.raises(AcquaintError, match="settle it"):
+        move_ask(row, phase="delivered", anchor=T0, by="ada-lovelace")
+    row["state"] = "superseded"
+    assert ask_view(row)["phase"] is None
+    with pytest.raises(AcquaintError, match="superseded"):
+        move_ask(row, phase="promised", anchor=T0, by="ada-lovelace")
+
+
+def test_only_the_one_asked_declines_and_only_the_performer_reneges_whatever_the_case():
+    row = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send it")
+    with pytest.raises(AcquaintError, match="who was asked"):
+        move_ask(dict(row), phase="declined", anchor=T0, by="me")
+    move_ask(row, phase="promised", anchor=T0, by="Ada-Lovelace")
+    with pytest.raises(AcquaintError, match="who promised"):
+        move_ask(dict(row, history=list(row["history"])), phase="reneged", anchor=T0, by="me")
+    move_ask(row, phase="reneged", anchor=T0, by="ADA-LOVELACE")
+    assert row["state"] == "withdrawn"
+
+
+def test_a_malformed_due_date_is_a_malformed_row_not_a_broken_listing():
+    good = new_ask([], sender="me", to="x", ref=REF, at=T0, ask="a")
+    bad = dict(new_ask([good], sender="me", to="x", ref=REF, at=T0, ask="b"), respond_by={"date": "2026-11-05T10:00"})
+    assert [r["id"] for r in list_asks([good, bad])] == ["a1"]
+
+
+def test_intents_that_count_as_many_words_are_cut_to_a_gist_and_a_bad_record_is_skipped(tmp_path):
+    from acquaint.store import Store
+
+    proposals, _ = asks_from_sent([{**SENT, "intent": "re-check " * 14}], resolve={"email:ada@example.org": "people/ada-lovelace"}.get)
+    assert new_ask([], **proposals[0][1])["ask"].endswith("…")
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    bad = {**SENT, "id": "d9", "state_at": "2026-11-03T10:15:00"}  # no offset: cannot anchor a row
+    got = propose_from_sent(Store(tmp_path), resolve={"email:ada@example.org": "people/ada-lovelace"}.get,
+                            read=lambda since=None: [bad, SENT], write=True)  # fmt: skip
+    assert len(got["added"]) == 1 and got["skipped"][0].startswith("correspond:d9 for ada-lovelace")
+    assert got["added"][0]["key"] == "people/ada-lovelace"
+
+
+def test_two_handles_of_one_person_propose_one_row_in_the_dry_run_too(tmp_path):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    both = {**SENT, "recipients": ["email:ada@example.org", "email:ada@example.net"]}
+    link = lambda handle: "people/ada-lovelace"  # noqa: E731
+    dry = propose_from_sent(Store(tmp_path), resolve=link, read=lambda since=None: [both])
+    assert [r["id"] for r in dry["added"]] == ["a1"]
+
+
+def test_a_rejected_proposal_is_never_proposed_again(tmp_path):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    link = {"email:ada@example.org": "people/ada-lovelace"}.get
+    propose_from_sent(Store(tmp_path), resolve=link, read=lambda since=None: [SENT], write=True)
+    tools.ask_settle("ada-lovelace", "a1", state="withdrawn", anchor=T0, note="not awaited", data_dir=data)
+    again = propose_from_sent(Store(tmp_path), resolve=link, read=lambda since=None: [SENT], write=True)
+    assert again["added"] == []
+    with pytest.raises(AcquaintError, match="proposal"):
+        tools.ask_add("ada-lovelace", "x", sender="me", to="ada-lovelace", ref=REF, at=T0, data_dir=data)
+        tools.ask_settle("ada-lovelace", "a2", state="answered", anchor=T0, data_dir=data)
+
+
+def test_asks_from_sent_through_the_tool_links_handles_as_resolve_does(tmp_path, monkeypatch):
+    from acquaint import asks as asks_module
+    from acquaint.records import dump_yaml
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    identities = dump_yaml({"identities": [{"platform": "email", "value": "ada@example.org", "source": "operator", "status": "active"}]})
+    (tmp_path / "people" / "ada-lovelace" / "identities.yaml").write_text(identities, encoding="utf-8")
+    monkeypatch.setattr(asks_module, "read_correspond_sent", lambda since=None: [SENT])
+    dry = tools.asks_from_sent(data_dir=data)
+    assert [r["key"] for r in dry["added"]] == ["people/ada-lovelace"] and dry["unresolved"] == ["email:nobody@example.org"]
+    tools.asks_from_sent(write=True, data_dir=data)
+    [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
+    assert row["source"] == "correspond:d7" and row["proposed"]
+
+
+def test_ask_migrate_leaves_a_ledger_with_nothing_to_change_alone_and_reports_an_unreadable_one(tmp_path):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.new("person", "Grace Hopper", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref=REF, at=T0, confirmed=True, data_dir=data)
+    ledger = tmp_path / "people" / "ada-lovelace" / "asks.yaml"
+    before = ledger.stat().st_mtime_ns
+    (tmp_path / "people" / "grace-hopper" / "asks.yaml").write_text("asks: [unclosed\n", encoding="utf-8")
+    out = tools.ask_migrate(write=True, data_dir=data)
+    assert out["changed"] == {} and "grace-hopper" in out["unreadable"] and ledger.stat().st_mtime_ns == before
