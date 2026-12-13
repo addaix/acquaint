@@ -17,11 +17,25 @@ that arrives in another conversation; the ledger can):
       at: '2026-11-03T10:15:00+01:00'   # the message time, with its offset (the anchor of the ask)
       ask: Send the Q4 numbers before Friday
       state: open                       # open, answered, declined, withdrawn or superseded
+      phase: requested                  # where the conversation for action is (see below)
       next: ada-lovelace                # who holds the next move
+      respond_by: {date: '2026-11-07', basis: stated}   # optional: stated in a message, or inferred
+      complete_by: {date: '2026-11-14', basis: inferred}
       thread: q4-numbers                # optional: one exchange that spans conversations
       proposed: true                    # an agent's proposal until a round confirms it
       history:                          # append-only: the row's state is its last entry
       - {state: open, anchor: '2026-11-03T10:15:00+01:00', recorded: '2026-11-04'}
+
+``phase`` follows the request through its conversation for action (Winograd and Flores):
+``requested`` → (``countered``) → ``promised`` → ``delivered`` → ``satisfied``, with the exits
+``declined``, ``withdrawn``, ``reneged`` and ``lapsed``. It sits **beside** ``state``, which
+every reader already knows, and each phase reads as one state (:data:`PHASE_STATE`): a
+reader that knows only ``state`` keeps working. Rows written before phases existed get one
+from their state with :func:`migrate_asks` (expand, then migrate; dropping ``state`` for the
+phase is a later, separate step). Who holds the next move follows the phase
+(:func:`whose_move`); whether the ask is overdue is computed from its dates and never stored
+(:func:`ask_view`). The follow-up clock is not kept here: an openloops ``waiting`` loop per
+open ask, linked by the ask's id, owns it.
 
 ``said.yaml`` -- one row per message the operator sent: where and when, to whom, the asks
 and claims it made (gists, **never the message text**), and what the message rests on (a
@@ -46,7 +60,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any, NoReturn
@@ -63,15 +77,22 @@ from acquaint.store import AcquaintError, Entity
 __all__ = [
     "ASKS_FILE",
     "ASK_KINDS",
+    "ASK_PHASES",
     "ASK_STATES",
+    "DATE_BASES",
     "DFLT_LOCK_TIMEOUT",
     "DFLT_STALE_DAYS",
     "MAX_CHARS",
     "MAX_CLAIMS",
     "MAX_WORDS",
     "OPERATOR",
+    "PHASE_STATE",
     "SAID_FILE",
     "ask_problems",
+    "ask_view",
+    "asks_from_sent",
+    "propose_from_sent",
+    "read_correspond_sent",
     "confirm_ask",
     "correct_said",
     "find_row",
@@ -79,9 +100,12 @@ __all__ = [
     "list_asks",
     "list_said",
     "mentions",
+    "migrate_asks",
+    "move_ask",
     "new_ask",
     "new_said",
     "open_threads_view",
+    "phase_of",
     "project_ask",
     "project_statement",
     "read_asks",
@@ -90,6 +114,7 @@ __all__ = [
     "settle_ask",
     "store_said",
     "update_rows",
+    "whose_move",
     "within_audience",
     "write_asks",
     "write_said",
@@ -101,6 +126,50 @@ SAID_FILE = "said.yaml"
 OPERATOR = "me"
 ASK_KINDS = ("request", "question", "offer", "promise")
 ASK_STATES = ("open", "answered", "declined", "withdrawn", "superseded")
+#: The steps of a conversation for action, the open ones first.
+ASK_PHASES = (
+    "requested",
+    "countered",
+    "promised",
+    "delivered",
+    "satisfied",
+    "declined",
+    "withdrawn",
+    "reneged",
+    "lapsed",
+)
+#: The state each phase reads as, for a reader that knows only ``state``.
+PHASE_STATE = {
+    "requested": "open",
+    "countered": "open",
+    "promised": "open",
+    "delivered": "open",
+    "satisfied": "answered",
+    "declined": "declined",
+    "withdrawn": "withdrawn",
+    "reneged": "withdrawn",
+    "lapsed": "withdrawn",
+}
+#: Where an open phase may go next (a closed ask reopens with ``settle_ask(state="open")``).
+_NEXT_PHASES = {
+    "requested": (
+        "countered",
+        "promised",
+        "delivered",
+        "declined",
+        "withdrawn",
+        "lapsed",
+    ),
+    "countered": ("requested", "promised", "declined", "withdrawn", "lapsed"),
+    "promised": ("delivered", "reneged", "withdrawn", "lapsed"),
+    "delivered": ("satisfied", "promised", "withdrawn", "lapsed"),
+}
+#: The phase a state reads as when a row has none yet (``open`` depends on the kind).
+_STATE_PHASE = {"answered": "satisfied", "declined": "declined", "withdrawn": "withdrawn"}
+#: How a due date is known: said in a message, or inferred by whoever wrote the row.
+DATE_BASES = ("stated", "inferred")
+#: Who moves the ask in a ``move_ask`` without a party: a timer (a grace period ran out).
+TIMER = "timer"
 #: An ask or a claim is a gist, not a message: more words, characters or claims than these is refused.
 MAX_WORDS = 25
 MAX_CHARS = 200
@@ -185,6 +254,44 @@ def _anchor(value: Any) -> str:
 
 def _today(today: str | None) -> str:
     return today or date.today().isoformat()
+
+
+def _due(value: Any, what: str) -> dict | None:
+    """A due date as stored: ``{date, basis}``. ``value`` is a date (``2026-11-07``) or a time
+    with its offset, said in a message (``stated``, the default), or a mapping with ``date``
+    and ``basis`` (``stated`` or ``inferred``)."""
+    if value is None or value == "":
+        return None
+    basis = "stated"
+    if isinstance(value, Mapping):
+        basis = value.get("basis", "stated")
+        value = value.get("date")
+    if basis not in DATE_BASES:
+        raise AcquaintError(f"{what}: basis is {' or '.join(DATE_BASES)}, not {basis!r}")
+    text = (
+        value.isoformat() if isinstance(value, (datetime, date)) else str(value).strip()
+    )
+    if "T" in text:
+        text = _iso(text, what)
+    else:
+        try:
+            text = date.fromisoformat(text).isoformat()
+        except ValueError:
+            raise AcquaintError(
+                f"{what} must be a date (2026-11-07) or an ISO 8601 time with its offset, not {text!r}"
+            ) from None
+    return {"date": text, "basis": basis}
+
+
+def _past(due: Mapping, now: datetime) -> bool:
+    """Has the due date gone by at ``now``? A date alone runs to the end of its day."""
+    text = str(due.get("date", ""))
+    if "T" in text:
+        return _moment(text, "a due date") < now
+    try:
+        return date.fromisoformat(text) < now.date()
+    except ValueError:
+        return False
 
 
 # ------------------------------------------------------------------------- storage
@@ -426,19 +533,32 @@ def new_ask(
     thread: str | None = None,
     proposed: bool = False,
     recorded: str | None = None,
+    phase: str | None = None,
+    respond_by: Any = None,
+    complete_by: Any = None,
+    source: str | None = None,
 ) -> dict:
     """The new open row for an ask made at ``at`` in conversation ``ref`` (it is not added to ``rows``).
 
     ``kind`` decides who holds the next move: the one asked (request, question, offer) or
     the one who promised; ``next_move`` overrides it. ``proposed`` marks an agent's row.
+    ``phase`` is where it starts (``requested``, or ``promised`` for a promise; an open phase
+    only); ``respond_by`` and ``complete_by`` are the dates a message stated (or a mapping
+    ``{date, basis: inferred}``); ``source`` names what opened the row (a correspond outbound
+    record, say), so the same source never opens it twice.
     """
     if kind not in ASK_KINDS:
         raise AcquaintError(f"kind must be one of {', '.join(ASK_KINDS)}; got {kind!r}")
+    phase = phase or ("promised" if kind == "promise" else "requested")
+    if phase not in _NEXT_PHASES:
+        raise AcquaintError(
+            f"an ask starts in an open phase ({', '.join(_NEXT_PHASES)}), not {phase!r}"
+        )
     sender, to = _party(sender, "from"), _party(to, "to")
     holder = (
         _party(next_move, "next")
         if next_move
-        else (sender if _NEXT_OF_KIND[kind] == "from" else to)
+        else whose_move({"kind": kind, "from": sender, "to": to, "phase": phase})
     )
     at = _iso(at, "at")
     row: dict[str, Any] = {
@@ -450,13 +570,21 @@ def new_ask(
         "at": at,
         "ask": _gist(ask, "the ask"),
         "state": "open",
+        "phase": phase,
         "next": holder,
     }
+    for name, value in (("respond_by", respond_by), ("complete_by", complete_by)):
+        if (due := _due(value, name)) is not None:
+            row[name] = due
     if thread:
         row["thread"] = _short(thread, "thread")
+    if source:
+        row["source"] = _short(source, "source")
     if proposed:
         row["proposed"] = True
-    row["history"] = [{"state": "open", "anchor": at, "recorded": _today(recorded)}]
+    row["history"] = [
+        {"state": "open", "phase": phase, "anchor": at, "recorded": _today(recorded)}
+    ]
     return row
 
 
@@ -518,10 +646,166 @@ def settle_ask(
         )
     else:
         holder = "nobody"
+    if "phase" in row and state != "superseded":  # a row with a phase keeps it in step
+        if state != "open":
+            entry["phase"] = row["phase"] = _STATE_PHASE[state]
+        elif row["phase"] not in _NEXT_PHASES:  # reopened: back to where its kind starts
+            entry["phase"] = row["phase"] = (
+                "promised" if row.get("kind") == "promise" else "requested"
+            )
     row["state"] = state
     row["next"] = holder
     row.setdefault("history", []).append(entry)
     return row
+
+
+def _customer(row: Mapping) -> str:
+    """Who the ask serves: the one who asked (a request, a question), or the one offered or promised to."""
+    return row["from"] if row.get("kind") in ("request", "question") else row["to"]
+
+
+def _performer(row: Mapping) -> str:
+    return row["to"] if _customer(row) == row["from"] else row["from"]
+
+
+def phase_of(row: Mapping) -> str | None:
+    """The row's phase: its own, or the one its state reads as (``None`` for a superseded row)."""
+    if row.get("phase") in ASK_PHASES:
+        return row["phase"]
+    if row.get("state") == "open":
+        return "promised" if row.get("kind") == "promise" else "requested"
+    return _STATE_PHASE.get(row.get("state"))
+
+
+def whose_move(row: Mapping) -> str:
+    """Who holds the next move, from the phase: the one asked (``requested``), the asker
+    (``countered``), the performer (``promised``), the customer (``delivered``, to declare
+    it satisfied), or ``nobody`` once it ended.
+
+    >>> row = {"kind": "request", "from": "me", "to": "ada-lovelace", "phase": "delivered"}
+    >>> whose_move(row), whose_move({**row, "phase": "promised"})
+    ('me', 'ada-lovelace')
+    """
+    phase = phase_of(row)
+    if phase == "requested":
+        return row["to"]
+    if phase == "countered":
+        return row["from"]
+    if phase == "promised":
+        return _performer(row)
+    if phase == "delivered":
+        return _customer(row)
+    return "nobody"
+
+
+def move_ask(
+    row: dict,
+    *,
+    phase: str,
+    anchor: str,
+    by: str,
+    note: str | None = None,
+    recorded: str | None = None,
+) -> dict:
+    """Move a row to its next ``phase``, with the ``anchor`` of the message (or the moment)
+    that moved it and who moved it (``by``: a party, ``me`` for the operator, or ``timer``).
+
+    Refused: a proposal; a superseded row; a step the conversation does not take (a closed
+    ask reopens with ``settle_ask(state="open")``); ``withdrawn`` or ``lapsed`` by anyone but
+    the operator (only the operator ends an ask unsatisfied); ``satisfied`` by anyone but the
+    one the ask serves, except a question a ``timer`` closes after its grace period (undone by
+    reopening it). ``state`` and ``next`` follow the phase; the old ones stay in ``history``.
+    """
+    if row.get("proposed"):
+        raise AcquaintError(
+            f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then move it"
+        )
+    current = phase_of(row)
+    if current is None:
+        raise AcquaintError(
+            f"{row.get('id')} is superseded: move the row that replaced it"
+        )
+    if phase not in ASK_PHASES:
+        raise AcquaintError(
+            f"phase must be one of {', '.join(ASK_PHASES)}; got {phase!r}"
+        )
+    if phase not in _NEXT_PHASES.get(current, ()):
+        steps = _NEXT_PHASES.get(current)
+        raise AcquaintError(
+            f"{row.get('id')} is {current}: it moves to {', '.join(steps)}, not {phase}"
+            if steps
+            else f"{row.get('id')} has ended ({current}): reopen it with state open first"
+        )
+    mover = TIMER if str(by).strip().lower() == TIMER else _party(by, "by")
+    if phase in ("withdrawn", "lapsed") and mover != OPERATOR:
+        raise AcquaintError(
+            f"only the operator ({OPERATOR}) ends an ask {phase}, not {mover}"
+        )
+    if phase == "satisfied" and mover != _customer(row):
+        if not (mover == TIMER and row.get("kind") == "question"):
+            raise AcquaintError(
+                f"only {_customer(row)}, whom the ask serves, declares it satisfied"
+                " (a timer may close a question after its grace period)"
+            )
+    elif mover == TIMER and phase != "satisfied":
+        raise AcquaintError("a timer only closes a question after its grace period")
+    entry: dict[str, Any] = {
+        "state": PHASE_STATE[phase],
+        "phase": phase,
+        "anchor": _anchor(anchor),
+        "by": mover,
+        "recorded": _today(recorded),
+    }
+    if note:
+        entry["note"] = _gist(note, "the note")
+    row["phase"] = phase
+    row["state"] = PHASE_STATE[phase]
+    row["next"] = whose_move(row)
+    row.setdefault("history", []).append(entry)
+    return row
+
+
+def ask_view(row: Mapping, *, now: datetime | str | None = None) -> dict:
+    """What is computed about a row and never stored: its phase, whose move it is, and
+    which date it is past (``overdue``: ``respond_by`` while nobody answered, ``complete_by``
+    until it is delivered; ``None`` when neither).
+
+    >>> row = new_ask([], sender="me", to="ada", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send it", respond_by="2026-11-05")
+    >>> ask_view(row, now="2026-11-06T09:00:00+01:00")["overdue"]
+    'respond_by'
+    """
+    moment = _moment(now, "now") if now is not None else datetime.now().astimezone()
+    phase = phase_of(row)
+    overdue = None
+    if phase in ("requested", "countered") and isinstance(row.get("respond_by"), Mapping):
+        if _past(row["respond_by"], moment):
+            overdue = "respond_by"
+    if overdue is None and phase in ("requested", "countered", "promised"):
+        if isinstance(row.get("complete_by"), Mapping) and _past(
+            row["complete_by"], moment
+        ):
+            overdue = "complete_by"
+    return {
+        "phase": phase,
+        "move": whose_move(row) if phase else "nobody",
+        "overdue": overdue,
+    }
+
+
+def migrate_asks(rows: Sequence[dict]) -> int:
+    """Give every well-formed row without a phase the one its state reads as; how many changed.
+
+    The expand step: readers that know only ``state`` are untouched (the phase sits beside
+    it). A superseded row keeps no phase.
+    """
+    changed = 0
+    for row in rows:
+        if _ask_shape(row) or "phase" in row:
+            continue
+        if (phase := phase_of(row)) is not None:
+            row["phase"] = phase
+            changed += 1
+    return changed
 
 
 def confirm_ask(row: dict, *, anchor: str, recorded: str | None = None) -> dict:
@@ -573,6 +857,114 @@ def list_asks(
     return sorted(chosen, key=lambda r: _moment(r["at"], "at"))
 
 
+# ------------------------------------------------------------- rows from sent messages
+
+#: What a row opened from a correspond outbound record names as its ``source``.
+SENT_SOURCE = "correspond:"
+
+
+def read_correspond_sent(since: str | None = None) -> list[dict]:
+    """The default reader for :func:`propose_from_sent`: correspond's outbound records that
+    were sent and expect a reply (``correspond drafts --state sent --expects-reply``)."""
+    from correspond import tools as correspond_tools
+
+    drafts = getattr(correspond_tools, "drafts", None)
+    if drafts is None:
+        raise AcquaintError(
+            "this correspond keeps no outbound records yet (its draft verb, addaix/correspond#176): update correspond"
+        )
+    found = drafts(state="sent", expects_reply=True, since=since)
+    return list(found.get("drafts") or [])
+
+
+def _shortened(text: Any) -> str:
+    """``text`` cut to a gist's size (:data:`MAX_WORDS` words, :data:`MAX_CHARS` characters)."""
+    words = " ".join(str(text or "").split()).split(" ")
+    out = " ".join(words[:MAX_WORDS])
+    if len(out) > MAX_CHARS - 1:
+        out = out[: MAX_CHARS - 1].rsplit(" ", 1)[0]
+    return out + ("…" if out != " ".join(words) else "")
+
+
+def asks_from_sent(
+    records: Iterable[Mapping], *, resolve: Callable[[str], str | None]
+) -> tuple[list[tuple[str, dict]], list[str]]:
+    """``(proposals, unresolved)`` for correspond's sent records that expect a reply.
+
+    One proposal per recipient ``resolve`` links to a record (``resolve(handle)`` is its id,
+    or ``None``): the record's id and the keywords of :func:`new_ask` for a ``request`` from
+    the operator, waiting on that person, anchored at the send, its ``source`` the outbound
+    record. correspond knows no people: the link from a handle to a person is made here, and
+    a handle nobody owns is returned in ``unresolved`` rather than guessed.
+    """
+    proposals: list[tuple[str, dict]] = []
+    unresolved: list[str] = []
+    for record in records:
+        if not record.get("expects_reply") or record.get("state", "sent") != "sent":
+            continue
+        sent = record.get("sent") if isinstance(record.get("sent"), Mapping) else {}
+        at = sent.get("at") or record.get("state_at")
+        if not (record.get("id") and record.get("ref") and at):
+            continue
+        gist = _shortened(record.get("intent") or record.get("subject") or "a reply")
+        for handle in record.get("recipients") or []:
+            entity = resolve(str(handle))
+            if entity is None:
+                unresolved.append(str(handle))
+                continue
+            proposals.append(
+                (
+                    entity,
+                    {
+                        "sender": OPERATOR,
+                        "to": entity.rsplit("/", 1)[-1],
+                        "ref": str(record["ref"]),
+                        "at": str(at),
+                        "ask": gist,
+                        "kind": "request",
+                        "thread": record.get("thread") or None,
+                        "source": f"{SENT_SOURCE}{record['id']}",
+                        "proposed": True,
+                    },
+                )
+            )
+    return proposals, sorted(set(unresolved))
+
+
+def propose_from_sent(
+    store: Any,
+    *,
+    resolve: Callable[[str], str | None],
+    read: Callable[..., list[dict]] | None = None,
+    since: str | None = None,
+    write: bool = False,
+) -> dict:
+    """Open a proposed ``request`` row (an awaited reply) for each sent message that expects
+    one, on the record of each recipient: :func:`asks_from_sent` over ``read(since=since)``
+    (correspond's records by default). A row whose source already opened one is not opened
+    again. Nothing is written unless ``write``; the result lists what was (or would be) added.
+    """
+    records = (read or read_correspond_sent)(since=since)
+    proposals, unresolved = asks_from_sent(records, resolve=resolve)
+    added: list[dict] = []
+    for entity_key, fields in proposals:
+        entity = Entity(store, entity_key)
+
+        def add(rows, fields=fields):
+            if any(r.get("source") == fields["source"] for r in rows):
+                return rows, None
+            made = new_ask(rows, **fields)
+            return [*rows, made], made
+
+        if write:
+            made = update_rows(entity, ASKS_FILE, add)
+        else:
+            _, made = add(read_asks(entity))
+        if made is not None:
+            added.append({"entity": entity.slug, **made})
+    return {"records": len(records), "added": added, "unresolved": unresolved}
+
+
 def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:
     """The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.
 
@@ -598,8 +990,13 @@ def new_said(
     claims: Sequence[str],
     rests_on: Sequence[str] = (),
     recorded: str | None = None,
+    sendlog: str | None = None,
 ) -> dict:
-    """The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text)."""
+    """The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).
+
+    ``sendlog`` is the key of correspond's record of the send, so each fact about a send
+    (its recipients, its time, its fingerprint) has one store.
+    """
     readers = [_party(r, "a reader") for r in readers if str(r).strip()]
     claims = [_gist(c, "a claim") for c in claims if str(c).strip()]
     if not (readers and claims):
@@ -634,6 +1031,7 @@ def new_said(
             _short(r, "a rests-on reference") for r in rests_on if str(r).strip()
         ],
         "recorded": _today(recorded),
+        **({"sendlog": _short(sendlog, "sendlog")} if sendlog else {}),
     }
 
 
@@ -986,6 +1384,21 @@ def ask_problems(
                 f"{row['id']}: state {row['state']!r} / kind {row['kind']!r} is not in the vocabulary",
             )
             continue
+        if "phase" in row and row["state"] != "superseded":
+            if row["phase"] not in ASK_PHASES:
+                add(
+                    "error",
+                    ASKS_FILE,
+                    "unknown-phase",
+                    f"{row['id']}: phase {row['phase']!r} is not in the vocabulary",
+                )
+            elif PHASE_STATE[row["phase"]] != row["state"]:
+                add(
+                    "error",
+                    ASKS_FILE,
+                    "phase-state-mismatch",
+                    f"{row['id']}: phase {row['phase']} reads as {PHASE_STATE[row['phase']]}, but its state is {row['state']}",
+                )
         history = row.get("history") or []
         if row["state"] != "open" and not (history and history[-1].get("anchor")):
             add(

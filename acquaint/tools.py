@@ -26,6 +26,10 @@ from typing import Any
 from acquaint import meta as _meta
 from acquaint import sync as _sync
 from acquaint.asks import (
+    ask_view,
+    migrate_asks,
+    move_ask,
+    propose_from_sent,
     ASKS_FILE,
     SAID_FILE,
     confirm_ask,
@@ -1398,8 +1402,9 @@ def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
 
 def _ask_line(row: dict) -> str:
     flag = " (proposed)" if row.get("proposed") else ""
+    status = row.get("phase") or row["state"]
     return (
-        f"{row['id']} {row['state']:<10} {row['from']} -> {row['to']}: {row['ask']} "
+        f"{row['id']} {status:<10} {row['from']} -> {row['to']}: {row['ask']} "
         f"· next: {row.get('next')} · {row['ref']} [at: {row['at']}]{flag}"
     )
 
@@ -1411,11 +1416,18 @@ def asks(
     open_only: bool = False,
     ref: str | None = None,
     thread: str | None = None,
+    overdue: bool = False,
+    now: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. ``on`` is ``me`` (waiting on the operator) or ``them`` (open, waiting on someone else); ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange (with ``ref``, ``open_threads`` is the ledger written as that conversation digest's Open threads lines). A row marked proposed is an agent's guess until a round confirms it. Rows a hand edit left malformed are not listed (``lint`` reports them). Reads only."""
+    """The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. Each row also carries what is computed and never stored: ``view`` (its ``phase``, whose ``move`` it is, and ``overdue``: ``respond_by`` or ``complete_by`` when that date went by, at ``now``, an ISO time, default the current one); ``overdue`` keeps only the overdue rows. ``on`` is ``me`` (waiting on the operator) or ``them`` (open, waiting on someone else); ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange (with ``ref``, ``open_threads`` is the ledger written as that conversation digest's Open threads lines). A row marked proposed is an agent's guess until a round confirms it. Rows a hand edit left malformed are not listed (``lint`` reports them). Reads only."""
     found, rows = _ledger(entity, data_dir)
-    chosen = list_asks(rows, on=on, open_only=open_only, ref=ref, thread=thread)
+    chosen = [
+        {**r, "view": ask_view(r, now=now)}
+        for r in list_asks(rows, on=on, open_only=open_only, ref=ref, thread=thread)
+    ]
+    if overdue:
+        chosen = [r for r in chosen if r["view"]["overdue"]]
     return {
         "ok": True,
         "id": found.slug,
@@ -1438,10 +1450,22 @@ def ask_add(
     next_move: str | None = None,
     thread: str | None = None,
     confirmed: bool = False,
+    phase: str | None = None,
+    respond_by: str | None = None,
+    complete_by: str | None = None,
+    inferred: list[str] | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add an open row to the asks ledger: ``ask`` (25 words or fewer, a gist, never message text) made by ``sender`` to ``to`` ("me" is the operator) in conversation ``ref`` at ``at`` (the message time, ISO 8601 with its offset). ``kind`` is request, question, offer or promise and decides who holds the next move (``next_move`` overrides it); ``thread`` ties rows of one exchange across conversations. The row is a proposal until ``ask_confirm``, unless ``confirmed`` is set: pass it only when you have read the message yourself, as the round that owns the ledger."""
+    """Add an open row to the asks ledger: ``ask`` (25 words or fewer, a gist, never message text) made by ``sender`` to ``to`` ("me" is the operator) in conversation ``ref`` at ``at`` (the message time, ISO 8601 with its offset). ``kind`` is request, question, offer or promise and decides who holds the next move (``next_move`` overrides it); ``thread`` ties rows of one exchange across conversations. The row is a proposal until ``ask_confirm``, unless ``confirmed`` is set: pass it only when you have read the message yourself, as the round that owns the ledger. ``phase`` is where it starts (requested, or promised for a promise; countered or delivered when the message already is one); ``respond_by`` and ``complete_by`` are the dates a message stated (a date or an ISO time), and ``inferred`` names those you inferred rather than read (``respond_by``, ``complete_by``)."""
     found = _ledger_entity(entity, data_dir)
+    guessed = set(inferred or ())
+    if guessed - {"respond_by", "complete_by"}:
+        raise AcquaintError("inferred names respond_by and/or complete_by")
+
+    def dated(name, value):
+        if not value:
+            return None
+        return {"date": value, "basis": "inferred" if name in guessed else "stated"}
 
     def add(rows):  # the id is picked from the rows as they are under the lock
         made = new_ask(
@@ -1455,6 +1479,9 @@ def ask_add(
             next_move=next_move,
             thread=thread,
             proposed=not confirmed,
+            phase=phase,
+            respond_by=dated("respond_by", respond_by),
+            complete_by=dated("complete_by", complete_by),
         )
         return [*rows, made], made
 
@@ -1499,6 +1526,86 @@ def ask_settle(
         "id": found.slug,
         "ask": row,
         "summary": f"{ask_id} is now {state}: {_ask_line(row)}",
+    }
+
+
+def ask_move(
+    entity: str,
+    ask_id: str,
+    *,
+    phase: str,
+    anchor: str,
+    by: str,
+    note: str | None = None,
+    data_dir: str | None = None,
+) -> dict:
+    """Move a row along its conversation for action: requested → countered → promised → delivered → satisfied, or out by declined, withdrawn, reneged or lapsed. ``anchor`` is the message (time or permalink) that moved it, ``by`` who moved it (a record id, ``me`` for the operator, or ``timer``). Only the operator ends an ask withdrawn or lapsed; only the one the ask serves declares it satisfied (a timer may close a question after its grace period; ``ask-settle --state open`` undoes it). ``state`` and the next move follow the phase; the old ones stay in the history."""
+    found = _ledger_entity(entity, data_dir)
+    row = update_rows(
+        found,
+        ASKS_FILE,
+        lambda rows: (
+            rows,
+            move_ask(
+                find_row(rows, ask_id), phase=phase, anchor=anchor, by=by, note=note
+            ),
+        ),
+    )
+    return {
+        "ok": True,
+        "id": found.slug,
+        "ask": row,
+        "summary": f"{ask_id} is now {phase}: {_ask_line(row)}",
+    }
+
+
+def ask_migrate(
+    entity: str | None = None, *, write: bool = False, data_dir: str | None = None
+) -> dict:
+    """Give the asks rows written before phases existed the phase their state reads as (one record, or every record with a ledger). Readers that know only ``state`` are unaffected: the phase sits beside it. Reports what would change unless ``write``."""
+    store = _store(data_dir)
+    keys = (
+        [find_entity(store, entity)]
+        if entity
+        else [k for k in store if ASKS_FILE in Entity(store, k)]
+    )
+    changed: dict[str, int] = {}
+    for key in keys:
+        found = Entity(store, key)
+        if write:
+            count = update_rows(found, ASKS_FILE, lambda rows: (rows, migrate_asks(rows)))
+        else:
+            count = migrate_asks([dict(r) for r in read_asks(found)])
+        if count:
+            changed[found.slug] = count
+    total = sum(changed.values())
+    verb = "gave" if write else "would give"
+    return {
+        "ok": True,
+        "changed": changed,
+        "written": write,
+        "summary": f"{verb} {total} row(s) a phase across {len(changed)} record(s)",
+    }
+
+
+def asks_from_sent(
+    *, since: str | None = None, write: bool = False, data_dir: str | None = None
+) -> dict:
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped; a handle nobody owns is listed in ``unresolved``, never guessed. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
+    store = _store(data_dir)
+
+    def link(handle: str) -> str | None:
+        found = resolve(handle, data_dir=data_dir)
+        return found["id"] if found.get("ok") else None
+
+    got = propose_from_sent(store, resolve=link, since=since, write=write)
+    verb = "proposed" if write else "would propose"
+    return {
+        "ok": True,
+        **got,
+        "written": write,
+        "summary": f"{verb} {len(got['added'])} awaited repl(ies) from {got['records']} sent record(s)"
+        + (f"; no one owns {', '.join(got['unresolved'])}" if got["unresolved"] else ""),
     }
 
 
@@ -1568,15 +1675,22 @@ def said_add(
     readers: list[str],
     claims: list[str],
     rests_on: list[str] | None = None,
+    sendlog: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Record a message the operator sent, on the record ``entity`` (by convention the operator's own, ``self``: one register for every conversation, found again by its readers): the conversation ``ref``, the time ``at`` (ISO 8601), its ``readers``, the asks and claims it made (up to 10 gists of 25 words or fewer, never the message text) and what the message rests on (``rests_on``: a decision record, an issue, a report, a measurement)."""
+    """Record a message the operator sent (``sendlog``: the key of correspond's record of the send, so its recipients and time are not stored twice), on the record ``entity`` (by convention the operator's own, ``self``: one register for every conversation, found again by its readers): the conversation ``ref``, the time ``at`` (ISO 8601), its ``readers``, the asks and claims it made (up to 10 gists of 25 words or fewer, never the message text) and what the message rests on (``rests_on``: a decision record, an issue, a report, a measurement)."""
     store = _store(data_dir)
     found = Entity(store, find_entity(store, entity))
 
     def add(rows):
         made = new_said(
-            rows, ref=ref, at=at, readers=readers, claims=claims, rests_on=rests_on or ()
+            rows,
+            ref=ref,
+            at=at,
+            readers=readers,
+            claims=claims,
+            rests_on=rests_on or (),
+            sendlog=sendlog,
         )
         return [*rows, made], made
 
@@ -1938,7 +2052,10 @@ TOOLS = [
     asset_ls,
     asset_gc,
     ask_settle,
+    ask_move,
     ask_confirm,
+    ask_migrate,
+    asks_from_sent,
     said,
     said_add,
     said_correct,
@@ -1986,6 +2103,9 @@ SIDE_EFFECTS = {
     "asset_gc": "external",  # deletes bytes outside the data root: CLI only
     "ask_settle": "rewrite",
     "ask_confirm": "rewrite",
+    "ask_move": "rewrite",
+    "ask_migrate": "rewrite",
+    "asks_from_sent": "append",  # reads correspond's local records, proposes rows
     "said": "read",
     "said_add": "append",
     "said_correct": "rewrite",
