@@ -1505,7 +1505,7 @@ def ask_settle(
     replaced_by: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Change a row's state (open, answered, declined, withdrawn, superseded) with the anchor of the message that shows it (an ISO time or a permalink); refused without an anchor, and on a proposal. ``superseded`` needs ``replaced_by``, the id of the row that replaces it. ``state=open`` records a re-check, or reopens a settled row (it then waits on whoever its kind says; ``next_move`` overrides). The old state stays in the row's history."""
+    """Change a row's state (open, answered, declined, withdrawn, superseded) with the anchor of the message that shows it (an ISO time or a permalink); refused without an anchor, and on a proposal except to reject it (``withdrawn``: the row stays, so it is never proposed again). ``superseded`` needs ``replaced_by``, the id of the row that replaces it. ``state=open`` records a re-check, or reopens a settled row (it then waits on whoever its kind says; ``next_move`` overrides). The old state stays in the row's history."""
     found = _ledger_entity(entity, data_dir)
 
     def settle(rows):
@@ -1598,24 +1598,46 @@ def ask_migrate(
 def asks_from_sent(
     *, since: str | None = None, write: bool = False, data_dir: str | None = None
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed; a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
     store = _store(data_dir)
 
     def link(
         handle: str,
     ) -> str | None:  # as `resolve`: one entity, by an identity on the named platform
-        found = resolve_handle(store, handle)
-        keys = sorted({m["key"] for m in found["matches"]})
-        return keys[0] if len(keys) == 1 and found["platform"] else None
+        if handle not in seen:
+            found = resolve_handle(store, handle)
+            keys = sorted({m["key"] for m in found["matches"]})
+            seen[handle] = keys[0] if len(keys) == 1 and found["platform"] else None
+            if len(keys) > 1:
+                ambiguous.append(handle)
+            elif found.get("inactive"):
+                retired.append(handle)
+        return seen[handle]
 
-    got = propose_from_sent(store, resolve=link, since=since, write=write)
+    seen: dict[str, str | None] = {}
+    ambiguous: list[str] = []
+    retired: list[str] = []
+
+    try:
+        got = propose_from_sent(store, resolve=link, since=since, write=write)
+    except (
+        AcquaintError
+    ) as error:  # no correspond, or one without outbound records: a round goes on
+        return {"ok": False, "error": str(error), "added": [], "written": False}
     verb = "proposed" if write else "would propose"
     return {
         "ok": True,
         **got,
+        "ambiguous": ambiguous,
+        "retired": retired,
         "written": write,
         "summary": f"{verb} {len(got['added'])} awaited repl(ies) from {got['records']} sent record(s)"
         + (f"; no one owns {', '.join(got['unresolved'])}" if got["unresolved"] else "")
+        + (
+            f" ({', '.join(ambiguous)} on several records; {', '.join(retired)} retired)"
+            if ambiguous or retired
+            else ""
+        )
         + (f"; {len(got['skipped'])} skipped" if got["skipped"] else ""),
     }
 

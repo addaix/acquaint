@@ -756,3 +756,51 @@ def test_ask_migrate_leaves_a_ledger_with_nothing_to_change_alone_and_reports_an
     (tmp_path / "people" / "grace-hopper" / "asks.yaml").write_text("asks: [unclosed\n", encoding="utf-8")
     out = tools.ask_migrate(write=True, data_dir=data)
     assert out["changed"] == {} and "grace-hopper" in out["unreadable"] and ledger.stat().st_mtime_ns == before
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        ",".join("abcdefghijklmnopqrstuvwxyz"),
+        "https://example.org/" + "/".join(f"p{i}" for i in range(30)),
+        "​".join(["word"] * 40),
+        "x" * 500,
+        "a " * 300,
+    ],
+)
+def test_a_gist_is_cut_from_any_text_and_the_cut_ends(intent):
+    from acquaint.asks import MAX_CHARS, MAX_WORDS, _shortened, _words
+
+    out = _shortened(intent)
+    assert _words(out) <= MAX_WORDS and len(out) <= MAX_CHARS
+
+
+def test_reopening_a_delivered_row_waits_on_the_one_who_declares_it_done():
+    row = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send it")
+    move_ask(row, phase="promised", anchor=T0, by="ada-lovelace")
+    move_ask(row, phase="delivered", anchor=T0, by="ada-lovelace")
+    settle_ask(row, state="answered", anchor=T0)
+    settle_ask(row, state="open", anchor=T0)
+    assert row["next"] == ask_view(row)["move"]
+
+
+def test_a_due_date_written_by_hand_counts_and_a_rejected_proposal_cannot_be_confirmed():
+    from acquaint.asks import confirm_ask
+
+    row = new_ask([], sender="me", to="x", ref=REF, at=T0, ask="a", proposed=True)
+    row["respond_by"] = "2026-11-05"
+    assert list_asks([row]) and ask_view(row, now="2026-11-09T09:00:00+01:00")["overdue"] == "respond_by"
+    settle_ask(row, state="withdrawn", anchor=T0)
+    with pytest.raises(AcquaintError, match="rejected"):
+        confirm_ask(row, anchor=T0)
+
+
+def test_a_round_goes_on_when_correspond_keeps_no_outbound_records(tmp_path, monkeypatch):
+    from acquaint import asks as asks_module
+
+    def missing(since=None):
+        raise AcquaintError("this correspond keeps no outbound records yet")
+
+    monkeypatch.setattr(asks_module, "read_correspond_sent", missing)
+    got = tools.asks_from_sent(data_dir=str(tmp_path))
+    assert got["ok"] is False and "outbound records" in got["error"]

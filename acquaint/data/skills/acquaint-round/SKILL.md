@@ -32,7 +32,7 @@ Process the new messages as **acquaint-digest** says. Then, for every ask or pro
 ```bash
 acquaint asks <id> --on me --open-only      # asks directed at the operator with no answer, oldest first
 acquaint asks <id> --on them                # what the operator is waiting for
-acquaint asks-from-sent --write             # an awaited reply for each message sent through correspond that expects one
+acquaint asks-from-sent --write             # an awaited reply for each message sent through correspond that expects one (ok false, with the reason, on a correspond without outbound records); reject a wrong one with ask-settle --state withdrawn
 acquaint asks <id> --overdue                # past a date a message stated (respond_by, complete_by)
 acquaint lint <id>                          # stale rows, digests behind their watermark, asks settled elsewhere
 ```

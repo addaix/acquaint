@@ -283,8 +283,12 @@ def _due(value: Any, what: str) -> dict | None:
     return {"date": text, "basis": basis}
 
 
-def _past(due: Mapping, now: datetime) -> bool:
-    """Has the due date gone by at ``now``? A date alone runs to the end of its day."""
+def _past(due: Any, now: datetime) -> bool:
+    """Has the due date (stored or as written) gone by at ``now``? A date alone runs to the end of its day."""
+    try:
+        due = _due(due, "a due date") or {}
+    except AcquaintError:
+        return False
     text = str(due.get("date", ""))
     if "T" in text:
         return _moment(text, "a due date") < now
@@ -491,10 +495,8 @@ def _ask_shape(row: Mapping) -> str | None:
     try:
         _moment(row["at"], "at")
         for name in ("respond_by", "complete_by"):
-            if row.get(name) is not None and (
-                not isinstance(row[name], Mapping) or _due(row[name], name) is None
-            ):
-                raise AcquaintError(f"{name} must be {{date, basis}}")
+            if row.get(name) is not None and _due(row[name], name) is None:
+                raise AcquaintError(f"{name} must be a date or {{date, basis}}")
     except AcquaintError as error:
         return f"{row['id']}: {error}"
     return None
@@ -662,6 +664,8 @@ def settle_ask(
             entry["phase"] = row["phase"] = (
                 "promised" if row.get("kind") == "promise" else "requested"
             )
+        if state == "open" and not next_move:  # the next move follows the phase
+            holder = whose_move({**row, "state": "open"})
     row["state"] = state
     row["next"] = holder
     row.setdefault("history", []).append(entry)
@@ -743,7 +747,7 @@ def move_ask(
     if "phase" in row and row["phase"] != phase_of(row):
         raise AcquaintError(
             f"{row.get('id')} is {row.get('state')} but its phase says {row.get('phase')}: "
-            "settle it (or run ask-migrate) before moving it"
+            "settle it again (ask-settle) before moving it"
         )
     current = phase_of(row)
     if phase not in ASK_PHASES:
@@ -803,13 +807,11 @@ def ask_view(row: Mapping, *, now: datetime | str | None = None) -> dict:
     moment = _moment(now, "now") if now is not None else datetime.now().astimezone()
     phase = phase_of(row)
     overdue = None
-    if phase in ("requested", "countered") and isinstance(row.get("respond_by"), Mapping):
+    if phase in ("requested", "countered") and row.get("respond_by") is not None:
         if _past(row["respond_by"], moment):
             overdue = "respond_by"
     if overdue is None and phase in ("requested", "countered", "promised"):
-        if isinstance(row.get("complete_by"), Mapping) and _past(
-            row["complete_by"], moment
-        ):
+        if row.get("complete_by") is not None and _past(row["complete_by"], moment):
             overdue = "complete_by"
     return {
         "phase": phase,
@@ -838,6 +840,10 @@ def confirm_ask(row: dict, *, anchor: str, recorded: str | None = None) -> dict:
     """Turn an agent's proposed row into a confirmed one; ``anchor`` is the message the round read."""
     if not row.get("proposed"):
         raise AcquaintError(f"{row.get('id')} is not a proposal")
+    if row.get("state") != "open":
+        raise AcquaintError(
+            f"{row.get('id')} was rejected ({row.get('state')}): it stays a record of that"
+        )
     del row["proposed"]
     row.setdefault("history", []).append(
         {
@@ -910,11 +916,11 @@ def read_correspond_sent(since: str | None = None) -> list[dict]:
 def _shortened(text: Any) -> str:
     """``text`` cut to a gist's size (:data:`MAX_WORDS` words as a gist counts them, :data:`MAX_CHARS` characters)."""
     whole = " ".join(str(text or "").split())
-    out = whole
-    while out and (_words(out) > MAX_WORDS or len(out) > MAX_CHARS - 1):
+    out = whole[: MAX_CHARS - 1]
+    while out and _words(out) > MAX_WORDS:  # each pass is shorter: it ends
         cut = out.rsplit(" ", 1)[0]
-        out = cut if cut != out else out[: MAX_CHARS - 1]
-    return out + ("…" if out != whole else "")
+        out = cut if len(cut) < len(out) else out[:-1]
+    return out.rstrip() + ("…" if out != whole else "")
 
 
 def asks_from_sent(
@@ -938,7 +944,8 @@ def asks_from_sent(
         if not (record.get("id") and record.get("ref") and at):
             continue
         gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
-        for handle in record.get("recipients") or []:
+        recipients = record.get("recipients") or []
+        for handle in [recipients] if isinstance(recipients, str) else recipients:
             entity = resolve(str(handle))
             if entity is None:
                 unresolved.append(str(handle))
