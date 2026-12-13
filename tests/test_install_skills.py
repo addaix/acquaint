@@ -476,6 +476,7 @@ def test_a_dotfiles_linked_host_keeps_its_advice_across_a_home_partition(tmp_pat
     host.mkdir()
     (host / "skills").symlink_to(copy.parent, target_is_directory=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # what Path.home() reads on Windows
     partition = tmp_path / "home"
     real_ismount = os.path.ismount
     monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == partition or real_ismount(p))
@@ -502,7 +503,8 @@ def test_a_skills_folder_linked_to_a_mounted_volume_is_never_advised_for_removal
 def test_the_shipped_tree_is_matched_without_case_where_the_file_system_ignores_it(monkeypatch):
     from acquaint.tools import _shipped_tree
 
-    assert not _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
+    if os.path.normcase("A") == "A":  # a case-sensitive system (Windows folds case already)
+        assert not _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
     monkeypatch.setattr(os.path, "normcase", str.lower)  # what Windows does
     assert _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
 
