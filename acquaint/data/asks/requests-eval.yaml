@@ -89,3 +89,5 @@ cases:
 - {text: "Hello, can you call me. I will be out of the office tomorrow.", request: true}
 - {text: "Hi Ada, could you call Bob\nI am out of the office tomorrow afternoon.", request: true}
 - {text: "Thanks for your email, could you resend it as a PDF? I am out of the office on Friday.", request: true}
+- {text: "Hi, I am out of the office until Monday. For urgent matters, could you contact Bob.", request: false}
+- {text: "Bonjour, je suis absente du bureau. Pourriez-vous contacter Paul ?", request: false}

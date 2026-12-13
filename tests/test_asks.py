@@ -1027,17 +1027,18 @@ def test_the_round_cannot_add_a_second_row_for_a_proposed_message(tmp_path):
                       source="note:1", data_dir=data)  # fmt: skip
 
 
-def test_a_request_in_a_workspace_opens_nothing_and_one_in_a_chat_is_listed(tmp_path):
+def test_a_request_in_a_workspace_opens_nothing_and_one_in_a_chat_or_a_thread_is_listed(tmp_path):
     import json
 
     _person(tmp_path)
     items = []
-    for n, kind in enumerate(("workspace", "chat")):
+    for n, kind in enumerate(("workspace", "chat", "thread")):
         item = _item("Could you send the slides?", mid=f"k{n}")
         item["message"]["conversation"] = {"ref": f"slack:T1/C{n}", "kind": kind}
         items.append(item)
     out = tools.asks_from_inbound(json.dumps(items), data_dir=str(tmp_path))
-    assert out["added"] == [] and len(out["skipped"]) == 1 and "a chat" in out["skipped"][0], out
+    assert out["added"] == [] and len(out["skipped"]) == 2, out
+    assert "a chat" in out["skipped"][0] and "a thread" in out["skipped"][1], out
 
 
 def test_one_message_is_one_row_whatever_the_spelling_of_its_time_or_sender_and_in_either_order(tmp_path):

@@ -1187,8 +1187,9 @@ def detect_request(text: str) -> str | None:
     opening = [
         part
         for part in _SENTENCES.split(own)
-        if part.strip() and not (_GREETING.match(part.strip()) and not _REQUEST_PATTERNS.search(part))
-    ]  # a greeting that asks something is a sentence of its own
+        if part.strip()
+        and not (_GREETING.match(part.strip()) and not _REQUEST_PATTERNS.search(part) and not _AUTOMATED.search(part))
+    ]  # a greeting that asks something, or announces an absence, is a sentence of its own
     if any(_AUTOMATED.search(part) for part in opening[:1]):  # an absence notice says so first, after any greeting
         return None
     for sentence in _SENTENCES.split(own):
@@ -1267,7 +1268,7 @@ def asks_from_inbound(
     from its author, waiting on the operator, anchored at the message, its ``source`` the
     message (``correspond-in:<conversation ref>#<message id>``). The row's ``ask`` is a
     gist that holds none of the sender's words (the message stays where it is, named by
-    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: a channel, an issue)
+    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: an issue, a workspace; a request in a channel, a chat or a thread is listed in ``skipped``)
     open none. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
     is linked to a person by ``resolve``; one nobody owns
     is returned in ``unresolved``, never guessed. The operator's own messages and bots'
