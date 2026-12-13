@@ -18,6 +18,7 @@ with a :class:`~acquaint.store.Store`.
 from __future__ import annotations
 
 import os
+import stat
 import uuid
 from datetime import date
 from pathlib import Path
@@ -1855,7 +1856,27 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
         ):  # unreadable now, or a loop (RuntimeError before 3.13)
             return "exists"
         return "exists"
-    return "exists" if link.exists() else "new"
+    if not os.path.lexists(link):
+        return "new"
+    try:  # the host's folder may itself link to the shipped one (a dev checkout)
+        return "current" if os.path.samefile(link, item) else "exists"
+    except OSError:
+        return "exists"
+
+
+def _target_state(link: Path) -> str:
+    """``present``, ``missing`` (a dangling link) or ``unreadable``, on every Python version.
+
+    ``Path.exists`` raises on a denied folder before 3.13 and says False from 3.14, which
+    would call a link the user merely cannot read "dangling".
+    """
+    try:
+        os.stat(link)
+    except PermissionError:
+        return "unreadable"
+    except (OSError, ValueError):  # gone, a loop, a name the system refuses: nothing usable
+        return "missing"
+    return "present"
 
 
 def _our_tail(link: Path, kind: str) -> str | None:
@@ -1872,12 +1893,32 @@ def _same_file(a: Path, b: Path) -> bool:
 
 
 def _same_tree(a: Path, b: Path) -> bool:
-    """Whether folders ``a`` and ``b`` hold the same files with the same bytes."""
+    """Whether folders ``a`` and ``b`` hold the same files with the same bytes.
 
-    def files(root: Path) -> dict[Path, Path]:
-        return {f.relative_to(root): f for f in root.rglob("*") if f.is_file()}
+    ``SKILL.md`` is compared first (a differing one ends it before any walk), and anything
+    the walk cannot vouch for (an unreadable folder, a FIFO, a link inside) counts as a
+    difference: a copy is called identical only when every file in it was compared.
+    """
+    ma, mb = a / "SKILL.md", b / "SKILL.md"
+    if ma.is_file() and mb.is_file() and not _same_file(ma, mb):
+        return False
+
+    def files(root: Path) -> dict[str, Path] | None:
+        found: dict[str, Path] = {}
+        doubts: list[object] = []
+        for folder, subfolders, names in os.walk(root, onerror=doubts.append):
+            doubts += [d for d in subfolders if os.path.islink(os.path.join(folder, d))]
+            for name in names:
+                path = Path(folder, name)
+                if not stat.S_ISREG(os.lstat(path).st_mode):
+                    doubts.append(path)
+                    continue
+                found[str(path.relative_to(root))] = path
+        return None if doubts else found
 
     fa, fb = files(a), files(b)
+    if fa is None or fb is None:
+        return False
     return fa.keys() == fb.keys() and all(_same_file(fa[k], fb[k]) for k in fa)
 
 
@@ -1888,8 +1929,12 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
     copy identical to the shipped one: anything else may hold the user's own files.
     """
     if link.is_symlink():
-        if _our_tail(link, kind) == item.name and link.exists():
-            return f"links to another acquaint install ({os.readlink(link)}); remove it to relink"
+        if _our_tail(link, kind) == item.name:
+            where = _target_state(link)
+            if where == "present":
+                return f"links to another acquaint install or checkout ({os.readlink(link)}); replace it only if you want this one"
+            if where == "unreadable":
+                return f"links into an acquaint install this user cannot read ({os.readlink(link)}); left alone"
         return ""
     there = link / "SKILL.md" if kind == "skills" else link
     shipped = item / "SKILL.md" if kind == "skills" else item
@@ -1928,11 +1973,11 @@ def _orphans(host: Path, shipped: set[tuple[str, str]]) -> list[dict]:
                         "link": str(link),
                         "state": "orphan",
                         "detail": "not shipped by this install of acquaint; "
-                        + (
-                            "remove the dangling link by hand"
-                            if not link.exists()
-                            else "left alone"
-                        ),
+                        + {
+                            "missing": "remove the dangling link by hand",
+                            "unreadable": "its target cannot be read; left alone",
+                            "present": "left alone",
+                        }[_target_state(link)],
                     }
                 )
     return rows
@@ -1991,7 +2036,7 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             "cache is cleaned. Install it for good first (uv tool install acquaint), then "
             "run install-skills from that install."
         )
-    host = Path(str(target).strip()).expanduser() if target else _default_host()
+    host = Path(str(target)).expanduser() if target else _default_host()
     actions = []
     shipped = set()
     for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):

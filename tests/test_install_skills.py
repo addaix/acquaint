@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -137,7 +138,7 @@ def test_an_exists_row_says_when_it_is_a_copy_or_another_install(tmp_path):
     assert {rows[n]["state"] for n in (same, differs, other)} == {"exists"}
     assert "matches" in rows[same]["detail"] or "identical" in rows[same]["detail"]
     assert "differs" in rows[differs]["detail"]
-    assert "another acquaint install" in rows[other]["detail"]
+    assert "another acquaint install or checkout" in rows[other]["detail"]
     assert result["ok"] and "a copy" in result["text"]
     assert not copy.is_symlink() and (mine / "SKILL.md").read_bytes() != shipped_md
 
@@ -237,3 +238,72 @@ def test_a_dangling_link_named_like_ours_gets_no_removal_advice(tmp_path):
         a["name"]: a for a in tools.install_skills(target=str(tmp_path))["skills"]
     }
     assert "detail" not in rows[skills[1]]
+
+
+# --- #126: the review leftovers of #125 ------------------------------------------------------
+
+
+def test_a_host_whose_skills_folder_is_the_shipped_one_is_current_and_never_told_to_remove_it(tmp_path):
+    base = Path(str(data_path("skills"))).parent
+    (tmp_path / "skills").symlink_to(base / "skills", target_is_directory=True)
+    result = tools.install_skills(target=str(tmp_path))
+    rows = [a for a in result["skills"] if a["kind"] == "skills"]
+    assert rows and {a["state"] for a in rows} == {"current"}
+    assert not any("remove" in a.get("detail", "") for a in rows)
+    at_data = tools.install_skills(target=str(base))
+    assert {a["state"] for a in at_data["skills"]} == {"current"}
+
+
+def test_a_copy_with_something_the_walk_cannot_compare_is_not_identical(tmp_path):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills"))) / skills[0]
+    copy = tmp_path / "copy"
+    import shutil
+
+    shutil.copytree(shipped, copy)
+    assert tools._same_tree(copy, shipped)
+    (copy / "notes").symlink_to(tmp_path, target_is_directory=True)
+    assert not tools._same_tree(copy, shipped)
+    (copy / "notes").unlink()
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(copy / "pipe")
+        assert not tools._same_tree(copy, shipped)
+
+
+def test_skill_md_is_compared_before_any_walk(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for folder, text in ((a, "one"), (b, "two")):
+        folder.mkdir()
+        (folder / "SKILL.md").write_text(text)
+    monkeypatch.setattr(os, "walk", lambda *args, **kw: pytest.fail("walked"))
+    assert not tools._same_tree(a, b)
+
+
+def test_a_dangling_and_an_unreadable_link_are_told_apart(tmp_path, monkeypatch):
+    gone = tmp_path / "gone"
+    gone.symlink_to(tmp_path / "nowhere")
+    assert tools._target_state(gone) == "missing"
+    here = tmp_path / "here"
+    here.symlink_to(tmp_path)
+    assert tools._target_state(here) == "present"
+
+    def denied(path, *args, **kw):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(os, "stat", denied)
+    assert tools._target_state(here) == "unreadable"
+
+
+def test_could_not_look_for_orphans_is_a_warning(tmp_path, monkeypatch):
+    def unlistable(host, shipped):
+        raise PermissionError(13, "Permission denied", str(host / "skills"))
+
+    monkeypatch.setattr(tools, "_orphans", unlistable)
+    result = tools.install_skills(target=str(tmp_path))
+    assert result["ok"] and "could not look for orphans" in result["text"]
+
+
+def test_a_target_keeps_its_spaces(tmp_path):
+    spaced = tmp_path / "host "
+    result = tools.install_skills(target=str(spaced))
+    assert all(a["link"].startswith(str(spaced) + os.sep) for a in result["skills"])
