@@ -1428,8 +1428,14 @@ def asks(
     """The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. Each row also carries what is computed and never stored: ``view`` (its ``phase``, whose ``move`` it is, and ``overdue``: ``respond_by`` or ``complete_by`` when that date went by, at ``now``, an ISO time, default the current one); ``overdue`` keeps only the overdue rows. ``on`` is ``me`` (waiting on the operator) or ``them`` (open, waiting on someone else); ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange (with ``ref``, ``open_threads`` is the ledger written as that conversation digest's Open threads lines). A row marked proposed is an agent's guess until a round confirms it. Rows a hand edit left malformed are not listed (``lint`` reports them). Reads only."""
     found, rows = _ledger(entity, data_dir)
     # read only when a row is kept in a register: a broken config must not hide the ledger
-    registers = _registers() if any(r.get("register") for r in rows if isinstance(r, dict)) else None
-    listed = list_asks(rows, on=on, open_only=open_only, ref=ref, thread=thread, registers=registers)
+    registers = (
+        _registers()
+        if any(r.get("register") for r in rows if isinstance(r, dict))
+        else None
+    )
+    listed = list_asks(
+        rows, on=on, open_only=open_only, ref=ref, thread=thread, registers=registers
+    )
     chosen = [{**r, "view": ask_view(r, now=now, registers=registers)} for r in listed]
     if overdue:
         chosen = [r for r in chosen if r["view"]["overdue"]]
@@ -1510,7 +1516,11 @@ def ask_add(
             if same_source or proposed_here:
                 raise AcquaintError(
                     f"{row.get('id')} already records this message's ask"
-                    + (" as a proposal: confirm it (ask-confirm) or reject it, then add others" if row.get("proposed") else "")
+                    + (
+                        " as a proposal: confirm it (ask-confirm) or reject it, then add others"
+                        if row.get("proposed")
+                        else ""
+                    )
                 )
         return [*rows, made], made
 
@@ -1679,7 +1689,10 @@ def _unlinked(got: dict, ambiguous: list[str], retired: list[str]) -> str:
     return "".join(
         f"; {label} {', '.join(handles)}"
         for label, handles in (
-            ("no one owns", [h for h in got["unresolved"] if h not in ambiguous + retired]),
+            (
+                "no one owns",
+                [h for h in got["unresolved"] if h not in ambiguous + retired],
+            ),
             ("several records hold", ambiguous),
             ("only a retired identity holds", retired),
         )
@@ -1703,7 +1716,9 @@ def _inbound_items(text: str) -> list:
         return data
     if isinstance(data, dict):
         return [data]
-    raise AcquaintError("the input is a correspond rule payload, a list of messages, or one message")
+    raise AcquaintError(
+        "the input is a correspond rule payload, a list of messages, or one message"
+    )
 
 
 def asks_from_inbound(

@@ -1009,7 +1009,9 @@ def asks_from_sent(
         if record.get("state", "sent") != "sent":
             continue
         promises = [
-            p for p in record.get("promises") or () if isinstance(p, Mapping) and p.get("gist")
+            p
+            for p in record.get("promises") or ()
+            if isinstance(p, Mapping) and p.get("gist")
         ]
         if not (record.get("expects_reply") or promises):
             continue
@@ -1020,7 +1022,9 @@ def asks_from_sent(
         rows: list[dict] = []
         if record.get("expects_reply"):
             gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
-            rows.append({"ask": gist, "kind": "request", "source": f"{SENT_SOURCE}{record['id']}"})
+            rows.append(
+                {"ask": gist, "kind": "request", "source": f"{SENT_SOURCE}{record['id']}"}
+            )
         for n, promise in enumerate(promises, 1):
             due = promise.get("complete_by")
             rows.append(
@@ -1028,8 +1032,15 @@ def asks_from_sent(
                     "ask": _shortened(promise["gist"]),
                     "kind": "promise",
                     "source": f"{SENT_SOURCE}{record['id']}/promise{n}",
-                    **({"complete_by": due if isinstance(due, Mapping) else {"date": due, "basis": "inferred"}}
-                       if due else {}),
+                    **(
+                        {
+                            "complete_by": due
+                            if isinstance(due, Mapping)
+                            else {"date": due, "basis": "inferred"}
+                        }
+                        if due
+                        else {}
+                    ),
                 }
             )
         recipients = record.get("recipients") or []
@@ -1097,8 +1108,6 @@ def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:
     ]
 
 
-
-
 # -------------------------------------------------- rows from inbound requests (#127)
 
 #: What a row opened from a message someone sent the operator names as its ``source``.
@@ -1113,10 +1122,14 @@ MIN_CASES = 30
 MIN_FOUND = 10
 #: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
 #: rarely to the operator, so it opens no row.
-SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository", "workspace"})
+SHARED_KINDS = frozenset(
+    {"group", "topic", "issue", "pull_request", "discussion", "repository", "workspace"}
+)
 #: Kinds that may be a shared space or a direct message (correspond calls a Slack or Discord DM a
 #: ``channel`` too, a thread may sit under either, a ``chat`` may be one person or a group): a request there opens no row, and is listed in ``skipped`` so it is seen.
-UNSURE_KINDS = frozenset({"channel", "chat", "thread"})  # ``chat``: a WhatsApp or Telegram chat, one person or a group
+UNSURE_KINDS = frozenset(
+    {"channel", "chat", "thread"}
+)  # ``chat``: a WhatsApp or Telegram chat, one person or a group
 
 _REQUEST_PATTERNS = re.compile(
     r"""(?ix)
@@ -1167,7 +1180,9 @@ def _own_text(text: str) -> str:
     for mark in (_WROTE.search(body), re.search(r"(?m)^-- ?$", body)):
         if mark:
             body = body[: mark.start()]
-    return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
+    return "\n".join(
+        line for line in body.splitlines() if not line.lstrip().startswith(">")
+    )
 
 
 def detect_request(text: str) -> str | None:
@@ -1188,9 +1203,15 @@ def detect_request(text: str) -> str | None:
         part
         for part in _SENTENCES.split(own)
         if part.strip()
-        and not (_GREETING.match(part.strip()) and not _REQUEST_PATTERNS.search(part) and not _AUTOMATED.search(part))
+        and not (
+            _GREETING.match(part.strip())
+            and not _REQUEST_PATTERNS.search(part)
+            and not _AUTOMATED.search(part)
+        )
     ]  # a greeting that asks something, or announces an absence, is a sentence of its own
-    if any(_AUTOMATED.search(part) for part in opening[:1]):  # an absence notice says so first, after any greeting
+    if any(
+        _AUTOMATED.search(part) for part in opening[:1]
+    ):  # an absence notice says so first, after any greeting
         return None
     for sentence in _SENTENCES.split(own):
         sentence = sentence.strip(" \t-*")
@@ -1219,7 +1240,9 @@ def request_cases(cases: Any = None) -> list[dict]:
     if isinstance(cases, Mapping):
         cases = cases.get("cases")
     if not isinstance(cases, list) or not all(
-        isinstance(c, Mapping) and isinstance(c.get("text"), str) and isinstance(c.get("request"), bool)
+        isinstance(c, Mapping)
+        and isinstance(c.get("text"), str)
+        and isinstance(c.get("request"), bool)
         for c in cases
     ):
         raise AcquaintError("the cases are a list of {text, request: true or false}")
@@ -1253,7 +1276,9 @@ def _inbound_source(ref: str, message_id: str) -> str:
         return whole
     import hashlib
 
-    return f"{INBOUND_SOURCE}sha256:{hashlib.sha256(whole.encode('utf-8')).hexdigest()[:32]}"
+    return (
+        f"{INBOUND_SOURCE}sha256:{hashlib.sha256(whole.encode('utf-8')).hexdigest()[:32]}"
+    )
 
 
 def asks_from_inbound(
@@ -1282,27 +1307,37 @@ def asks_from_inbound(
             skipped.append(f"item {n}: not a message")
             continue
         message = _inbound_message(item)
-        author = message.get("author") if isinstance(message.get("author"), Mapping) else {}
+        author = (
+            message.get("author") if isinstance(message.get("author"), Mapping) else {}
+        )
         if author.get("is_self") or author.get("is_bot"):
             continue
         conversation = message.get("conversation") or {}
-        ref = conversation.get("ref") if isinstance(conversation, Mapping) else conversation
+        ref = (
+            conversation.get("ref") if isinstance(conversation, Mapping) else conversation
+        )
         kind = conversation.get("kind") if isinstance(conversation, Mapping) else None
         if kind in SHARED_KINDS:  # said to many: rarely the operator's to answer
             continue
         mid, at = message.get("id"), message.get("sent_at")
         if not (ref and mid and at):
-            skipped.append(f"{item.get('key') or mid or '?'}: no conversation, id or time")
+            skipped.append(
+                f"{item.get('key') or mid or '?'}: no conversation, id or time"
+            )
             continue
         gist = detect(str(message.get("text") or ""))
         if not gist:
             continue
-        if kind in UNSURE_KINDS:  # a channel or a direct message: correspond does not say which
+        if (
+            kind in UNSURE_KINDS
+        ):  # a channel or a direct message: correspond does not say which
             skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in a {kind} (a shared space or a "
                            "direct message: not told apart), not proposed; add it with ask-add if it is yours")  # fmt: skip
             continue
         channel = author.get("channel") or str(ref).split(":", 1)[0]
-        handle = author.get("address")  # correspond's ``<channel>:<handle or id>``, the registry's form
+        handle = author.get(
+            "address"
+        )  # correspond's ``<channel>:<handle or id>``, the registry's form
         if not (isinstance(handle, str) and handle.startswith(f"{channel}:")):
             who = author.get("handle") or author.get("native_id")
             handle = f"{channel}:{who}" if who else None
@@ -1353,14 +1388,18 @@ def propose_from_inbound(
     items = list(items)
     score = score_detector(detect, request_cases(cases))
     if write and (
-        score["cases"] < MIN_CASES or score["tp"] < MIN_FOUND or (score["precision"] or 0) < min_precision
+        score["cases"] < MIN_CASES
+        or score["tp"] < MIN_FOUND
+        or (score["precision"] or 0) < min_precision
     ):
         raise AcquaintError(
             f"the request detector reached precision {score['precision']} finding {score['tp']} request(s) in "
             f"{score['cases']} labelled case(s); writing rows needs {min_precision}, finding at least {MIN_FOUND} "
             f"in at least {MIN_CASES}: nothing written"
         )
-    proposals, unresolved, skipped = asks_from_inbound(items, resolve=resolve, detect=detect)
+    proposals, unresolved, skipped = asks_from_inbound(
+        items, resolve=resolve, detect=detect
+    )
     added = _open_proposals(store, proposals, skipped=skipped, write=write)
     return {
         "messages": len(items),
@@ -1379,7 +1418,9 @@ def _party_key(value: Any) -> str:
 
 def same_message(row: Mapping, ref: Any, at: Any, sender: Any) -> bool:
     """Whether ``row`` was opened from the message at ``ref``, ``at`` (any offset), by ``sender`` (any spelling of the slug)."""
-    if str(row.get("ref") or "") != str(ref or "") or _party_key(row.get("from")) != _party_key(sender):
+    if str(row.get("ref") or "") != str(ref or "") or _party_key(
+        row.get("from")
+    ) != _party_key(sender):
         return False
     try:
         return _moment(row.get("at"), "at") == _moment(at, "at")
@@ -1396,7 +1437,9 @@ def _open_proposals(
     except AcquaintError:
         own = None
     added: list[dict] = []
-    planned: dict[str, list[dict]] = {}  # a dry run's rows: two handles of one person count once
+    planned: dict[
+        str, list[dict]
+    ] = {}  # a dry run's rows: two handles of one person count once
     for entity_key, fields in proposals:
         if entity_key == own:  # a message to or from oneself awaits nobody
             continue
@@ -1405,7 +1448,10 @@ def _open_proposals(
         def add(rows, fields=fields):
             if any(
                 r.get("source") == fields["source"]
-                or (r.get("state") == "open" and same_message(r, fields["ref"], fields["at"], fields["sender"]))
+                or (
+                    r.get("state") == "open"
+                    and same_message(r, fields["ref"], fields["at"], fields["sender"])
+                )
                 for r in rows
             ):  # this message has a row already, the round's own included
                 return rows, None
@@ -1441,7 +1487,9 @@ def _register(value: Any) -> str:
     return text
 
 
-def read_register(row: Mapping, registers: Mapping[str, Callable[[str], Any]] | None) -> dict:
+def read_register(
+    row: Mapping, registers: Mapping[str, Callable[[str], Any]] | None
+) -> dict:
     """What the register a row names says of its ask: ``{"name", "code", "phase", "error"}``.
 
     ``registers`` maps a register's name to a reader: ``reader(code)`` returns the ask's
@@ -1460,7 +1508,11 @@ def read_register(row: Mapping, registers: Mapping[str, Callable[[str], Any]] | 
     except Exception as error:  # noqa: BLE001 - a register's reader may raise anything
         out["error"] = f"{name} could not be read: {type(error).__name__}: {error}"
         return out
-    phase = said if said in ASK_PHASES else (_STATE_PHASE.get(said) or ("requested" if said == "open" else None))
+    phase = (
+        said
+        if said in ASK_PHASES
+        else (_STATE_PHASE.get(said) or ("requested" if said == "open" else None))
+    )
     if phase is None:
         out["error"] = f"{name} said {said!r} of {code}, which is no phase or state"
     out["phase"] = phase
@@ -1482,7 +1534,7 @@ def configured_registers(path: Any = None) -> dict[str, Callable[[str], Any]]:
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise AcquaintError(f"{where}: {error}") from None
     if not isinstance(table, Mapping):
-        raise AcquaintError(f"{where}: [registers] is a table of <name> = \"module:attr\"")
+        raise AcquaintError(f'{where}: [registers] is a table of <name> = "module:attr"')
 
     def lazy(spec: str) -> Callable[[str], Any]:
         def reader(code: str) -> Any:
@@ -1933,7 +1985,9 @@ def ask_problems(
             add("error", SAID_FILE, "malformed-row", problem)
 
     for row in asks:
-        if row["state"] != "open" or row.get("register"):  # a register row is checked in its register
+        if row["state"] != "open" or row.get(
+            "register"
+        ):  # a register row is checked in its register
             continue
         history = row.get("history") or []
         last = (history[-1].get("anchor") if history else None) or row["at"]
