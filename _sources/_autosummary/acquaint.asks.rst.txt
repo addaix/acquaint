@@ -15,6 +15,9 @@ acquaint.asks
       MAX_WORDS
       DFLT_STALE_DAYS
       DFLT_LOCK_TIMEOUT
+      INBOUND_SOURCE
+      MIN_PRECISION
+      MIN_CASES
    
    .. rubric:: Functions
 
@@ -22,8 +25,15 @@ acquaint.asks
    
       ask_problems
       ask_view
+      asks_from_inbound
       asks_from_sent
+      configured_registers
+      detect_request
+      propose_from_inbound
       propose_from_sent
+      read_register
+      request_cases
+      score_detector
       read_correspond_sent
       confirm_ask
       correct_said
