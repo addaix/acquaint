@@ -22,6 +22,8 @@ that arrives in another conversation; the ledger can):
       respond_by: {date: '2026-11-07', basis: stated}   # optional: stated in a message, or inferred
       complete_by: {date: '2026-11-14', basis: inferred}
       thread: q4-numbers                # optional: one exchange that spans conversations
+      source: correspond:d7             # optional: what opened it (a sent record, an inbound message)
+      register: askafter:AA-12          # optional: filed in a register, which keeps its state
       proposed: true                    # an agent's proposal until a round confirms it
       history:                          # append-only: the row's state is its last entry
       - {state: open, anchor: '2026-11-03T10:15:00+01:00', recorded: '2026-11-04'}
@@ -36,6 +38,12 @@ phase is a later, separate step). Who holds the next move follows the phase
 (:func:`whose_move`); whether the ask is overdue is computed from its dates and never stored
 (:func:`ask_view`). The follow-up clock is not kept here: an openloops ``waiting`` loop per
 open ask, linked by the ask's id, owns it.
+
+Rows open from four places: a round's reading (``ask-add``), the operator's sent messages
+(:func:`propose_from_sent`: an awaited reply, and the promises the message made), messages
+that ask the operator for something (:func:`propose_from_inbound`, gated on a labelled
+evaluation set), and a register that keeps an ask's state itself (``register``: its phase is
+read from there by :func:`read_register`, never copied).
 
 ``said.yaml`` -- one row per message the operator sent: where and when, to whom, the asks
 and claims it made (gists, **never the message text**), and what the message rests on (a
@@ -90,8 +98,18 @@ __all__ = [
     "SAID_FILE",
     "ask_problems",
     "ask_view",
+    "INBOUND_SOURCE",
+    "MIN_CASES",
+    "MIN_PRECISION",
+    "asks_from_inbound",
     "asks_from_sent",
+    "configured_registers",
+    "detect_request",
+    "propose_from_inbound",
     "propose_from_sent",
+    "read_register",
+    "request_cases",
+    "score_detector",
     "read_correspond_sent",
     "confirm_ask",
     "correct_said",
@@ -544,6 +562,7 @@ def new_ask(
     respond_by: Any = None,
     complete_by: Any = None,
     source: str | None = None,
+    register: str | None = None,
 ) -> dict:
     """The new open row for an ask made at ``at`` in conversation ``ref`` (it is not added to ``rows``).
 
@@ -552,7 +571,9 @@ def new_ask(
     ``phase`` is where it starts (``requested``, or ``promised`` for a promise; an open phase
     only); ``respond_by`` and ``complete_by`` are the dates a message stated (or a mapping
     ``{date, basis: inferred}``); ``source`` names what opened the row (a correspond outbound
-    record, say), so the same source never opens it twice.
+    record, say), so the same source never opens it twice. ``register`` (``<name>:<code>``)
+    says the ask was filed in a register that keeps its state: the row is then never
+    settled or moved here, and its phase is read from the register (:func:`read_register`).
     """
     if kind not in ASK_KINDS:
         raise AcquaintError(f"kind must be one of {', '.join(ASK_KINDS)}; got {kind!r}")
@@ -589,6 +610,8 @@ def new_ask(
         row["thread"] = _short(thread, "thread")
     if source:
         row["source"] = _short(source, "source")
+    if register:
+        row["register"] = _register(register)
     if proposed:
         row["proposed"] = True
     row["history"] = [
@@ -625,6 +648,8 @@ def settle_ask(
             f"{row.get('id')} is a proposal: confirm it (confirm_ask) after reading its message, then settle it"
             " (or reject it: state withdrawn)"
         )
+    if row.get("register") and not row.get("proposed"):
+        raise AcquaintError(_kept_elsewhere(row))
     entry: dict[str, Any] = {
         "state": state,
         "anchor": _anchor(anchor),
@@ -671,6 +696,13 @@ def settle_ask(
     row["next"] = holder
     row.setdefault("history", []).append(entry)
     return row
+
+
+def _kept_elsewhere(row: Mapping) -> str:
+    return (
+        f"{row.get('id')} is kept in the register {row['register']}: its state is read from there"
+        " (asks shows it), never changed here"
+    )
 
 
 def _customer(row: Mapping) -> str:
@@ -745,6 +777,8 @@ def move_ask(
         raise AcquaintError(
             f"{row.get('id')} is superseded: move the row that replaced it"
         )
+    if row.get("register"):
+        raise AcquaintError(_kept_elsewhere(row))
     if "phase" in row and row["phase"] != phase_of(row):
         raise AcquaintError(
             f"{row.get('id')} is {row.get('state')} but its phase says {row.get('phase')}: "
@@ -796,16 +830,30 @@ def move_ask(
     return row
 
 
-def ask_view(row: Mapping, *, now: datetime | str | None = None) -> dict:
+def ask_view(
+    row: Mapping,
+    *,
+    now: datetime | str | None = None,
+    registers: Mapping[str, Callable[[str], Any]] | None = None,
+) -> dict:
     """What is computed about a row and never stored: its phase, whose move it is, and
     which date it is past (``overdue``: ``respond_by`` while nobody answered, ``complete_by``
     until it is delivered; ``None`` when neither).
+
+    A row kept in a register takes its phase from there (``registers``, see
+    :func:`read_register`), and the view says what the register said under ``register``;
+    one nobody can read has phase ``None``, move ``unknown`` and no ``overdue``.
 
     >>> row = new_ask([], sender="me", to="ada", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send it", respond_by="2026-11-05")
     >>> ask_view(row, now="2026-11-06T09:00:00+01:00")["overdue"]
     'respond_by'
     """
     moment = _moment(now, "now") if now is not None else datetime.now().astimezone()
+    kept = read_register(row, registers) if row.get("register") else None
+    if kept is not None:
+        if kept["phase"] is None:
+            return {"phase": None, "move": "unknown", "overdue": None, "register": kept}
+        row = {**row, "phase": kept["phase"], "state": PHASE_STATE[kept["phase"]]}
     phase = phase_of(row)
     overdue = None
     if phase in ("requested", "countered") and row.get("respond_by") is not None:
@@ -814,11 +862,14 @@ def ask_view(row: Mapping, *, now: datetime | str | None = None) -> dict:
     if overdue is None and phase in ("requested", "countered", "promised"):
         if row.get("complete_by") is not None and _past(row["complete_by"], moment):
             overdue = "complete_by"
-    return {
+    view = {
         "phase": phase,
         "move": whose_move(row) if phase else "nobody",
         "overdue": overdue,
     }
+    if kept is not None:
+        view["register"] = kept
+    return view
 
 
 def migrate_asks(rows: Sequence[dict]) -> int:
@@ -864,10 +915,13 @@ def list_asks(
     open_only: bool = False,
     ref: str | None = None,
     thread: str | None = None,
+    registers: Mapping[str, Callable[[str], Any]] | None = None,
 ) -> list[dict]:
     """The well-formed rows, oldest ask first (by time, not by text); ``on="me"`` keeps the open ones waiting on the operator, ``on="them"`` the open ones waiting on someone else.
 
     ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange.
+    A row kept in a register is open as its register says (``registers``, :func:`read_register`);
+    with no reader for it, it is listed as open, as stored.
     """
     if on not in (None, "me", "them"):
         raise AcquaintError(f"on must be 'me' or 'them'; got {on!r}")
@@ -876,6 +930,10 @@ def list_asks(
         if _ask_shape(row):
             continue
         is_open = row["state"] == "open"
+        if row.get("register") and registers and (open_only or on):
+            kept = read_register(row, registers)
+            if kept["phase"] is not None:
+                is_open = PHASE_STATE[kept["phase"]] == "open"
         if (open_only or on) and not is_open:
             continue
         if on == "me" and row["next"] != OPERATOR:
@@ -898,7 +956,8 @@ SENT_SOURCE = "correspond:"
 
 def read_correspond_sent(since: str | None = None) -> list[dict]:
     """The default reader for :func:`propose_from_sent`: correspond's outbound records that
-    were sent and expect a reply (``correspond drafts --state sent --expects-reply``)."""
+    were sent (``correspond drafts --state sent``); :func:`asks_from_sent` keeps those that
+    expect a reply or carry promises."""
     try:
         from correspond import tools as correspond_tools
     except ImportError as error:
@@ -910,7 +969,7 @@ def read_correspond_sent(since: str | None = None) -> list[dict]:
         raise AcquaintError(
             "this correspond keeps no outbound records yet (its draft verb, addaix/correspond#176): update correspond"
         )
-    found = drafts(state="sent", expects_reply=True, since=since)
+    found = drafts(state="sent", since=since)
     if found.get("ok") is False:
         raise AcquaintError(
             f"correspond could not list its sent records: {found.get('summary') or found.get('error')}"
@@ -938,38 +997,61 @@ def asks_from_sent(
     the operator, waiting on that person, anchored at the send, its ``source`` the outbound
     record. correspond knows no people: the link from a handle to a person is made here, and
     a handle nobody owns is returned in ``unresolved`` rather than guessed.
+
+    A record's ``promises`` (``[{"gist", "complete_by"}]``: what the operator promised in the
+    message, as correspond's outbound rulebook found it) open one ``promise`` row each, from
+    the operator to each recipient, its ``complete_by`` inferred from the message, its
+    ``source`` ``correspond:<id>/promise<n>``; they need no ``expects_reply``.
     """
     proposals: list[tuple[str, dict]] = []
     unresolved: list[str] = []
     for record in records:
-        if not record.get("expects_reply") or record.get("state", "sent") != "sent":
+        if record.get("state", "sent") != "sent":
+            continue
+        promises = [
+            p for p in record.get("promises") or () if isinstance(p, Mapping) and p.get("gist")
+        ]
+        if not (record.get("expects_reply") or promises):
             continue
         sent = record.get("sent") if isinstance(record.get("sent"), Mapping) else {}
         at = sent.get("at") or record.get("state_at")
         if not (record.get("id") and record.get("ref") and at):
             continue
-        gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
+        rows: list[dict] = []
+        if record.get("expects_reply"):
+            gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
+            rows.append({"ask": gist, "kind": "request", "source": f"{SENT_SOURCE}{record['id']}"})
+        for n, promise in enumerate(promises, 1):
+            due = promise.get("complete_by")
+            rows.append(
+                {
+                    "ask": _shortened(promise["gist"]),
+                    "kind": "promise",
+                    "source": f"{SENT_SOURCE}{record['id']}/promise{n}",
+                    **({"complete_by": due if isinstance(due, Mapping) else {"date": due, "basis": "inferred"}}
+                       if due else {}),
+                }
+            )
         recipients = record.get("recipients") or []
         for handle in [recipients] if isinstance(recipients, str) else recipients:
             entity = resolve(str(handle))
             if entity is None:
                 unresolved.append(str(handle))
                 continue
-            proposals.append(
-                (
-                    entity,
-                    {
-                        "sender": OPERATOR,
-                        "to": entity.rsplit("/", 1)[-1],
-                        "ref": str(record["ref"]),
-                        "at": str(at),
-                        "ask": gist,
-                        "kind": "request",
-                        "source": f"{SENT_SOURCE}{record['id']}",
-                        "proposed": True,
-                    },
+            for fields in rows:
+                proposals.append(
+                    (
+                        entity,
+                        {
+                            "sender": OPERATOR,
+                            "to": entity.rsplit("/", 1)[-1],
+                            "ref": str(record["ref"]),
+                            "at": str(at),
+                            "proposed": True,
+                            **fields,
+                        },
+                    )
                 )
-            )
     return proposals, sorted(set(unresolved))
 
 
@@ -991,38 +1073,9 @@ def propose_from_sent(
     skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
         f"{SENT_SOURCE}{r.get('id')}: no named recipients"
         for r in records
-        if not r.get("recipients")
+        if not r.get("recipients") and (r.get("expects_reply") or r.get("promises"))
     ]
-    try:
-        own = store.operator_key()
-    except AcquaintError:
-        own = None
-    added: list[dict] = []
-    planned: dict[
-        str, list[dict]
-    ] = {}  # a dry run's rows: two handles of one person count once
-    for entity_key, fields in proposals:
-        if entity_key == own:  # a message to oneself awaits nobody
-            continue
-        entity = Entity(store, entity_key)
-
-        def add(rows, fields=fields):
-            if any(r.get("source") == fields["source"] for r in rows):
-                return rows, None
-            made = new_ask(rows, **fields)
-            return [*rows, made], made
-
-        try:
-            if write:
-                made = update_rows(entity, ASKS_FILE, add)
-            else:
-                rows = planned.setdefault(entity_key, list(read_asks(entity)))
-                rows[:], made = add(rows)
-        except AcquaintError as error:  # one bad record never stops the others
-            skipped.append(f"{fields['source']} for {entity.slug}: {error}")
-            continue
-        if made is not None:
-            added.append({"entity": entity.slug, "key": entity.key, **made})
+    added = _open_proposals(store, proposals, skipped=skipped, write=write)
     return {
         "records": len(records),
         "added": added,
@@ -1042,6 +1095,407 @@ def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:
         f"- {r['ask']}: waiting on {r['next']} [at: {r['at']}] ({r['id']})"
         for r in list_asks(rows, open_only=True, ref=ref)
     ]
+
+
+
+
+# -------------------------------------------------- rows from inbound requests (#127)
+
+#: What a row opened from a message someone sent the operator names as its ``source``.
+INBOUND_SOURCE = "correspond-in:"
+#: The shipped labelled cases (``acquaint/data/asks/requests-eval.yaml``) that gate request detection.
+REQUEST_CASES = "asks/requests-eval.yaml"
+#: The precision a detector must reach on the cases before it writes a row.
+MIN_PRECISION = 0.9
+#: The fewest labelled cases a precision is believed on.
+MIN_CASES = 30
+#: The fewest requests a detector must find in them: one that finds almost nothing is precise and useless.
+MIN_FOUND = 10
+#: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
+#: rarely to the operator, so it opens no row.
+SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository", "workspace"})
+#: Kinds that may be a shared space or a direct message (correspond calls a Slack or Discord DM a
+#: ``channel`` too, a thread may sit under either, a ``chat`` may be one person or a group): a request there opens no row, and is listed in ``skipped`` so it is seen.
+UNSURE_KINDS = frozenset({"channel", "chat", "thread"})  # ``chat``: a WhatsApp or Telegram chat, one person or a group
+
+_REQUEST_PATTERNS = re.compile(
+    r"""(?ix)
+    \b(?:can|could|would|will)\s+(?:you|we)\b
+    | ^\s*please\s+\w+
+    | \b(?:I\s+need\s+you\s+to|I'?d\s+like\s+you\s+to|would\s+you\s+mind|do\s+you\s+mind)\b
+    | \bI'?d\s+appreciate\s+it\s+if\s+you\b
+    | \b(?:pourriez|pourrais|pouvez|peux)[-\s](?:vous|tu)\b
+    | ^\s*merci\s+(?:de|d['’])\s*(?:bien\s+vouloir\s+)?(?:(?:me|te|nous|vous|lui|leur|les|le|la|en|y)\s+|[mtl]['’]|en\s+)*
+        (?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout|avoir|être|été|etre)\b)\w+(?:er|ir|re)\b
+    | \bvous\s+serait-il\s+possible\b
+    """
+)
+_NOT_A_REQUEST = re.compile(
+    r"""(?ix)
+    \bplease\s+(?:find|note|see|ignore|disregard|excuse|forgive|accept\s+my|don'?t\s+hesitate|feel\s+free
+        |do\s+not\s+reply(?![-\s]all)|don'?t\s+reply(?![-\s]all)|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
+    | \b(?:asked|said|wrote|writes|asks)\s*:\s*
+    | \bwill\s+we\b
+    | \blet\s+me\s+know\s+if\s+you\s+have\s+any\s+questions\b
+    | \b(?:can|could|would)\s+you\s+(?:believe|imagine)\b
+    | \bif\s+you\s+can(?:'?t|not)?\b(?!.*\?)
+    | \b(?:asked|wondered)\s+\w+\s+(?:whether|if)\b
+    | \bcould\s+you\s+not\s+have\b
+    """
+)
+#: A message a program sent on someone's behalf (an absence notice): it asks nothing of the reader.
+_AUTOMATED = re.compile(
+    r"(?i)\b(?:out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto-?reply|réponse\s+automatique"
+    r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this)\b"
+)
+#: A greeting or a thank-you for writing: what an absence notice may open with.
+_GREETING = re.compile(
+    r"(?i)^(?:(?:hi|hello|dear|hey|bonjour|bonsoir|salut|cher|chère)\b[^.!?]{0,40}[,!.]?"
+    r"|(?:thank\s+you|thanks|merci)\s+(?:for|pour)\s+(?:your|votre|ton)\s+(?:e-?mail|message|mail|courriel)\b.*)$"
+)
+_QUESTION_ONLY = re.compile(r"(?i)^\s*(?:will|would|could|can)\s+you\b.*\?\s*$")
+_SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n+")
+_WROTE = re.compile(
+    r"(?im)^\s*(?:on\s.+\bwrote:|le\s.+\ba\s+écrit\s*:|-{2,}\s*(?:original message|message d['’]origine)"
+    r"|(?:from|de)\s*:.*\n\s*(?:sent|envoyé|date)\s*:)"
+)
+
+
+def _own_text(text: str) -> str:
+    """``text`` without what it quotes: lines starting ``>``, and everything from an ``On … wrote:`` line or a signature (``-- ``) on."""
+    body = str(text or "")
+    for mark in (_WROTE.search(body), re.search(r"(?m)^-- ?$", body)):
+        if mark:
+            body = body[: mark.start()]
+    return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
+
+
+def detect_request(text: str) -> str | None:
+    """The sentence of ``text`` that asks the reader to do something, or ``None``: precision first.
+
+    A sentence asks when it says ``can/could/would/will you``, starts with ``please`` or
+    ``merci de``, or says ``I need you to``, ``would you mind`` and the like (English and
+    French), and is not a courtesy (``please find attached``, ``let me know if you have any
+    questions``) or a report of someone else's ask. Quoted text is not read.
+
+    >>> detect_request("Hi Ada,\\n\\nCould you send the slides?\\n\\nThanks")
+    'Could you send the slides?'
+    >>> detect_request("Please find attached the minutes.") is None
+    True
+    """
+    own = _own_text(text)
+    opening = [
+        part
+        for part in _SENTENCES.split(own)
+        if part.strip()
+        and not (_GREETING.match(part.strip()) and not _REQUEST_PATTERNS.search(part) and not _AUTOMATED.search(part))
+    ]  # a greeting that asks something, or announces an absence, is a sentence of its own
+    if any(_AUTOMATED.search(part) for part in opening[:1]):  # an absence notice says so first, after any greeting
+        return None
+    for sentence in _SENTENCES.split(own):
+        sentence = sentence.strip(" \t-*")
+        if not sentence or _NOT_A_REQUEST.search(sentence):
+            continue
+        if _REQUEST_PATTERNS.search(sentence) or _QUESTION_ONLY.match(sentence):
+            return sentence
+    return None
+
+
+def request_cases(cases: Any = None) -> list[dict]:
+    """The labelled cases a detector is scored on: ``cases`` (a list of ``{text, request}``, or a YAML file holding ``cases:``), else the shipped ones."""
+    if cases is None:
+        from acquaint.resources import data_yaml
+
+        cases = data_yaml(REQUEST_CASES)
+    elif isinstance(cases, (str, os.PathLike)):
+        from pathlib import Path
+
+        from acquaint.records import load_yaml
+
+        loaded, errors = load_yaml(Path(cases).read_text(encoding="utf-8"))
+        if errors:
+            raise AcquaintError(f"{cases}: {errors[0]}")
+        cases = loaded
+    if isinstance(cases, Mapping):
+        cases = cases.get("cases")
+    if not isinstance(cases, list) or not all(
+        isinstance(c, Mapping) and isinstance(c.get("text"), str) and isinstance(c.get("request"), bool)
+        for c in cases
+    ):
+        raise AcquaintError("the cases are a list of {text, request: true or false}")
+    return [dict(c) for c in cases]
+
+
+def score_detector(detect: Callable[[str], Any], cases: Sequence[Mapping]) -> dict:
+    """How ``detect`` does on labelled ``cases``: ``{cases, tp, fp, fn, tn, precision, recall}`` (precision ``None`` when it found nothing)."""
+    tally = {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
+    for case in cases:
+        found, wanted = bool(detect(case["text"])), bool(case["request"])
+        tally[("t" if found == wanted else "f") + ("p" if found else "n")] += 1
+    said, real = tally["tp"] + tally["fp"], tally["tp"] + tally["fn"]
+    return {
+        "cases": len(cases),
+        **tally,
+        "precision": round(tally["tp"] / said, 3) if said else None,
+        "recall": round(tally["tp"] / real, 3) if real else None,
+    }
+
+
+def _inbound_message(item: Mapping) -> Mapping:
+    """The message of a correspond work item (``{"key", "message": {...}}``), or the item itself when it is a message."""
+    message = item.get("message") if isinstance(item.get("message"), Mapping) else item
+    return message
+
+
+def _inbound_source(ref: str, message_id: str) -> str:
+    whole = f"{INBOUND_SOURCE}{ref}#{message_id}"
+    if len(whole) <= _MAX_FIELD:
+        return whole
+    import hashlib
+
+    return f"{INBOUND_SOURCE}sha256:{hashlib.sha256(whole.encode('utf-8')).hexdigest()[:32]}"
+
+
+def asks_from_inbound(
+    items: Iterable[Mapping],
+    *,
+    resolve: Callable[[str], str | None],
+    detect: Callable[[str], str | None] = detect_request,
+) -> tuple[list[tuple[str, dict]], list[str], list[str]]:
+    """``(proposals, unresolved, skipped)`` for messages people sent the operator (correspond work items, or messages).
+
+    A message whose text ``detect`` finds a request in becomes a proposed ``request`` row
+    from its author, waiting on the operator, anchored at the message, its ``source`` the
+    message (``correspond-in:<conversation ref>#<message id>``). The row's ``ask`` is a
+    gist that holds none of the sender's words (the message stays where it is, named by
+    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: an issue, a workspace; a request in a channel, a chat or a thread is listed in ``skipped``)
+    open none. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
+    is linked to a person by ``resolve``; one nobody owns
+    is returned in ``unresolved``, never guessed. The operator's own messages and bots'
+    are skipped silently; one that cannot make a row is listed in ``skipped``.
+    """
+    proposals: list[tuple[str, dict]] = []
+    unresolved: list[str] = []
+    skipped: list[str] = []
+    for n, item in enumerate(items):
+        if not isinstance(item, Mapping):
+            skipped.append(f"item {n}: not a message")
+            continue
+        message = _inbound_message(item)
+        author = message.get("author") if isinstance(message.get("author"), Mapping) else {}
+        if author.get("is_self") or author.get("is_bot"):
+            continue
+        conversation = message.get("conversation") or {}
+        ref = conversation.get("ref") if isinstance(conversation, Mapping) else conversation
+        kind = conversation.get("kind") if isinstance(conversation, Mapping) else None
+        if kind in SHARED_KINDS:  # said to many: rarely the operator's to answer
+            continue
+        mid, at = message.get("id"), message.get("sent_at")
+        if not (ref and mid and at):
+            skipped.append(f"{item.get('key') or mid or '?'}: no conversation, id or time")
+            continue
+        gist = detect(str(message.get("text") or ""))
+        if not gist:
+            continue
+        if kind in UNSURE_KINDS:  # a channel or a direct message: correspond does not say which
+            skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in a {kind} (a shared space or a "
+                           "direct message: not told apart), not proposed; add it with ask-add if it is yours")  # fmt: skip
+            continue
+        channel = author.get("channel") or str(ref).split(":", 1)[0]
+        handle = author.get("address")  # correspond's ``<channel>:<handle or id>``, the registry's form
+        if not (isinstance(handle, str) and handle.startswith(f"{channel}:")):
+            who = author.get("handle") or author.get("native_id")
+            handle = f"{channel}:{who}" if who else None
+        if not handle:
+            skipped.append(f"{_inbound_source(str(ref), str(mid))}: no author handle")
+            continue
+        entity = resolve(handle)
+        if entity is None:
+            unresolved.append(handle)
+            continue
+        proposals.append(
+            (
+                entity,
+                {
+                    "sender": entity.rsplit("/", 1)[-1],
+                    "to": OPERATOR,
+                    "ref": str(ref),
+                    "at": str(at),
+                    # a gist that holds none of their words: the message is the source
+                    "ask": f"answer {entity.rsplit('/', 1)[-1]}'s request ({channel})",
+                    "kind": "request",
+                    "source": _inbound_source(str(ref), str(mid)),
+                    "proposed": True,
+                },
+            )
+        )
+    return proposals, sorted(set(unresolved)), skipped
+
+
+def propose_from_inbound(
+    store: Any,
+    items: Iterable[Mapping],
+    *,
+    resolve: Callable[[str], str | None],
+    detect: Callable[[str], str | None] = detect_request,
+    cases: Any = None,
+    min_precision: float = MIN_PRECISION,
+    write: bool = False,
+) -> dict:
+    """Open a proposed ``request`` row, waiting on the operator, for each message in ``items`` that asks them something (:func:`asks_from_inbound`).
+
+    The detector is scored on labelled ``cases`` first (:func:`request_cases`, the shipped
+    ones by default): with ``write``, nothing is written unless it reaches ``min_precision``
+    on at least :data:`MIN_CASES` cases (people agree on what is a request only so far, so a
+    detector is trusted for precision, not recall). A message already turned into a row is
+    not opened again. The result says what was (or would be) added, and the ``score``.
+    """
+    items = list(items)
+    score = score_detector(detect, request_cases(cases))
+    if write and (
+        score["cases"] < MIN_CASES or score["tp"] < MIN_FOUND or (score["precision"] or 0) < min_precision
+    ):
+        raise AcquaintError(
+            f"the request detector reached precision {score['precision']} finding {score['tp']} request(s) in "
+            f"{score['cases']} labelled case(s); writing rows needs {min_precision}, finding at least {MIN_FOUND} "
+            f"in at least {MIN_CASES}: nothing written"
+        )
+    proposals, unresolved, skipped = asks_from_inbound(items, resolve=resolve, detect=detect)
+    added = _open_proposals(store, proposals, skipped=skipped, write=write)
+    return {
+        "messages": len(items),
+        "added": added,
+        "unresolved": unresolved,
+        "skipped": skipped,
+        "score": score,
+    }
+
+
+def _party_key(value: Any) -> str:
+    """A party as a row compares it: case folded, a folder prefix (``people/``) and separators dropped."""
+    text = str(value or "").strip().casefold().rsplit("/", 1)[-1]
+    return re.sub(r"[\s_.-]+", "-", text)
+
+
+def same_message(row: Mapping, ref: Any, at: Any, sender: Any) -> bool:
+    """Whether ``row`` was opened from the message at ``ref``, ``at`` (any offset), by ``sender`` (any spelling of the slug)."""
+    if str(row.get("ref") or "") != str(ref or "") or _party_key(row.get("from")) != _party_key(sender):
+        return False
+    try:
+        return _moment(row.get("at"), "at") == _moment(at, "at")
+    except AcquaintError:
+        return False
+
+
+def _open_proposals(
+    store: Any, proposals: Sequence[tuple[str, dict]], *, skipped: list[str], write: bool
+) -> list[dict]:
+    """Add each proposal to its person's ledger, unless its ``source`` opened a row there already (a dry run counts the rows it would add)."""
+    try:
+        own = store.operator_key()
+    except AcquaintError:
+        own = None
+    added: list[dict] = []
+    planned: dict[str, list[dict]] = {}  # a dry run's rows: two handles of one person count once
+    for entity_key, fields in proposals:
+        if entity_key == own:  # a message to or from oneself awaits nobody
+            continue
+        entity = Entity(store, entity_key)
+
+        def add(rows, fields=fields):
+            if any(
+                r.get("source") == fields["source"]
+                or (r.get("state") == "open" and same_message(r, fields["ref"], fields["at"], fields["sender"]))
+                for r in rows
+            ):  # this message has a row already, the round's own included
+                return rows, None
+            made = new_ask(rows, **fields)
+            return [*rows, made], made
+
+        try:
+            if write:
+                made = update_rows(entity, ASKS_FILE, add)
+            else:
+                rows = planned.setdefault(entity_key, list(read_asks(entity)))
+                rows[:], made = add(rows)
+        except AcquaintError as error:  # one bad record never stops the others
+            skipped.append(f"{fields['source']} for {entity.slug}: {error}")
+            continue
+        if made is not None:
+            added.append({"entity": entity.slug, "key": entity.key, **made})
+    return added
+
+
+# ----------------------------------------------------------- rows a register keeps (#127)
+
+#: ``register: "<name>:<code>"`` on a row: the ask was filed in a register, which keeps its state.
+_REGISTER = re.compile(r"^([a-z][a-z0-9_-]{0,39}):(\S.{0,99})$")
+
+
+def _register(value: Any) -> str:
+    text = str(value or "").strip()
+    if not _REGISTER.match(text):
+        raise AcquaintError(
+            f"register is <name>:<code> (a lower-case name, then the register's own code), not {text!r}"
+        )
+    return text
+
+
+def read_register(row: Mapping, registers: Mapping[str, Callable[[str], Any]] | None) -> dict:
+    """What the register a row names says of its ask: ``{"name", "code", "phase", "error"}``.
+
+    ``registers`` maps a register's name to a reader: ``reader(code)`` returns the ask's
+    phase (one of :data:`ASK_PHASES`) or its state (one of :data:`ASK_STATES`, read as its
+    phase). The ledger never copies it: a register nobody can read gives ``phase`` ``None``
+    and says why in ``error``.
+    """
+    name, _, code = str(row.get("register") or "").partition(":")
+    out: dict[str, Any] = {"name": name, "code": code, "phase": None, "error": None}
+    reader = (registers or {}).get(name)
+    if reader is None:
+        out["error"] = f"no reader for the register {name!r}"
+        return out
+    try:
+        said = str(reader(code) or "").strip().lower()
+    except Exception as error:  # noqa: BLE001 - a register's reader may raise anything
+        out["error"] = f"{name} could not be read: {type(error).__name__}: {error}"
+        return out
+    phase = said if said in ASK_PHASES else (_STATE_PHASE.get(said) or ("requested" if said == "open" else None))
+    if phase is None:
+        out["error"] = f"{name} said {said!r} of {code}, which is no phase or state"
+    out["phase"] = phase
+    return out
+
+
+def configured_registers(path: Any = None) -> dict[str, Callable[[str], Any]]:
+    """The register readers the config names (``[registers]`` in config.toml: ``<name> = "module:attr"``), imported when first called; one that does not import raises when read, so the row says why."""
+    import tomllib
+    from pathlib import Path
+
+    from acquaint.store import config_path
+
+    where = Path(path) if path else config_path()
+    if not where.is_file():
+        return {}
+    try:
+        table = tomllib.loads(where.read_text(encoding="utf-8")).get("registers") or {}
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise AcquaintError(f"{where}: {error}") from None
+    if not isinstance(table, Mapping):
+        raise AcquaintError(f"{where}: [registers] is a table of <name> = \"module:attr\"")
+
+    def lazy(spec: str) -> Callable[[str], Any]:
+        def reader(code: str) -> Any:
+            import importlib
+
+            module, _, attr = str(spec).partition(":")
+            if not (module and attr):
+                raise AcquaintError(f"{spec!r} is not module:attr")
+            return getattr(importlib.import_module(module), attr)(code)
+
+        return reader
+
+    return {str(name): lazy(spec) for name, spec in table.items()}
 
 
 # ---------------------------------------------------------------------------- said
@@ -1479,7 +1933,7 @@ def ask_problems(
             add("error", SAID_FILE, "malformed-row", problem)
 
     for row in asks:
-        if row["state"] != "open":
+        if row["state"] != "open" or row.get("register"):  # a register row is checked in its register
             continue
         history = row.get("history") or []
         last = (history[-1].get("anchor") if history else None) or row["at"]
