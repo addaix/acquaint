@@ -17,6 +17,7 @@ with a :class:`~acquaint.store.Store`.
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import uuid
@@ -1872,10 +1873,10 @@ def _target_state(link: Path) -> str:
     """
     try:
         os.stat(link)
-    except PermissionError:
-        return "unreadable"
-    except (OSError, ValueError):  # gone, a loop, a name the system refuses: nothing usable
+    except (FileNotFoundError, NotADirectoryError, ValueError):
         return "missing"
+    except OSError as error:  # a loop is broken for good; anything else may come back
+        return "missing" if error.errno == errno.ELOOP else "unreadable"
     return "present"
 
 
@@ -1910,7 +1911,12 @@ def _same_tree(a: Path, b: Path) -> bool:
             doubts += [d for d in subfolders if os.path.islink(os.path.join(folder, d))]
             for name in names:
                 path = Path(folder, name)
-                if not stat.S_ISREG(os.lstat(path).st_mode):
+                try:
+                    mode = os.lstat(path).st_mode
+                except OSError:  # gone or unreadable mid-walk: cannot be compared
+                    doubts.append(path)
+                    continue
+                if not stat.S_ISREG(mode):
                     doubts.append(path)
                     continue
                 found[str(path.relative_to(root))] = path
@@ -1936,6 +1942,15 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
             if where == "unreadable":
                 return f"links into an acquaint install this user cannot read ({os.readlink(link)}); left alone"
         return ""
+    real = os.path.realpath(link)
+    if real != os.path.abspath(link) or Path(real).parts[-4:-1] == (
+        "acquaint",
+        "data",
+        kind,
+    ):
+        # reached through a linked folder, or another install's own data: never advise removal,
+        # which would delete that install's or checkout's source
+        return f"inside another acquaint install or checkout, or a linked folder ({real}); left alone"
     there = link / "SKILL.md" if kind == "skills" else link
     shipped = item / "SKILL.md" if kind == "skills" else item
     try:

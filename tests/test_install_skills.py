@@ -307,3 +307,70 @@ def test_a_target_keeps_its_spaces(tmp_path):
     spaced = tmp_path / "host "
     result = tools.install_skills(target=str(spaced))
     assert all(a["link"].startswith(str(spaced) + os.sep) for a in result["skills"])
+
+
+def test_a_skills_folder_linked_to_another_checkout_is_never_advised_for_removal(tmp_path):
+    import shutil
+
+    base = Path(str(data_path("skills"))).parent
+    other = tmp_path / "other" / "acquaint" / "data"
+    shutil.copytree(base / "skills", other / "skills")
+    shutil.copytree(base / "agents", other / "agents")
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(other / "skills", target_is_directory=True)
+    (host / "agents").symlink_to(other / "agents", target_is_directory=True)
+    for target in (host, other):
+        rows = tools.install_skills(target=str(target))["skills"]
+        assert rows and {a["state"] for a in rows} == {"exists"}
+        assert not any("remove" in a.get("detail", "") for a in rows)
+        assert all("left alone" in a["detail"] for a in rows)
+
+
+def test_an_unreadable_subfolder_or_a_file_gone_mid_walk_makes_a_copy_differ(tmp_path, monkeypatch):
+    import shutil
+
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills"))) / skills[0]
+    copy = tmp_path / "copy"
+    shutil.copytree(shipped, copy)
+    (copy / "notes").mkdir()
+    real_walk = os.walk
+
+    def walk(top, onerror=None, **kw):
+        for folder, subfolders, names in real_walk(top, onerror=onerror, **kw):
+            if Path(folder) == copy / "notes":
+                onerror(PermissionError(13, "Permission denied", folder))
+                continue
+            yield folder, subfolders, names
+
+    monkeypatch.setattr(os, "walk", walk)
+    assert not tools._same_tree(copy, shipped)
+    monkeypatch.undo()
+    (copy / "notes").rmdir()
+    real_lstat = os.lstat
+
+    def lstat(path, *args, **kw):
+        if Path(path).name == "SKILL.md" and Path(path).parent == copy:
+            raise FileNotFoundError(2, "gone", str(path))
+        return real_lstat(path, *args, **kw)
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    assert not tools._same_tree(copy, shipped)
+
+
+def test_an_orphan_link_this_user_cannot_read_is_left_alone_not_called_dangling(tmp_path, monkeypatch):
+    (tmp_path / "skills").mkdir()
+    orphan = tmp_path / "skills" / "retired-skill"
+    orphan.symlink_to(tmp_path / "venv" / "acquaint" / "data" / "skills" / "retired-skill")
+    real_stat = os.stat
+
+    def stat(path, *args, **kw):
+        if Path(path) == orphan and kw.get("follow_symlinks", True):  # lstat still works
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_stat(path, *args, **kw)
+
+    monkeypatch.setattr(os, "stat", stat)
+    rows = {a["name"]: a for a in tools.install_skills(target=str(tmp_path))["skills"]}
+    assert rows["retired-skill"]["state"] == "orphan"
+    assert "cannot be read" in rows["retired-skill"]["detail"]
