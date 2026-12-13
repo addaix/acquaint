@@ -825,8 +825,13 @@ def test_a_sent_record_without_recipients_is_reported_and_a_failed_listing_is_an
         def drafts(**kw):
             return {"ok": False, "summary": "the drafts store is unreadable"}
 
-    monkeypatch.setitem(__import__("sys").modules, "correspond.tools", Tools)
-    monkeypatch.setattr(__import__("correspond"), "tools", Tools, raising=False)
+    import sys
+    import types
+
+    package = types.ModuleType("correspond")  # correspond need not be installed
+    package.tools = Tools
+    monkeypatch.setitem(sys.modules, "correspond", package)
+    monkeypatch.setitem(sys.modules, "correspond.tools", Tools)
     with pytest.raises(AcquaintError, match="unreadable"):
         asks_module.read_correspond_sent()
     out = tools.asks_from_sent(data_dir=str(tmp_path))
