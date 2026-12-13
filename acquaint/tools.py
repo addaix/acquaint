@@ -1928,6 +1928,24 @@ def _same_tree(a: Path, b: Path) -> bool:
     return fa.keys() == fb.keys() and all(_same_file(fa[k], fb[k]) for k in fa)
 
 
+def _mount_between(real: Path, host: Path) -> Path | None:
+    """The first mount point from ``real`` (a row's real path) up to ``host`` (its real path), both
+    included; past a ``host`` that is not above it (a linked folder), up to just below the root.
+
+    A bind-mounted skill, a ``skills`` folder that is a volume, a host mounted from another
+    checkout's data: each may be someone's source, so a row inside one is never advised for
+    removal. The cost, on the safe side: a host that is itself a mount loses that advice.
+    """
+    for folder in (real, *real.parents):
+        if folder == folder.parent:  # the root: every path is under it
+            return None
+        if os.path.ismount(folder):
+            return folder
+        if folder == host:
+            return None
+    return None
+
+
 def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
     """Why an ``exists`` row was left alone, so an old copy of ours can be told from the user's.
 
@@ -1947,8 +1965,9 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
         # another install's or checkout's own data, reached through a linked folder: removing
         # it would delete that install's source
         return f"inside another acquaint install or checkout ({real}); left alone"
-    if os.path.ismount(link.parent):  # a mounted folder may be another checkout's data
-        return f"in a mounted folder ({link.parent}); left alone"
+    mounted = _mount_between(Path(real), Path(os.path.realpath(link.parent.parent)))
+    if mounted is not None:  # a mounted folder may be another checkout's data
+        return f"in a mounted folder ({mounted}); left alone"
     there = link / "SKILL.md" if kind == "skills" else link
     shipped = item / "SKILL.md" if kind == "skills" else item
     try:

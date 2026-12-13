@@ -389,3 +389,21 @@ def test_a_copy_reached_through_a_linked_home_still_gets_its_advice(tmp_path):
     rows = {a["name"]: a for a in tools.install_skills(target=str(tmp_path / "home"))["skills"]}
     assert "left alone" not in rows[skills[0]]["detail"]
     assert "a copy" in rows[skills[0]]["detail"]
+
+
+@pytest.mark.parametrize("mounted", ["skill", "skills", "host"])
+def test_a_copy_in_a_mounted_folder_is_never_advised_for_removal(tmp_path, monkeypatch, mounted):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    host = tmp_path / "host"
+    copy = host / "skills" / skills[0]
+    copy.mkdir(parents=True)
+    (copy / "SKILL.md").write_bytes((shipped / skills[0] / "SKILL.md").read_bytes())
+    point = {"skill": copy, "skills": copy.parent, "host": host}[mounted]
+    real_ismount = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == point or real_ismount(p))
+    rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
+    assert "mounted folder" in rows[skills[0]]["detail"] and "remove" not in rows[skills[0]]["detail"]
+    monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == tmp_path)  # above the host: not ours to judge
+    rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
+    assert "identical" in rows[skills[0]]["detail"]
