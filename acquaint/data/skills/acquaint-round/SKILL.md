@@ -25,14 +25,14 @@ Read every conversation of the entity since the last sweep, thread replies and d
 
 ## 2. Update the notes, and close what the new messages settle
 
-Process the new messages as **acquaint-digest** says. Then, for every ask or promise a new message makes, `acquaint ask-add ...`; for every ask a new message settles, `acquaint ask-settle <id> <ask-id> --state answered|declined|withdrawn|superseded --anchor <that message>`, in whichever conversation the answer came. A row you added is a proposal until you have read its message in this round: `acquaint ask-confirm`. The anchor is required: no settling without the message that shows it.
+Process the new messages as **acquaint-digest** says. Then, for every ask or promise a new message makes, `acquaint ask-add ...` (with `--source` naming the message); where `asks-from-inbound` already proposed a row for that message, `ask-add` refuses and names it: confirm that row (`ask-confirm`) or reject it instead; for every ask a new message settles, `acquaint ask-settle <id> <ask-id> --state answered|declined|withdrawn|superseded --anchor <that message>`, in whichever conversation the answer came. A row you added is a proposal until you have read its message in this round: `acquaint ask-confirm`. The anchor is required: no settling without the message that shows it.
 
 ## 3. Triage: what is owed
 
 ```bash
 acquaint asks <id> --on me --open-only      # asks directed at the operator with no answer, oldest first
 acquaint asks <id> --on them                # what the operator is waiting for
-acquaint asks-from-sent --write             # an awaited reply for each message sent through correspond that expects one, and a promise row for each promise it made (ok false, with the reason, on a correspond without outbound records); reject a wrong one with ask-settle --state withdrawn
+acquaint asks-from-sent --write             # an awaited reply for each message sent through correspond that expects one, and, once correspond's records carry promises, a promise row for each (ok false, with the reason, on a correspond without outbound records); reject a wrong one with ask-settle --state withdrawn
 acquaint asks-from-inbound - --write < items.json   # an owed reply for each message that asks the operator something (a correspond processing rule runs it; precision first, so it misses some: the round still reads the messages)
 acquaint asks <id> --overdue                # past a date a message stated (respond_by, complete_by)
 acquaint lint <id>                          # stale rows, digests behind their watermark, asks settled elsewhere

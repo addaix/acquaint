@@ -852,7 +852,9 @@ def _person(tmp_path, slug="ada-lovelace", name="Ada Lovelace", address="ada@exa
 def _item(text, *, mid="m1", address="ada@example.org", **author):
     message = {
         "id": mid, "conversation": {"ref": "email:example/INBOX"}, "sent_at": T0, "text": text,
-        "author": {"channel": "email", "handle": address, "address": address, **author},
+        # as correspond's ChannelIdentity.to_dict() gives it: address is "<channel>:<handle or id>"
+        "author": {"channel": "email", "native_id": address, "handle": address, "display_name": None,
+                   "is_bot": False, "is_self": False, "authority": None, "address": f"email:{address}", **author},
     }  # fmt: skip
     return {"key": f"requests/demo/{mid}", "queued_at": T0, "message": message}
 
@@ -886,7 +888,7 @@ def test_a_message_that_asks_the_operator_opens_an_owed_reply_once(tmp_path):
     [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
     assert again["added"] == [] and row["proposed"]
     assert (row["from"], row["to"], row["next"], row["kind"]) == ("ada-lovelace", "me", "me", "request")
-    assert row["ask"] == "Could you send the Q4 numbers by Friday?"
+    assert row["ask"] == "answer ada-lovelace's request (email)"  # none of their words is kept
     assert row["source"] == "correspond-in:email:example/INBOX#m1"
 
 
@@ -968,3 +970,69 @@ def test_the_asks_tool_reads_registers_named_in_the_config(tmp_path, monkeypatch
     monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
     [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
     assert row["view"]["phase"] == "delivered" and row["view"]["move"] == "me"
+    module.phase = lambda code: "satisfied"  # the register closed it: no longer listed as open
+    assert tools.asks("ada-lovelace", open_only=True, data_dir=data)["asks"] == []
+
+
+# ------------------------------------------------------------- review round 1 of #127
+
+
+def test_a_request_in_a_shared_space_or_a_bad_item_opens_nothing(tmp_path):
+    import json
+
+    _person(tmp_path)
+    data = str(tmp_path)
+    shared = _item("Could you send the slides?", mid="m5")
+    shared["message"]["conversation"] = {"ref": "slack:T1/C1", "kind": "channel"}
+    out = tools.asks_from_inbound(json.dumps({"items": [shared, 1]}), data_dir=data)
+    assert out["added"] == [] and out["skipped"] == ["item 1: not a message"]
+    with pytest.raises(AcquaintError, match="list"):
+        tools.asks_from_inbound(json.dumps({"items": "nope"}), data_dir=data)
+
+
+def test_a_handle_without_a_correspond_address_is_built_from_its_channel(tmp_path):
+    import json
+
+    _person(tmp_path)
+    item = _item("Could you send the slides?")
+    del item["message"]["author"]["address"]
+    out = tools.asks_from_inbound(json.dumps([item]), data_dir=str(tmp_path))
+    assert [r["key"] for r in out["added"]] == ["people/ada-lovelace"]
+
+
+def test_the_round_cannot_add_a_second_row_for_a_proposed_message(tmp_path):
+    import json
+
+    _person(tmp_path)
+    data = str(tmp_path)
+    tools.asks_from_inbound(json.dumps([_item("Could you send the slides?")]), write=True, data_dir=data)
+    with pytest.raises(AcquaintError, match="ask-confirm"):
+        tools.ask_add("ada-lovelace", "Send the slides", sender="ada-lovelace", to="me", ref="email:example/INBOX",
+                      at=T0, data_dir=data)  # fmt: skip
+    tools.ask_add("ada-lovelace", "Send it", sender="me", to="ada-lovelace", ref=REF, at=T0, source="note:1",
+                  data_dir=data)  # fmt: skip
+    with pytest.raises(AcquaintError, match="already records"):
+        tools.ask_add("ada-lovelace", "Send it again", sender="me", to="ada-lovelace", ref=REF, at=T0,
+                      source="note:1", data_dir=data)  # fmt: skip
+
+
+def test_a_detector_that_finds_almost_nothing_cannot_write(tmp_path):
+    from acquaint.asks import propose_from_inbound
+    from acquaint.store import Store
+
+    _person(tmp_path)
+    shy = lambda text: text if text == "Could you send me the Q4 numbers by Friday?" else None  # noqa: E731
+    with pytest.raises(AcquaintError, match="finding at least"):
+        propose_from_inbound(Store(tmp_path), [_item("Hi")], resolve=lambda h: None, detect=shy, write=True)
+
+
+def test_a_register_row_is_never_flagged_unchecked(tmp_path):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Approve the budget", sender="me", to="ada-lovelace", ref=REF,
+                  at="2025-01-01T10:00:00+00:00", confirmed=True, register="askafter:AA-12", data_dir=data)  # fmt: skip
+    found = tools.lint(data_dir=data)
+    assert found["checked"] and not any(w["rule"] == "ask-unchecked" for w in found["warnings"]), found["text"]
+    tools.ask_add("ada-lovelace", "Send the slides", sender="me", to="ada-lovelace", ref=REF,
+                  at="2025-01-02T10:00:00+00:00", confirmed=True, data_dir=data)  # fmt: skip
+    assert any(w["rule"] == "ask-unchecked" for w in tools.lint(data_dir=data)["warnings"])  # the check still runs

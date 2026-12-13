@@ -48,3 +48,23 @@ cases:
 - {text: "Please ignore my previous message.", request: false}
 - {text: "Thanks! I'll take a look and get back to you.", request: false}
 - {text: "Could you not have told me earlier? Anyway, it is done now.", request: false}
+# Added after review (#127): written apart from the detector's patterns, from kinds of mail it had not seen
+# (thanks that start like a request, automated mail, absence notices, reported speech, quoted headers).
+- {text: "Merci de votre retour.", request: false}
+- {text: "Merci de ta réponse rapide !", request: false}
+- {text: "Please do not reply to this email.", request: false}
+- {text: "Please click the link below to verify your address.", request: false}
+- {text: "I am out of the office until Monday. Could you contact Grace in the meantime?", request: false}
+- {text: "Could you imagine a better venue than this one?", request: false}
+- {text: "Will we make the deadline, do you think it is realistic? I am not sure.", request: false}
+- {text: "Grace asked: could you send the file?", request: false}
+- {text: "Thanks.\n\nFrom: Ada\nSent: Monday\nSubject: slides\n\nCould you send the slides?", request: false}
+- {text: "Merci.\n\n-----Message d'origine-----\nPourriez-vous m'envoyer le devis ?", request: false}
+- {text: "Réponse automatique : je suis absente du bureau jusqu'au 4 janvier.", request: false}
+- {text: "Great news, the client signed this morning.", request: false}
+- {text: "Merci de lire le rapport avant jeudi.", request: true}
+- {text: "Could you book a room for the 12th?", request: true}
+- {text: "Please send me the minutes from yesterday.", request: true}
+- {text: "Can you call me back after lunch?", request: true}
+- {text: "Pouvez-vous confirmer votre présence à la réunion ?", request: true}
+- {text: "Would you mind checking the figures in table 2?", request: true}

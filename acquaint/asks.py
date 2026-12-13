@@ -915,10 +915,13 @@ def list_asks(
     open_only: bool = False,
     ref: str | None = None,
     thread: str | None = None,
+    registers: Mapping[str, Callable[[str], Any]] | None = None,
 ) -> list[dict]:
     """The well-formed rows, oldest ask first (by time, not by text); ``on="me"`` keeps the open ones waiting on the operator, ``on="them"`` the open ones waiting on someone else.
 
     ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange.
+    A row kept in a register is open as its register says (``registers``, :func:`read_register`);
+    with no reader for it, it is listed as open, as stored.
     """
     if on not in (None, "me", "them"):
         raise AcquaintError(f"on must be 'me' or 'them'; got {on!r}")
@@ -927,6 +930,10 @@ def list_asks(
         if _ask_shape(row):
             continue
         is_open = row["state"] == "open"
+        if row.get("register") and registers and (open_only or on):
+            kept = read_register(row, registers)
+            if kept["phase"] is not None:
+                is_open = PHASE_STATE[kept["phase"]] == "open"
         if (open_only or on) and not is_open:
             continue
         if on == "me" and row["next"] != OPERATOR:
@@ -1021,7 +1028,8 @@ def asks_from_sent(
                     "ask": _shortened(promise["gist"]),
                     "kind": "promise",
                     "source": f"{SENT_SOURCE}{record['id']}/promise{n}",
-                    **({"complete_by": {"date": due, "basis": "inferred"}} if due else {}),
+                    **({"complete_by": due if isinstance(due, Mapping) else {"date": due, "basis": "inferred"}}
+                       if due else {}),
                 }
             )
         recipients = record.get("recipients") or []
@@ -1065,7 +1073,7 @@ def propose_from_sent(
     skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
         f"{SENT_SOURCE}{r.get('id')}: no named recipients"
         for r in records
-        if not r.get("recipients")
+        if not r.get("recipients") and (r.get("expects_reply") or r.get("promises"))
     ]
     added = _open_proposals(store, proposals, skipped=skipped, write=write)
     return {
@@ -1101,6 +1109,11 @@ REQUEST_CASES = "asks/requests-eval.yaml"
 MIN_PRECISION = 0.9
 #: The fewest labelled cases a precision is believed on.
 MIN_CASES = 30
+#: The fewest requests a detector must find in them: one that finds almost nothing is precise and useless.
+MIN_FOUND = 10
+#: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
+#: rarely to the operator, so it opens no row.
+SHARED_KINDS = frozenset({"channel", "group", "topic", "issue", "pull_request", "discussion", "repository"})
 
 _REQUEST_PATTERNS = re.compile(
     r"""(?ix)
@@ -1109,23 +1122,34 @@ _REQUEST_PATTERNS = re.compile(
     | \b(?:I\s+need\s+you\s+to|I'?d\s+like\s+you\s+to|would\s+you\s+mind|do\s+you\s+mind)\b
     | \bI'?d\s+appreciate\s+it\s+if\s+you\b
     | \b(?:pourriez|pourrais|pouvez|peux)[-\s](?:vous|tu)\b
-    | ^\s*merci\s+de\s+\w+
+    | ^\s*merci\s+(?:de|d['’])\s*(?:(?:me|nous|lui|leur|les|le|la)\s+|m['’]|l['’])?(?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout)\b)\w+(?:er|ir|re)\b
     | \bvous\s+serait-il\s+possible\b
     """
 )
 _NOT_A_REQUEST = re.compile(
     r"""(?ix)
-    \bplease\s+(?:find|note|see|ignore|disregard|excuse|forgive|accept\s+my|don'?t\s+hesitate|feel\s+free)\b
+    \bplease\s+(?:find|note|see|ignore|disregard|excuse|forgive|accept\s+my|don'?t\s+hesitate|feel\s+free
+        |do\s+not\s+reply|don'?t\s+reply|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
+    | \b(?:asked|said|wrote|writes|asks)\s*:\s*
+    | \bwill\s+we\b
     | \blet\s+me\s+know\s+if\s+you\s+have\s+any\s+questions\b
-    | \b(?:can|would)\s+you\s+(?:believe|imagine)\b
+    | \b(?:can|could|would)\s+you\s+(?:believe|imagine)\b
     | \bif\s+you\s+can(?:'?t|not)?\b(?!.*\?)
     | \b(?:asked|wondered)\s+\w+\s+(?:whether|if)\b
     | \bcould\s+you\s+not\s+have\b
     """
 )
+#: A message a program sent on someone's behalf (an absence notice): it asks nothing of the reader.
+_AUTOMATED = re.compile(
+    r"(?i)\b(?:out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto-?reply|réponse\s+automatique"
+    r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this)\b"
+)
 _QUESTION_ONLY = re.compile(r"(?i)^\s*(?:will|would|could|can)\s+you\b.*\?\s*$")
 _SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
-_WROTE = re.compile(r"(?im)^\s*(?:on\s.+\bwrote:|le\s.+\ba\s+écrit\s*:|-----\s*original message)")
+_WROTE = re.compile(
+    r"(?im)^\s*(?:on\s.+\bwrote:|le\s.+\ba\s+écrit\s*:|-{2,}\s*(?:original message|message d['’]origine)"
+    r"|(?:from|de)\s*:.*\n\s*(?:sent|envoyé|date)\s*:)"
+)
 
 
 def _own_text(text: str) -> str:
@@ -1150,7 +1174,10 @@ def detect_request(text: str) -> str | None:
     >>> detect_request("Please find attached the minutes.") is None
     True
     """
-    for sentence in _SENTENCES.split(_own_text(text)):
+    own = _own_text(text)
+    if _AUTOMATED.search(own):
+        return None
+    for sentence in _SENTENCES.split(own):
         sentence = sentence.strip(" \t-*")
         if not sentence or _NOT_A_REQUEST.search(sentence):
             continue
@@ -1224,21 +1251,30 @@ def asks_from_inbound(
 
     A message whose text ``detect`` finds a request in becomes a proposed ``request`` row
     from its author, waiting on the operator, anchored at the message, its ``source`` the
-    message (``correspond-in:<conversation ref>#<message id>``). The author's handle
-    (``<channel>:<address or handle>``) is linked to a person by ``resolve``; one nobody owns
+    message (``correspond-in:<conversation ref>#<message id>``). The row's ``ask`` is a
+    gist that holds none of the sender's words (the message stays where it is, named by
+    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: a channel, an issue)
+    open none. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
+    is linked to a person by ``resolve``; one nobody owns
     is returned in ``unresolved``, never guessed. The operator's own messages and bots'
     are skipped silently; one that cannot make a row is listed in ``skipped``.
     """
     proposals: list[tuple[str, dict]] = []
     unresolved: list[str] = []
     skipped: list[str] = []
-    for item in items:
-        message = _inbound_message(item) if isinstance(item, Mapping) else {}
+    for n, item in enumerate(items):
+        if not isinstance(item, Mapping):
+            skipped.append(f"item {n}: not a message")
+            continue
+        message = _inbound_message(item)
         author = message.get("author") if isinstance(message.get("author"), Mapping) else {}
         if author.get("is_self") or author.get("is_bot"):
             continue
         conversation = message.get("conversation") or {}
         ref = conversation.get("ref") if isinstance(conversation, Mapping) else conversation
+        kind = conversation.get("kind") if isinstance(conversation, Mapping) else None
+        if kind in SHARED_KINDS:  # said to many: rarely the operator's to answer
+            continue
         mid, at = message.get("id"), message.get("sent_at")
         if not (ref and mid and at):
             skipped.append(f"{item.get('key') or mid or '?'}: no conversation, id or time")
@@ -1247,11 +1283,13 @@ def asks_from_inbound(
         if not gist:
             continue
         channel = author.get("channel") or str(ref).split(":", 1)[0]
-        who = author.get("address") or author.get("handle")
-        if not who:
+        handle = author.get("address")  # correspond's ``<channel>:<handle or id>``, the registry's form
+        if not (isinstance(handle, str) and handle.startswith(f"{channel}:")):
+            who = author.get("handle") or author.get("native_id")
+            handle = f"{channel}:{who}" if who else None
+        if not handle:
             skipped.append(f"{_inbound_source(str(ref), str(mid))}: no author handle")
             continue
-        handle = f"{channel}:{who}"
         entity = resolve(handle)
         if entity is None:
             unresolved.append(handle)
@@ -1264,7 +1302,8 @@ def asks_from_inbound(
                     "to": OPERATOR,
                     "ref": str(ref),
                     "at": str(at),
-                    "ask": _shortened(gist),
+                    # a gist that holds none of their words: the message is the source
+                    "ask": f"answer {entity.rsplit('/', 1)[-1]}'s request ({channel})",
                     "kind": "request",
                     "source": _inbound_source(str(ref), str(mid)),
                     "proposed": True,
@@ -1294,10 +1333,13 @@ def propose_from_inbound(
     """
     items = list(items)
     score = score_detector(detect, request_cases(cases))
-    if write and (score["cases"] < MIN_CASES or (score["precision"] or 0) < min_precision):
+    if write and (
+        score["cases"] < MIN_CASES or score["tp"] < MIN_FOUND or (score["precision"] or 0) < min_precision
+    ):
         raise AcquaintError(
-            f"the request detector reached precision {score['precision']} on {score['cases']} labelled case(s); "
-            f"writing rows needs {min_precision} on at least {MIN_CASES}: nothing written"
+            f"the request detector reached precision {score['precision']} finding {score['tp']} request(s) in "
+            f"{score['cases']} labelled case(s); writing rows needs {min_precision}, finding at least {MIN_FOUND} "
+            f"in at least {MIN_CASES}: nothing written"
         )
     proposals, unresolved, skipped = asks_from_inbound(items, resolve=resolve, detect=detect)
     added = _open_proposals(store, proposals, skipped=skipped, write=write)
@@ -1852,7 +1894,7 @@ def ask_problems(
             add("error", SAID_FILE, "malformed-row", problem)
 
     for row in asks:
-        if row["state"] != "open":
+        if row["state"] != "open" or row.get("register"):  # a register row is checked in its register
             continue
         history = row.get("history") or []
         last = (history[-1].get("anchor") if history else None) or row["at"]

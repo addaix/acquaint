@@ -1426,9 +1426,9 @@ def asks(
 ) -> dict:
     """The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. Each row also carries what is computed and never stored: ``view`` (its ``phase``, whose ``move`` it is, and ``overdue``: ``respond_by`` or ``complete_by`` when that date went by, at ``now``, an ISO time, default the current one); ``overdue`` keeps only the overdue rows. ``on`` is ``me`` (waiting on the operator) or ``them`` (open, waiting on someone else); ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange (with ``ref``, ``open_threads`` is the ledger written as that conversation digest's Open threads lines). A row marked proposed is an agent's guess until a round confirms it. Rows a hand edit left malformed are not listed (``lint`` reports them). Reads only."""
     found, rows = _ledger(entity, data_dir)
-    listed = list_asks(rows, on=on, open_only=open_only, ref=ref, thread=thread)
     # read only when a row is kept in a register: a broken config must not hide the ledger
-    registers = _registers() if any(r.get("register") for r in listed) else None
+    registers = _registers() if any(r.get("register") for r in rows if isinstance(r, dict)) else None
+    listed = list_asks(rows, on=on, open_only=open_only, ref=ref, thread=thread, registers=registers)
     chosen = [{**r, "view": ask_view(r, now=now, registers=registers)} for r in listed]
     if overdue:
         chosen = [r for r in chosen if r["view"]["overdue"]]
@@ -1467,9 +1467,10 @@ def ask_add(
     complete_by: str | None = None,
     inferred: list[str] | None = None,
     register: str | None = None,
+    source: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add an open row to the asks ledger: ``ask`` (25 words or fewer, a gist, never message text) made by ``sender`` to ``to`` ("me" is the operator) in conversation ``ref`` at ``at`` (the message time, ISO 8601 with its offset). ``kind`` is request, question, offer or promise and decides who holds the next move (``next_move`` overrides it); ``thread`` ties rows of one exchange across conversations. The row is a proposal until ``ask_confirm``, unless ``confirmed`` is set: pass it only when you have read the message yourself, as the round that owns the ledger. ``phase`` is where it starts (requested, or promised for a promise; countered or delivered when the message already is one); ``respond_by`` and ``complete_by`` are the dates a message stated (a date or an ISO time), and ``inferred`` names those you inferred rather than read (``respond_by``, ``complete_by``). ``register`` (``<name>:<code>``) says the ask was filed in a register (askafter's, say) that keeps its state: the row is then never settled or moved here, and ``asks`` reads its phase from the register through the reader ``[registers]`` in config.toml names (``<name> = "module:attr"``, called with the code)."""
+    """Add an open row to the asks ledger: ``ask`` (25 words or fewer, a gist, never message text) made by ``sender`` to ``to`` ("me" is the operator) in conversation ``ref`` at ``at`` (the message time, ISO 8601 with its offset). ``kind`` is request, question, offer or promise and decides who holds the next move (``next_move`` overrides it); ``thread`` ties rows of one exchange across conversations. The row is a proposal until ``ask_confirm``, unless ``confirmed`` is set: pass it only when you have read the message yourself, as the round that owns the ledger. ``phase`` is where it starts (requested, or promised for a promise; countered or delivered when the message already is one); ``respond_by`` and ``complete_by`` are the dates a message stated (a date or an ISO time), and ``inferred`` names those you inferred rather than read (``respond_by``, ``complete_by``). ``register`` (``<name>:<code>``) says the ask was filed in a register (askafter's, say) that keeps its state: the row is then never settled or moved here, and ``asks`` reads its phase from the register through the reader ``[registers]`` in config.toml names (``<name> = "module:attr"``, called with the code). ``source`` names what the row comes from (the message, ``correspond-in:<ref>#<message id>``, or a sent record): a row from the same source, or an open row of the same kind from the same sender in the same conversation at the same time, is not added again (confirm the proposed one with ``ask_confirm``)."""
     found = _ledger_entity(entity, data_dir)
     guessed = set(inferred or ())
     if guessed - {"respond_by", "complete_by"}:
@@ -1496,7 +1497,20 @@ def ask_add(
             respond_by=dated("respond_by", respond_by),
             complete_by=dated("complete_by", complete_by),
             register=register,
+            source=source,
         )
+        for row in rows:
+            same_source = source and row.get("source") == source
+            # a proposal asks-from-inbound opened from this very message (one message may hold two asks,
+            # so a row the round recorded itself never stops another)
+            proposed_here = (row.get("proposed") and str(row.get("source") or "").startswith("correspond-in:")
+                             and row.get("state") == "open" and row.get("ref") == made["ref"]
+                             and row.get("at") == made["at"] and row.get("from") == made["from"])  # fmt: skip
+            if same_source or proposed_here:
+                raise AcquaintError(
+                    f"{row.get('id')} already records this message's ask"
+                    + (" as a proposal: confirm it (ask-confirm) or reject it, then add others" if row.get("proposed") else "")
+                )
         return [*rows, made], made
 
     row = update_rows(found, ASKS_FILE, add)
@@ -1612,7 +1626,7 @@ def ask_migrate(
 def asks_from_sent(
     *, since: str | None = None, write: bool = False, data_dir: str | None = None
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent --expects-reply``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises`` once correspond emits them), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
 
@@ -1680,7 +1694,9 @@ def _inbound_items(text: str) -> list:
         data = json.loads(text)
     except (TypeError, ValueError) as error:
         raise AcquaintError(f"the input is not JSON: {error}") from None
-    if isinstance(data, dict) and isinstance(data.get("items"), list):
+    if isinstance(data, dict) and "items" in data:
+        if not isinstance(data["items"], list):
+            raise AcquaintError("the payload's items are a list of work items")
         return data["items"]
     if isinstance(data, list):
         return data
