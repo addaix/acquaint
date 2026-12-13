@@ -80,3 +80,8 @@ cases:
 - {text: "Could you send the report? I will be out of the office next week.", request: true}
 - {text: "Please send the invoice. Do not reply to this address after Friday.", request: true}
 - {text: "Please do not reply-all; could you send it to me directly?", request: true}
+# held out by the round-3 review of #127
+- {text: "Hi Ada,\nI am out of the office until Monday. For anything urgent, could you contact Bob?", request: false}
+- {text: "Thank you for your email. I am out of the office this week. Please contact Bob for anything urgent.", request: false}
+- {text: "Bonjour,\nJe suis absente du bureau jusqu'à lundi. Merci de contacter Paul.", request: false}
+- {text: "Please don't reply all; could you send it to me directly?", request: true}

@@ -1113,10 +1113,10 @@ MIN_CASES = 30
 MIN_FOUND = 10
 #: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
 #: rarely to the operator, so it opens no row.
-SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository"})
+SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository", "thread", "workspace"})
 #: Kinds that may be a shared space or a direct message (correspond calls a Slack or Discord DM a
 #: ``channel`` too): a request there opens no row, and is listed in ``skipped`` so it is seen.
-UNSURE_KINDS = frozenset({"channel"})
+UNSURE_KINDS = frozenset({"channel", "chat"})  # ``chat``: a WhatsApp or Telegram chat, one person or a group
 
 _REQUEST_PATTERNS = re.compile(
     r"""(?ix)
@@ -1133,7 +1133,7 @@ _REQUEST_PATTERNS = re.compile(
 _NOT_A_REQUEST = re.compile(
     r"""(?ix)
     \bplease\s+(?:find|note|see|ignore|disregard|excuse|forgive|accept\s+my|don'?t\s+hesitate|feel\s+free
-        |do\s+not\s+reply(?!-all)|don'?t\s+reply(?!-all)|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
+        |do\s+not\s+reply(?![-\s]all)|don'?t\s+reply(?![-\s]all)|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
     | \b(?:asked|said|wrote|writes|asks)\s*:\s*
     | \bwill\s+we\b
     | \blet\s+me\s+know\s+if\s+you\s+have\s+any\s+questions\b
@@ -1147,6 +1147,11 @@ _NOT_A_REQUEST = re.compile(
 _AUTOMATED = re.compile(
     r"(?i)\b(?:out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto-?reply|réponse\s+automatique"
     r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this)\b"
+)
+#: A greeting or a thank-you for writing: what an absence notice may open with.
+_GREETING = re.compile(
+    r"(?i)^(?:(?:hi|hello|dear|hey|bonjour|bonsoir|salut|cher|chère)\b[^.!?]{0,40}[,!.]?"
+    r"|(?:thank\s+you|thanks|merci)\s+(?:for|pour)\s+(?:your|votre|ton)\s+(?:e-?mail|message|mail|courriel)\b.*)$"
 )
 _QUESTION_ONLY = re.compile(r"(?i)^\s*(?:will|would|could|can)\s+you\b.*\?\s*$")
 _SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n+")
@@ -1179,8 +1184,8 @@ def detect_request(text: str) -> str | None:
     True
     """
     own = _own_text(text)
-    first = next((part for part in _SENTENCES.split(own) if part.strip()), "")
-    if _AUTOMATED.search(first):  # an absence notice says so in its first sentence
+    opening = [part for part in _SENTENCES.split(own) if part.strip() and not _GREETING.match(part.strip())]
+    if any(_AUTOMATED.search(part) for part in opening[:1]):  # an absence notice says so first, after any greeting
         return None
     for sentence in _SENTENCES.split(own):
         sentence = sentence.strip(" \t-*")
