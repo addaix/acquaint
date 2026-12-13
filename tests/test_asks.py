@@ -775,13 +775,19 @@ def test_a_gist_is_cut_from_any_text_and_the_cut_ends(intent):
     assert _words(out) <= MAX_WORDS and len(out) <= MAX_CHARS
 
 
-def test_reopening_a_delivered_row_waits_on_the_one_who_declares_it_done():
+def test_reopening_a_settled_request_goes_back_to_requested_and_waits_on_the_one_asked():
     row = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send it")
     move_ask(row, phase="promised", anchor=T0, by="ada-lovelace")
     move_ask(row, phase="delivered", anchor=T0, by="ada-lovelace")
     settle_ask(row, state="answered", anchor=T0)
     settle_ask(row, state="open", anchor=T0)
-    assert row["next"] == ask_view(row)["move"]
+    assert (row["phase"], row["next"]) == ("requested", "ada-lovelace") == (ask_view(row)["phase"], ask_view(row)["move"])
+
+
+def test_a_recheck_keeps_a_next_move_set_by_hand():
+    row = new_ask([], sender="me", to="ada-lovelace", ref=REF, at=T0, ask="Send it", next_move="grace-hopper")
+    settle_ask(row, state="open", anchor=T0)
+    assert row["next"] == "grace-hopper"
 
 
 def test_a_due_date_written_by_hand_counts_and_a_rejected_proposal_cannot_be_confirmed():
@@ -804,3 +810,24 @@ def test_a_round_goes_on_when_correspond_keeps_no_outbound_records(tmp_path, mon
     monkeypatch.setattr(asks_module, "read_correspond_sent", missing)
     got = tools.asks_from_sent(data_dir=str(tmp_path))
     assert got["ok"] is False and "outbound records" in got["error"]
+
+
+def test_a_sent_record_without_recipients_is_reported_and_a_failed_listing_is_an_error(tmp_path, monkeypatch):
+    from acquaint import asks as asks_module
+    from acquaint.store import Store
+
+    chat = {**SENT, "id": "d8", "recipients": []}
+    got = propose_from_sent(Store(tmp_path), resolve=lambda h: None, read=lambda since=None: [chat])
+    assert got["skipped"] == ["correspond:d8: no named recipients"]
+
+    class Tools:
+        @staticmethod
+        def drafts(**kw):
+            return {"ok": False, "summary": "the drafts store is unreadable"}
+
+    monkeypatch.setitem(__import__("sys").modules, "correspond.tools", Tools)
+    monkeypatch.setattr(__import__("correspond"), "tools", Tools, raising=False)
+    with pytest.raises(AcquaintError, match="unreadable"):
+        asks_module.read_correspond_sent()
+    out = tools.asks_from_sent(data_dir=str(tmp_path))
+    assert out["ok"] is False and "unreadable" in out["summary"]

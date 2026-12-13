@@ -1610,7 +1610,7 @@ def asks_from_sent(
             seen[handle] = keys[0] if len(keys) == 1 and found["platform"] else None
             if len(keys) > 1:
                 ambiguous.append(handle)
-            elif found.get("inactive"):
+            elif found.get("inactive") and seen[handle] is None:
                 retired.append(handle)
         return seen[handle]
 
@@ -1623,7 +1623,13 @@ def asks_from_sent(
     except (
         AcquaintError
     ) as error:  # no correspond, or one without outbound records: a round goes on
-        return {"ok": False, "error": str(error), "added": [], "written": False}
+        return {
+            "ok": False,
+            "error": str(error),
+            "summary": str(error),
+            "added": [],
+            "written": False,
+        }
     verb = "proposed" if write else "would propose"
     return {
         "ok": True,
@@ -1632,11 +1638,17 @@ def asks_from_sent(
         "retired": retired,
         "written": write,
         "summary": f"{verb} {len(got['added'])} awaited repl(ies) from {got['records']} sent record(s)"
-        + (f"; no one owns {', '.join(got['unresolved'])}" if got["unresolved"] else "")
-        + (
-            f" ({', '.join(ambiguous)} on several records; {', '.join(retired)} retired)"
-            if ambiguous or retired
-            else ""
+        + "".join(
+            f"; {label} {', '.join(handles)}"
+            for label, handles in (
+                (
+                    "no one owns",
+                    [h for h in got["unresolved"] if h not in ambiguous + retired],
+                ),
+                ("several records hold", ambiguous),
+                ("only a retired identity holds", retired),
+            )
+            if handles
         )
         + (f"; {len(got['skipped'])} skipped" if got["skipped"] else ""),
     }

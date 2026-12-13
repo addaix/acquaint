@@ -664,7 +664,8 @@ def settle_ask(
             entry["phase"] = row["phase"] = (
                 "promised" if row.get("kind") == "promise" else "requested"
             )
-        if state == "open" and not next_move:  # the next move follows the phase
+        if state == "open" and not next_move and row.get("state") != "open":
+            # reopened: the next move follows the phase (a re-check keeps a hand-set one)
             holder = whose_move({**row, "state": "open"})
     row["state"] = state
     row["next"] = holder
@@ -910,6 +911,10 @@ def read_correspond_sent(since: str | None = None) -> list[dict]:
             "this correspond keeps no outbound records yet (its draft verb, addaix/correspond#176): update correspond"
         )
     found = drafts(state="sent", expects_reply=True, since=since)
+    if found.get("ok") is False:
+        raise AcquaintError(
+            f"correspond could not list its sent records: {found.get('summary') or found.get('error')}"
+        )
     return list(found.get("drafts") or [])
 
 
@@ -983,12 +988,16 @@ def propose_from_sent(
     """
     records = (read or read_correspond_sent)(since=since)
     proposals, unresolved = asks_from_sent(records, resolve=resolve)
+    skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
+        f"{SENT_SOURCE}{r.get('id')}: no named recipients"
+        for r in records
+        if not r.get("recipients")
+    ]
     try:
         own = store.operator_key()
     except AcquaintError:
         own = None
     added: list[dict] = []
-    skipped: list[str] = []
     planned: dict[
         str, list[dict]
     ] = {}  # a dry run's rows: two handles of one person count once
