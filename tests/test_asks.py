@@ -1,6 +1,7 @@
 """The asks ledger and the statement register: rows, anchors, proposals, and the staleness lint."""
 
 import os
+from datetime import timezone
 
 import pytest
 
@@ -983,11 +984,21 @@ def test_a_request_in_a_shared_space_or_a_bad_item_opens_nothing(tmp_path):
     _person(tmp_path)
     data = str(tmp_path)
     shared = _item("Could you send the slides?", mid="m5")
-    shared["message"]["conversation"] = {"ref": "slack:T1/C1", "kind": "channel"}
+    shared["message"]["conversation"] = {"ref": "slack:T1/G1", "kind": "group"}
     out = tools.asks_from_inbound(json.dumps({"items": [shared, 1]}), data_dir=data)
     assert out["added"] == [] and out["skipped"] == ["item 1: not a message"]
     with pytest.raises(AcquaintError, match="list"):
         tools.asks_from_inbound(json.dumps({"items": "nope"}), data_dir=data)
+
+
+def test_a_request_in_a_channel_may_be_a_direct_message_so_it_is_listed_not_dropped(tmp_path):
+    import json
+
+    _person(tmp_path)
+    dm = _item("Could you send the slides?", mid="m6")
+    dm["message"]["conversation"] = {"ref": "slack:T1/D1", "kind": "channel"}  # correspond's kind for a Slack DM too
+    out = tools.asks_from_inbound(json.dumps([dm]), data_dir=str(tmp_path))
+    assert out["added"] == [] and len(out["skipped"]) == 1 and "direct message" in out["skipped"][0]
 
 
 def test_a_handle_without_a_correspond_address_is_built_from_its_channel(tmp_path):
@@ -1014,6 +1025,28 @@ def test_the_round_cannot_add_a_second_row_for_a_proposed_message(tmp_path):
     with pytest.raises(AcquaintError, match="already records"):
         tools.ask_add("ada-lovelace", "Send it again", sender="me", to="ada-lovelace", ref=REF, at=T0,
                       source="note:1", data_dir=data)  # fmt: skip
+
+
+def test_one_message_is_one_row_whatever_the_spelling_of_its_time_or_sender_and_in_either_order(tmp_path):
+    import json
+    from datetime import datetime
+
+    _person(tmp_path)
+    data = str(tmp_path)
+    tools.asks_from_inbound(json.dumps([_item("Could you send the slides?")]), write=True, data_dir=data)
+    as_utc = datetime.fromisoformat(T0.replace("Z", "+00:00")).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    for sender in ("people/ada-lovelace", "Ada-Lovelace", "Ada Lovelace"):
+        with pytest.raises(AcquaintError, match="ask-confirm"):
+            tools.ask_add("ada-lovelace", "Send the slides", sender=sender, to="me", ref="email:example/INBOX",
+                          at=as_utc, data_dir=data)  # fmt: skip
+    # the other order: the round's row first, then the inbound rule proposes nothing more
+    other = tmp_path / "other"
+    other.mkdir()
+    _person(other)
+    tools.ask_add("ada-lovelace", "Send the slides", sender="Ada Lovelace", to="me", ref="email:example/INBOX",
+                  at=as_utc, data_dir=str(other))  # fmt: skip
+    out = tools.asks_from_inbound(json.dumps([_item("Could you send the slides?")]), write=True, data_dir=str(other))
+    assert out["added"] == [], out
 
 
 def test_a_detector_that_finds_almost_nothing_cannot_write(tmp_path):

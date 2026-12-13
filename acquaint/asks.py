@@ -1113,7 +1113,10 @@ MIN_CASES = 30
 MIN_FOUND = 10
 #: Conversation kinds (correspond's ``ConversationRef.kind``) shared by many people: a request there is
 #: rarely to the operator, so it opens no row.
-SHARED_KINDS = frozenset({"channel", "group", "topic", "issue", "pull_request", "discussion", "repository"})
+SHARED_KINDS = frozenset({"group", "topic", "issue", "pull_request", "discussion", "repository"})
+#: Kinds that may be a shared space or a direct message (correspond calls a Slack or Discord DM a
+#: ``channel`` too): a request there opens no row, and is listed in ``skipped`` so it is seen.
+UNSURE_KINDS = frozenset({"channel"})
 
 _REQUEST_PATTERNS = re.compile(
     r"""(?ix)
@@ -1122,14 +1125,15 @@ _REQUEST_PATTERNS = re.compile(
     | \b(?:I\s+need\s+you\s+to|I'?d\s+like\s+you\s+to|would\s+you\s+mind|do\s+you\s+mind)\b
     | \bI'?d\s+appreciate\s+it\s+if\s+you\b
     | \b(?:pourriez|pourrais|pouvez|peux)[-\s](?:vous|tu)\b
-    | ^\s*merci\s+(?:de|d['’])\s*(?:(?:me|nous|lui|leur|les|le|la)\s+|m['’]|l['’])?(?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout)\b)\w+(?:er|ir|re)\b
+    | ^\s*merci\s+(?:de|d['’])\s*(?:bien\s+vouloir\s+)?(?:(?:me|te|nous|vous|lui|leur|les|le|la|en|y)\s+|[mtl]['’]|en\s+)*
+        (?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout|avoir|être|été|etre)\b)\w+(?:er|ir|re)\b
     | \bvous\s+serait-il\s+possible\b
     """
 )
 _NOT_A_REQUEST = re.compile(
     r"""(?ix)
     \bplease\s+(?:find|note|see|ignore|disregard|excuse|forgive|accept\s+my|don'?t\s+hesitate|feel\s+free
-        |do\s+not\s+reply|don'?t\s+reply|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
+        |do\s+not\s+reply(?!-all)|don'?t\s+reply(?!-all)|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
     | \b(?:asked|said|wrote|writes|asks)\s*:\s*
     | \bwill\s+we\b
     | \blet\s+me\s+know\s+if\s+you\s+have\s+any\s+questions\b
@@ -1145,7 +1149,7 @@ _AUTOMATED = re.compile(
     r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this)\b"
 )
 _QUESTION_ONLY = re.compile(r"(?i)^\s*(?:will|would|could|can)\s+you\b.*\?\s*$")
-_SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
+_SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n+")
 _WROTE = re.compile(
     r"(?im)^\s*(?:on\s.+\bwrote:|le\s.+\ba\s+écrit\s*:|-{2,}\s*(?:original message|message d['’]origine)"
     r"|(?:from|de)\s*:.*\n\s*(?:sent|envoyé|date)\s*:)"
@@ -1175,7 +1179,8 @@ def detect_request(text: str) -> str | None:
     True
     """
     own = _own_text(text)
-    if _AUTOMATED.search(own):
+    first = next((part for part in _SENTENCES.split(own) if part.strip()), "")
+    if _AUTOMATED.search(first):  # an absence notice says so in its first sentence
         return None
     for sentence in _SENTENCES.split(own):
         sentence = sentence.strip(" \t-*")
@@ -1282,6 +1287,10 @@ def asks_from_inbound(
         gist = detect(str(message.get("text") or ""))
         if not gist:
             continue
+        if kind in UNSURE_KINDS:  # a channel or a direct message: correspond does not say which
+            skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in a {kind} (a shared space or a "
+                           "direct message: not told apart), not proposed; add it with ask-add if it is yours")  # fmt: skip
+            continue
         channel = author.get("channel") or str(ref).split(":", 1)[0]
         handle = author.get("address")  # correspond's ``<channel>:<handle or id>``, the registry's form
         if not (isinstance(handle, str) and handle.startswith(f"{channel}:")):
@@ -1352,6 +1361,22 @@ def propose_from_inbound(
     }
 
 
+def _party_key(value: Any) -> str:
+    """A party as a row compares it: case folded, a folder prefix (``people/``) and separators dropped."""
+    text = str(value or "").strip().casefold().rsplit("/", 1)[-1]
+    return re.sub(r"[\s_.-]+", "-", text)
+
+
+def same_message(row: Mapping, ref: Any, at: Any, sender: Any) -> bool:
+    """Whether ``row`` was opened from the message at ``ref``, ``at`` (any offset), by ``sender`` (any spelling of the slug)."""
+    if str(row.get("ref") or "") != str(ref or "") or _party_key(row.get("from")) != _party_key(sender):
+        return False
+    try:
+        return _moment(row.get("at"), "at") == _moment(at, "at")
+    except AcquaintError:
+        return False
+
+
 def _open_proposals(
     store: Any, proposals: Sequence[tuple[str, dict]], *, skipped: list[str], write: bool
 ) -> list[dict]:
@@ -1368,7 +1393,11 @@ def _open_proposals(
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
-            if any(r.get("source") == fields["source"] for r in rows):
+            if any(
+                r.get("source") == fields["source"]
+                or (r.get("state") == "open" and same_message(r, fields["ref"], fields["at"], fields["sender"]))
+                for r in rows
+            ):  # this message has a row already, the round's own included
                 return rows, None
             made = new_ask(rows, **fields)
             return [*rows, made], made

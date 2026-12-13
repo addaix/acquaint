@@ -68,3 +68,15 @@ cases:
 - {text: "Can you call me back after lunch?", request: true}
 - {text: "Pouvez-vous confirmer votre présence à la réunion ?", request: true}
 - {text: "Would you mind checking the figures in table 2?", request: true}
+# held out by the round-2 review of #127 (written by the reviewer, not the patterns' author)
+- {text: "Merci d'avoir pris le temps de me répondre.", request: false}
+- {text: "Merci de m'avoir répondu si vite.", request: false}
+- {text: "Merci d'être venu hier soir.", request: false}
+- {text: "Merci de nous avoir reçus la semaine dernière.", request: false}
+- {text: "Merci de l'avoir fait aussi vite.", request: false}
+- {text: "Merci de bien vouloir signer le contrat.", request: true}
+- {text: "Merci de me le renvoyer avant vendredi.", request: true}
+- {text: "Merci de m'en informer dès que possible.", request: true}
+- {text: "Could you send the report? I will be out of the office next week.", request: true}
+- {text: "Please send the invoice. Do not reply to this address after Friday.", request: true}
+- {text: "Please do not reply-all; could you send it to me directly?", request: true}

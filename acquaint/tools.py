@@ -28,6 +28,7 @@ from typing import Any
 from acquaint import meta as _meta
 from acquaint import sync as _sync
 from acquaint.asks import (
+    same_message,
     ask_view,
     migrate_asks,
     move_ask,
@@ -1504,8 +1505,8 @@ def ask_add(
             # a proposal asks-from-inbound opened from this very message (one message may hold two asks,
             # so a row the round recorded itself never stops another)
             proposed_here = (row.get("proposed") and str(row.get("source") or "").startswith("correspond-in:")
-                             and row.get("state") == "open" and row.get("ref") == made["ref"]
-                             and row.get("at") == made["at"] and row.get("from") == made["from"])  # fmt: skip
+                             and row.get("state") == "open"
+                             and same_message(row, made["ref"], made["at"], made["from"]))  # fmt: skip
             if same_source or proposed_here:
                 raise AcquaintError(
                     f"{row.get('id')} already records this message's ask"
