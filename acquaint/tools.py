@@ -1841,8 +1841,9 @@ def refresh_due(
 def _link_state(link: Path, item: Path, *, kind: str) -> str:
     """``new``, ``current``, ``stale`` or ``exists`` (not ours: left alone, whatever it is).
 
-    Only a link to nothing whose target ends in ``acquaint/data/<kind>/<name>`` is ``stale``: an
-    earlier install of this package that has since moved or been removed. A live link elsewhere
+    Only a link to nothing whose target is ``<an acquaint>/data/<kind>/<name>`` (:func:`_our_tail`:
+    by the name ``acquaint``, or by a package folder still holding acquaint's files) is ``stale``:
+    an earlier install of this package that has since moved or been removed. A live link elsewhere
     (the user's own copy, another package's skill, a development checkout) is never touched.
     """
     if link.is_symlink():
@@ -1850,7 +1851,8 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
             if link.resolve(strict=True) == item.resolve():
                 return "current"
         except (FileNotFoundError, NotADirectoryError):  # dangling: nothing is there
-            return "stale" if _our_tail(link, kind) == item.name else "exists"
+            tail = _our_tail(link, kind)
+            return "stale" if tail and os.path.normcase(tail) == os.path.normcase(item.name) else "exists"
         except (
             OSError,
             RuntimeError,
@@ -1888,23 +1890,28 @@ def _target_state(link: Path) -> str:
     return "present"
 
 
-#: Modules an acquaint package holds beside its ``data`` folder: how a vendored copy is known
-#: whatever its package is named.
-_PACKAGE_MARKS = ("__init__.py", "tools.py", "store.py", "resources.py")
+#: Files an acquaint package holds: its modules beside ``data``, and its own skill (``data/skills/acquaint``),
+#: so a vendored copy is known whatever its package is named, and another package that merely has
+#: modules of the same names is not.
+_PACKAGE_MARKS = ("__init__.py", "tools.py", "store.py", "resources.py", "data/skills/acquaint/SKILL.md")
+
+
+def _is_acquaint_package(package: Path) -> bool:
+    """Whether ``package`` is an acquaint package folder, by its files (:data:`_PACKAGE_MARKS`)."""
+    try:
+        return all((package / mark).is_file() for mark in _PACKAGE_MARKS)
+    except OSError:
+        return False
 
 
 def _shipped_tree(folder: Path, kind: str) -> bool:
-    """Whether ``folder`` is ``<package>/data/<kind>`` of an acquaint: by the name ``acquaint``, or by the package's own modules (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""
+    """Whether ``folder`` is ``<package>/data/<kind>`` of an acquaint: by the name ``acquaint``, or by the package's own files (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""
     parts = [os.path.normcase(p) for p in folder.parts]
     if len(parts) < 3 or parts[-2:] != [os.path.normcase("data"), os.path.normcase(kind)]:
         return False
     if parts[-3] == os.path.normcase("acquaint"):
         return True
-    package = folder.parent.parent
-    try:
-        return all((package / mark).is_file() for mark in _PACKAGE_MARKS)
-    except OSError:
-        return False
+    return _is_acquaint_package(folder.parent.parent)
 
 
 def _our_tail(link: Path, kind: str) -> str | None:
@@ -1968,7 +1975,7 @@ def _mount_between(real: Path, host: Path, home: Path | None = None) -> Path | N
     removal. The cost, on the safe side: a host that is itself a mount loses that advice.
     """
     for folder in (real, *real.parents):
-        if folder == folder.parent or folder == home:  # every path of this user is under it
+        if folder == folder.parent or (folder == home and folder != host):  # every path of this user is under it
             return None
         if os.path.ismount(folder):
             return folder
@@ -1977,7 +1984,7 @@ def _mount_between(real: Path, host: Path, home: Path | None = None) -> Path | N
     return None
 
 
-def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
+def _exists_detail(link: Path, item: Path, *, kind: str, home: Path | None = None) -> str:
     """Why an ``exists`` row was left alone, so an old copy of ours can be told from the user's.
 
     Removal is suggested only for a link that resolves into another acquaint install, or a
@@ -1999,7 +2006,7 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
     mounted = _mount_between(
         Path(real),
         Path(os.path.realpath(link.parent.parent)),
-        Path(os.path.realpath(Path.home())),
+        home,
     )
     if mounted is not None:  # a mounted folder may be another checkout's data
         return f"in a mounted folder ({mounted}); left alone"
@@ -2078,19 +2085,27 @@ def _default_host() -> Path:
     ).expanduser()
 
 
-def _refuse_another_install(host: Path, base: Path) -> None:
-    """Refuse ``--write`` when the host's ``skills`` or ``agents`` folder is another acquaint's shipped data (a link to an older checkout, or ``--target`` pointing into one): the links would be made inside that install's tree."""
+def _inside_another_install(host: Path, base: Path) -> str | None:
+    """Why ``--write`` would add links inside another acquaint install (the host's ``skills`` or ``agents``
+    folder resolves into another package's tree: a link to an older checkout, or ``--target`` pointing
+    into one), else ``None``. This install's own tree (a developer's host linked to it) is fine."""
+    own = Path(os.path.realpath(base)).parent  # this package's folder
     for kind in ("skills", "agents"):
-        folder = host / kind
-        if not os.path.lexists(folder):
-            continue
-        real = Path(os.path.realpath(folder))
-        if _shipped_tree(real, kind) and real != Path(os.path.realpath(base / kind)):
-            raise AcquaintError(
-                f"{folder} is another acquaint install's own {kind} folder ({real}): --write would "
-                "add links inside it. Point the host's folder at a folder of its own (or at this "
-                "install), then run it again."
-            )
+        real = Path(os.path.realpath(host / kind))  # resolved as far as it exists
+        for folder in (real, *real.parents):
+            package = folder
+            if os.path.normcase(folder.name) == os.path.normcase("data"):
+                package = folder.parent
+            elif folder.parent.name and os.path.normcase(folder.parent.name) == os.path.normcase("data"):
+                package = folder.parent.parent
+            if package == own:
+                break  # this install: its own tree
+            if _is_acquaint_package(package) or _shipped_tree(folder, "skills") or _shipped_tree(folder, "agents"):
+                return (
+                    f"{host / kind} is inside another acquaint install ({package}): --write would add links "
+                    "there. Point the host's folder at a folder of its own (or at this install), then run it again."
+                )
+    return None
 
 
 def install_skills(*, target: str | None = None, write: bool = False) -> dict:
@@ -2123,8 +2138,13 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             "run install-skills from that install."
         )
     host = Path(str(target)).expanduser() if target else _default_host()
-    if write:
-        _refuse_another_install(host, base)
+    elsewhere = _inside_another_install(host, base)
+    if write and elsewhere:
+        raise AcquaintError(elsewhere)
+    try:  # the mount walk stops there; none when it cannot be told (no HOME, no passwd entry)
+        home: Path | None = Path(os.path.realpath(Path.home()))
+    except (RuntimeError, KeyError, OSError):
+        home = None
     actions = []
     shipped = set()
     for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
@@ -2139,7 +2159,7 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
                         raise OSError(f"{folder} is not a folder")
                 state = _link_state(link, item, kind=kind)
                 if state == "exists":
-                    detail = _exists_detail(link, item, kind=kind)
+                    detail = _exists_detail(link, item, kind=kind, home=home)
                 if write and state == "new":
                     link.parent.mkdir(parents=True, exist_ok=True)
                     link.symlink_to(item, target_is_directory=item.is_dir())
@@ -2182,6 +2202,8 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             f"warning: acquaint runs from a throwaway install ({base}); --write is refused "
             "here. Install it for good first: uv tool install acquaint"
         )
+    if elsewhere:
+        lines.append(f"warning: --write is refused here: {elsewhere}")
     failed = counts.get("error", 0)
     if not write and not failed:
         lines.append("nothing was changed; repeat with --write to link them")

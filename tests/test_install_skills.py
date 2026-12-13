@@ -505,3 +505,52 @@ def test_the_shipped_tree_is_matched_without_case_where_the_file_system_ignores_
     assert not _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
     monkeypatch.setattr(os.path, "normcase", str.lower)  # what Windows does
     assert _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
+
+
+# ------------------------------------------------------------------ review round 1 of #129
+
+
+def test_write_is_refused_anywhere_inside_another_install_and_the_dry_run_says_so(tmp_path):
+    from acquaint.store import AcquaintError
+
+    data = _other_checkout(tmp_path)
+    for target in (data / "skills", data.parent, data):  # its skills folder, its package, its data
+        dry = tools.install_skills(target=str(target))
+        assert "--write is refused here" in dry["text"], target
+        with pytest.raises(AcquaintError, match="inside another acquaint install"):
+            tools.install_skills(target=str(target), write=True)
+    assert not (data / "skills" / "skills").exists() and not (data.parent / "skills").exists()
+
+
+def test_a_host_linked_to_this_installs_own_folders_can_write(tmp_path):
+    base = Path(str(data_path("skills"))).parent
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(base / "skills", target_is_directory=True)
+    done = tools.install_skills(target=str(host), write=True)
+    assert done["ok"] and "refused" not in done["text"]
+    assert not any(p.is_symlink() for p in (base / "skills").iterdir())  # nothing written into itself
+
+
+def test_no_home_folder_is_no_crash(tmp_path, monkeypatch):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    copy = tmp_path / "host" / "skills" / skills[0]
+    copy.mkdir(parents=True)
+    (copy / "SKILL.md").write_bytes((shipped / skills[0] / "SKILL.md").read_bytes())
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "home", staticmethod(no_home))
+    assert tools.install_skills(target=str(tmp_path / "host"))["skills"]
+
+
+def test_a_package_with_the_same_module_names_is_not_acquaint(tmp_path):
+    from acquaint.tools import _is_acquaint_package
+
+    other = tmp_path / "otherpkg"
+    (other / "data" / "skills" / "their-skill").mkdir(parents=True)
+    for mark in ("__init__.py", "tools.py", "store.py", "resources.py"):
+        (other / mark).write_text("", encoding="utf-8")
+    assert not _is_acquaint_package(other)
