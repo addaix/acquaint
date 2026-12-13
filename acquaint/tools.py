@@ -1865,6 +1865,10 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
         return "exists"
 
 
+#: Windows' error for a link loop (``ERROR_CANT_RESOLVE_FILENAME``), which Python reports as EINVAL.
+_CANT_RESOLVE = 1921
+
+
 def _target_state(link: Path) -> str:
     """``present``, ``missing`` (a dangling link) or ``unreadable``, on every Python version.
 
@@ -1876,7 +1880,11 @@ def _target_state(link: Path) -> str:
     except (FileNotFoundError, NotADirectoryError, ValueError):
         return "missing"
     except OSError as error:  # a loop is broken for good; anything else may come back
-        return "missing" if error.errno == errno.ELOOP else "unreadable"
+        looping = (
+            error.errno == errno.ELOOP
+            or getattr(error, "winerror", None) == _CANT_RESOLVE
+        )
+        return "missing" if looping else "unreadable"
     return "present"
 
 

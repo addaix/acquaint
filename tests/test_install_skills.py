@@ -407,3 +407,16 @@ def test_a_copy_in_a_mounted_folder_is_never_advised_for_removal(tmp_path, monke
     monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == tmp_path)  # above the host: not ours to judge
     rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
     assert "identical" in rows[skills[0]]["detail"]
+
+
+def test_a_windows_link_loop_reads_as_missing_not_unreadable(tmp_path, monkeypatch):
+    here = tmp_path / "loop"
+    here.symlink_to(tmp_path)
+
+    def loop(path, *args, **kw):
+        error = OSError(22, "The name of the file cannot be resolved by the system", str(path))
+        error.winerror = 1921
+        raise error
+
+    monkeypatch.setattr(os, "stat", loop)
+    assert tools._target_state(here) == "missing"
