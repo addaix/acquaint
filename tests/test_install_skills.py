@@ -420,3 +420,88 @@ def test_a_windows_link_loop_reads_as_missing_not_unreadable(tmp_path, monkeypat
 
     monkeypatch.setattr(os, "stat", loop)
     assert tools._target_state(here) == "missing"
+
+
+# ------------------------------------------------------------------ the leftovers of #126 (#129)
+
+
+def _other_checkout(tmp_path, package="acquaint", *, marks=True):
+    import shutil
+
+    base = Path(str(data_path("skills"))).parent
+    data = tmp_path / "other" / package / "data"
+    shutil.copytree(base / "skills", data / "skills")
+    shutil.copytree(base / "agents", data / "agents")
+    if marks:
+        for mark in ("__init__.py", "tools.py", "store.py", "resources.py"):
+            (data.parent / mark).write_text("", encoding="utf-8")
+    return data
+
+
+def test_write_never_adds_links_inside_another_installs_folder(tmp_path):
+    from acquaint.store import AcquaintError
+
+    data = _other_checkout(tmp_path)
+    (data / "skills" / sorted(os.listdir(data / "skills"))[0]).rename(data / "skills" / "gone-for-the-test")
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(data / "skills", target_is_directory=True)
+    assert any(a["state"] == "new" for a in tools.install_skills(target=str(host))["skills"])  # a dry run says so
+    for target in (host, data):  # through a linked folder, or --target into the checkout itself
+        with pytest.raises(AcquaintError, match="another acquaint install"):
+            tools.install_skills(target=str(target), write=True)
+    assert not any(p.is_symlink() for p in (data / "skills").iterdir())
+
+
+def test_a_vendored_acquaint_under_another_name_is_known_by_its_modules(tmp_path, monkeypatch):
+    skills, _ = _shipped()
+    monkeypatch.setattr(os.path, "ismount", lambda p: False)  # wherever the test's temp folder is
+    for marks, expected in ((True, "left alone"), (False, "identical")):
+        data = _other_checkout(tmp_path / str(marks), "acq2", marks=marks)
+        host = tmp_path / str(marks) / "host"
+        host.mkdir()
+        (host / "skills").symlink_to(data / "skills", target_is_directory=True)
+        rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
+        assert expected in rows[skills[0]]["detail"], rows[skills[0]]
+
+
+def test_a_dotfiles_linked_host_keeps_its_advice_across_a_home_partition(tmp_path, monkeypatch):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    home = tmp_path / "home" / "ada"
+    copy = home / "dotfiles" / "claude" / "skills" / skills[0]
+    copy.mkdir(parents=True)
+    (copy / "SKILL.md").write_bytes((shipped / skills[0] / "SKILL.md").read_bytes())
+    host = home / ".claude"
+    host.mkdir()
+    (host / "skills").symlink_to(copy.parent, target_is_directory=True)
+    monkeypatch.setenv("HOME", str(home))
+    partition = tmp_path / "home"
+    real_ismount = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == partition or real_ismount(p))
+    rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
+    assert "identical" in rows[skills[0]]["detail"]
+
+
+def test_a_skills_folder_linked_to_a_mounted_volume_is_never_advised_for_removal(tmp_path, monkeypatch):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    volume = tmp_path / "volume"
+    copy = volume / "skills" / skills[0]
+    copy.mkdir(parents=True)
+    (copy / "SKILL.md").write_bytes((shipped / skills[0] / "SKILL.md").read_bytes())
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(volume / "skills", target_is_directory=True)
+    real_ismount = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: Path(p) == volume or real_ismount(p))
+    rows = {a["name"]: a for a in tools.install_skills(target=str(host))["skills"]}
+    assert "mounted folder" in rows[skills[0]]["detail"] and "remove" not in rows[skills[0]]["detail"]
+
+
+def test_the_shipped_tree_is_matched_without_case_where_the_file_system_ignores_it(monkeypatch):
+    from acquaint.tools import _shipped_tree
+
+    assert not _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")
+    monkeypatch.setattr(os.path, "normcase", str.lower)  # what Windows does
+    assert _shipped_tree(Path("/opt/Acquaint/Data/Skills"), "skills")

@@ -1888,13 +1888,34 @@ def _target_state(link: Path) -> str:
     return "present"
 
 
-def _our_tail(link: Path, kind: str) -> str | None:
-    """The item name when ``link`` points at ``.../acquaint/data/<kind>/<name>``, else None."""
+#: Modules an acquaint package holds beside its ``data`` folder: how a vendored copy is known
+#: whatever its package is named.
+_PACKAGE_MARKS = ("__init__.py", "tools.py", "store.py", "resources.py")
+
+
+def _shipped_tree(folder: Path, kind: str) -> bool:
+    """Whether ``folder`` is ``<package>/data/<kind>`` of an acquaint: by the name ``acquaint``, or by the package's own modules (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""
+    parts = [os.path.normcase(p) for p in folder.parts]
+    if len(parts) < 3 or parts[-2:] != [os.path.normcase("data"), os.path.normcase(kind)]:
+        return False
+    if parts[-3] == os.path.normcase("acquaint"):
+        return True
+    package = folder.parent.parent
     try:
-        parts = Path(os.readlink(link)).parts
+        return all((package / mark).is_file() for mark in _PACKAGE_MARKS)
+    except OSError:
+        return False
+
+
+def _our_tail(link: Path, kind: str) -> str | None:
+    """The item name when ``link`` points at ``<an acquaint>/data/<kind>/<name>``, else None (a dangling link is known by the name ``acquaint`` only: its contents are gone)."""
+    try:
+        target = Path(os.readlink(link))
     except OSError:
         return None
-    return parts[-1] if parts[-4:-1] == ("acquaint", "data", kind) else None
+    if not target.is_absolute():
+        target = link.parent / target
+    return target.name if _shipped_tree(target.parent, kind) else None
 
 
 def _same_file(a: Path, b: Path) -> bool:
@@ -1936,16 +1957,18 @@ def _same_tree(a: Path, b: Path) -> bool:
     return fa.keys() == fb.keys() and all(_same_file(fa[k], fb[k]) for k in fa)
 
 
-def _mount_between(real: Path, host: Path) -> Path | None:
+def _mount_between(real: Path, host: Path, home: Path | None = None) -> Path | None:
     """The first mount point from ``real`` (a row's real path) up to ``host`` (its real path), both
-    included; past a ``host`` that is not above it (a linked folder), up to just below the root.
+    included; past a ``host`` that is not above it (a linked folder), up to just below the user's
+    ``home`` (its real path: a ``/home`` partition, or ``/Users`` on macOS, holds every user's
+    files and says nothing about this one), else just below the root.
 
     A bind-mounted skill, a ``skills`` folder that is a volume, a host mounted from another
     checkout's data: each may be someone's source, so a row inside one is never advised for
     removal. The cost, on the safe side: a host that is itself a mount loses that advice.
     """
     for folder in (real, *real.parents):
-        if folder == folder.parent:  # the root: every path is under it
+        if folder == folder.parent or folder == home:  # every path of this user is under it
             return None
         if os.path.ismount(folder):
             return folder
@@ -1969,11 +1992,15 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
                 return f"links into an acquaint install this user cannot read ({os.readlink(link)}); left alone"
         return ""
     real = os.path.realpath(link)
-    if Path(real).parts[-4:-1] == ("acquaint", "data", kind):
+    if _shipped_tree(Path(real).parent, kind):
         # another install's or checkout's own data, reached through a linked folder: removing
         # it would delete that install's source
         return f"inside another acquaint install or checkout ({real}); left alone"
-    mounted = _mount_between(Path(real), Path(os.path.realpath(link.parent.parent)))
+    mounted = _mount_between(
+        Path(real),
+        Path(os.path.realpath(link.parent.parent)),
+        Path(os.path.realpath(Path.home())),
+    )
     if mounted is not None:  # a mounted folder may be another checkout's data
         return f"in a mounted folder ({mounted}); left alone"
     there = link / "SKILL.md" if kind == "skills" else link
@@ -2051,6 +2078,21 @@ def _default_host() -> Path:
     ).expanduser()
 
 
+def _refuse_another_install(host: Path, base: Path) -> None:
+    """Refuse ``--write`` when the host's ``skills`` or ``agents`` folder is another acquaint's shipped data (a link to an older checkout, or ``--target`` pointing into one): the links would be made inside that install's tree."""
+    for kind in ("skills", "agents"):
+        folder = host / kind
+        if not os.path.lexists(folder):
+            continue
+        real = Path(os.path.realpath(folder))
+        if _shipped_tree(real, kind) and real != Path(os.path.realpath(base / kind)):
+            raise AcquaintError(
+                f"{folder} is another acquaint install's own {kind} folder ({real}): --write would "
+                "add links inside it. Point the host's folder at a folder of its own (or at this "
+                "install), then run it again."
+            )
+
+
 def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     """Link the skills and agents acquaint ships into an agent host's folders.
 
@@ -2064,7 +2106,11 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer
     Mode or an administrator shell). Links follow the installed package, so run it again after
     ``uv tool upgrade`` moves it; from a throwaway install (``uvx``, ``pipx run``) ``write`` is
-    refused, since the links would die with the cache.
+    refused, since the links would die with the cache, and so it is when the host's ``skills``
+    or ``agents`` folder is another acquaint install's own (a link to an older checkout), since
+    the links would be made inside that install. A copy inside another install (known by its
+    package's modules, whatever its name) or in a mounted folder below the user's home is
+    never advised for removal.
     """
     if target is not None and not str(target).strip():
         raise AcquaintError("--target is empty; leave it out for the default host")
@@ -2077,6 +2123,8 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             "run install-skills from that install."
         )
     host = Path(str(target)).expanduser() if target else _default_host()
+    if write:
+        _refuse_another_install(host, base)
     actions = []
     shipped = set()
     for kind, pattern in (("skills", "*/SKILL.md"), ("agents", "*.md")):
