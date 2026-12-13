@@ -1852,7 +1852,11 @@ def _link_state(link: Path, item: Path, *, kind: str) -> str:
                 return "current"
         except (FileNotFoundError, NotADirectoryError):  # dangling: nothing is there
             tail = _our_tail(link, kind)
-            return "stale" if tail and os.path.normcase(tail) == os.path.normcase(item.name) else "exists"
+            return (
+                "stale"
+                if tail and os.path.normcase(tail) == os.path.normcase(item.name)
+                else "exists"
+            )
         except (
             OSError,
             RuntimeError,
@@ -1893,7 +1897,13 @@ def _target_state(link: Path) -> str:
 #: Files an acquaint package holds: its modules beside ``data``, and its own skill (``data/skills/acquaint``),
 #: so a vendored copy is known whatever its package is named, and another package that merely has
 #: modules of the same names is not.
-_PACKAGE_MARKS = ("__init__.py", "tools.py", "store.py", "resources.py", "data/skills/acquaint/SKILL.md")
+_PACKAGE_MARKS = (
+    "__init__.py",
+    "tools.py",
+    "store.py",
+    "resources.py",
+    "data/skills/acquaint/SKILL.md",
+)
 
 
 def _is_acquaint_package(package: Path) -> bool:
@@ -1975,7 +1985,9 @@ def _mount_between(real: Path, host: Path, home: Path | None = None) -> Path | N
     removal. The cost, on the safe side: a host that is itself a mount loses that advice.
     """
     for folder in (real, *real.parents):
-        if folder == folder.parent or (folder == home and folder != host):  # every path of this user is under it
+        if folder == folder.parent or (
+            folder == home and folder != host
+        ):  # every path of this user is under it
             return None
         if os.path.ismount(folder):
             return folder
@@ -2096,11 +2108,17 @@ def _inside_another_install(host: Path, base: Path) -> str | None:
             package = folder
             if os.path.normcase(folder.name) == os.path.normcase("data"):
                 package = folder.parent
-            elif folder.parent.name and os.path.normcase(folder.parent.name) == os.path.normcase("data"):
+            elif folder.parent.name and os.path.normcase(
+                folder.parent.name
+            ) == os.path.normcase("data"):
                 package = folder.parent.parent
             if package == own:
                 break  # this install: its own tree
-            if _is_acquaint_package(package) or _shipped_tree(folder, "skills") or _shipped_tree(folder, "agents"):
+            if (
+                _is_acquaint_package(package)
+                or _shipped_tree(folder, "skills")
+                or _shipped_tree(folder, "agents")
+            ):
                 return (
                     f"{host / kind} is inside another acquaint install ({package}): --write would add links "
                     "there. Point the host's folder at a folder of its own (or at this install), then run it again."
