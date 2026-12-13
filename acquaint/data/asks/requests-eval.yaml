@@ -1,0 +1,50 @@
+# The labelled evaluation set that gates request detection (acquaint.asks.propose_from_inbound).
+#
+# One case per message text a person sent the operator: `request: true` when it asks the
+# operator to do something or to answer, `false` otherwise. Fictional people and places only.
+# Before the detector writes rows, its precision on these cases must reach MIN_PRECISION:
+# a false row costs the operator a rejection, a missed one costs nothing it did not cost before.
+# An operator who wants another bar passes their own file (asks-from-inbound --cases-file).
+cases:
+- {text: "Could you send me the Q4 numbers by Friday?", request: true}
+- {text: "Can you review the draft before our call?", request: true}
+- {text: "Would you mind forwarding the contract to the team?", request: true}
+- {text: "Please send the signed form back when you can.", request: true}
+- {text: "Please confirm the date for the workshop.", request: true}
+- {text: "I need you to approve the budget line today.", request: true}
+- {text: "Hi Ada,\n\nCould you share the slides from Tuesday?\n\nThanks,\nGrace", request: true}
+- {text: "Will you be able to join the review on Monday?", request: true}
+- {text: "When can you get the invoice over to us?", request: true}
+- {text: "Could we move our meeting to Thursday?", request: true}
+- {text: "Pourriez-vous m'envoyer le devis avant vendredi ?", request: true}
+- {text: "Peux-tu relire le rapport ce soir ?", request: true}
+- {text: "Merci de me renvoyer le contrat signé.", request: true}
+- {text: "I'd appreciate it if you could check the figures.", request: true}
+- {text: "Can you let me know which option you prefer?", request: true}
+- {text: "Do you have the latest version of the plan? Could you send it over?", request: true}
+- {text: "Quick one: can you add Grace to the invite?", request: true}
+- {text: "Please review the attached proposal and tell me what you think.", request: true}
+- {text: "Thanks for the update, see you tomorrow.", request: false}
+- {text: "Please find attached the minutes of the meeting.", request: false}
+- {text: "Let me know if you have any questions.", request: false}
+- {text: "Please don't hesitate to reach out if anything is unclear.", request: false}
+- {text: "Can you believe how fast this year went?", request: false}
+- {text: "I sent the numbers yesterday.", request: false}
+- {text: "Great, that works for me.", request: false}
+- {text: "Thank you so much, this is perfect!", request: false}
+- {text: "Please note the office is closed on Monday.", request: false}
+- {text: "Feel free to share this with the team.", request: false}
+- {text: "We could meet next week if that suits.", request: false}
+- {text: "Merci pour votre retour, à bientôt.", request: false}
+- {text: "Ci-joint le compte rendu de la réunion.", request: false}
+- {text: "N'hésitez pas à me contacter si besoin.", request: false}
+- {text: "> Could you send me the numbers?\nDone, they are in the shared folder.", request: false}
+- {text: "On Tuesday, Ada wrote:\n> Can you review the draft?\n\nReviewed, all good.", request: false}
+- {text: "I asked Grace whether she could send the file.", request: false}
+- {text: "Happy new year to you and your family!", request: false}
+- {text: "The report is ready; I will send it on Friday.", request: false}
+- {text: "If you can't make it, no worries.", request: false}
+- {text: "Would you believe the train was late again?", request: false}
+- {text: "Please ignore my previous message.", request: false}
+- {text: "Thanks! I'll take a look and get back to you.", request: false}
+- {text: "Could you not have told me earlier? Anyway, it is done now.", request: false}

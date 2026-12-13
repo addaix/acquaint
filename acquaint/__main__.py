@@ -90,6 +90,7 @@ def main(argv=None):
     config = {
         "check": stdin,
         "style-lint": stdin,
+        "asks-from-inbound": stdin,
         "disclosure": disclosure,
         "brief": brief,
     }
