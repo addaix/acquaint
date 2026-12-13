@@ -227,7 +227,11 @@ After `write`, the rows it changed read `linked` or `repointed`.
 A link that cannot be made is an `error` on its row (on Windows, symlinks need Developer
 Mode or an administrator shell). Links follow the installed package, so run it again after
 `uv tool upgrade` moves it; from a throwaway install (`uvx`, `pipx run`) `write` is
-refused, since the links would die with the cache.
+refused, since the links would die with the cache, and so it is when the host’s `skills`
+or `agents` folder is another acquaint install’s own (a link to an older checkout), since
+the links would be made inside that install. A copy inside another install (known by its
+package’s modules, whatever its name) or in a mounted folder below the user’s home is
+never advised for removal.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

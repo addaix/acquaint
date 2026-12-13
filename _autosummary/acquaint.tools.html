@@ -574,7 +574,11 @@ After <code class="docutils literal notranslate"><span class="pre">write</span><
 A link that cannot be made is an <code class="docutils literal notranslate"><span class="pre">error</span></code> on its row (on Windows, symlinks need Developer
 Mode or an administrator shell). Links follow the installed package, so run it again after
 <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">tool</span> <span class="pre">upgrade</span></code> moves it; from a throwaway install (<code class="docutils literal notranslate"><span class="pre">uvx</span></code>, <code class="docutils literal notranslate"><span class="pre">pipx</span> <span class="pre">run</span></code>) <code class="docutils literal notranslate"><span class="pre">write</span></code> is
-refused, since the links would die with the cache.</p>
+refused, since the links would die with the cache, and so it is when the host’s <code class="docutils literal notranslate"><span class="pre">skills</span></code>
+or <code class="docutils literal notranslate"><span class="pre">agents</span></code> folder is another acquaint install’s own (a link to an older checkout), since
+the links would be made inside that install. A copy inside another install (known by its
+package’s modules, whatever its name) or in a mounted folder below the user’s home is
+never advised for removal.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -840,7 +844,7 @@ candidates and <code class="docutils literal notranslate"><span class="pre">ok:<
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6eb1e6b8"></script>
+      <script src="../_static/documentation_options.js?v=cac962a1"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

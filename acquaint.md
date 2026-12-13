@@ -1,4 +1,4 @@
-> built 2026-12-13 15:10 UTC from ea4aca1 (main) · acquaint 0.0.68. Details: build_info.json
+> built 2026-12-13 21:18 UTC from a85f68d (main) · acquaint 0.0.69. Details: build_info.json
 
 # index.html.md
 
@@ -121,7 +121,7 @@ Eight skills ship inside the package (`acquaint/data/skills/`) and install with 
 gh skill install thorwhalen/acquaint acquaint --agent claude-code
 ```
 
-`gh skill` needs a recent `gh`. Without it, `acquaint install-skills` links the skills and agents from the installed package into `~/.claude/` (`--target DIR` for another host; a dry run unless you pass `--write`, and it never replaces a folder of the same name). The links follow the package: run it again after `uv tool upgrade` moves it, and a dangling link whose target ends in `acquaint/data/<kind>/<name>` is taken for the old install and repointed (`stale`); any other link or folder of that name is left alone (`exists`, with a note when it is a copy of acquaint’s or a link into another acquaint install, which you remove to relink). A link to something acquaint no longer ships is reported as `orphan`, not removed. The default host is `$CLAUDE_CONFIG_DIR` when set. From a throwaway install (`uvx`, `pipx run`), `--write` is refused: the links would die with the cache. If you already have a user-level skill named `deslop`, skip acquaint’s or install it under another name: two skills with the same name at the same scope replace each other.
+`gh skill` needs a recent `gh`. Without it, `acquaint install-skills` links the skills and agents from the installed package into `~/.claude/` (`--target DIR` for another host; a dry run unless you pass `--write`, and it never replaces a folder of the same name). The links follow the package: run it again after `uv tool upgrade` moves it, and a dangling link into `<an acquaint>/data/<kind>/<name>` (by the name `acquaint`, or a package folder still holding acquaint’s files) is taken for the old install and repointed (`stale`); any other link or folder of that name is left alone (`exists`, with a note when it is a copy of acquaint’s or a link into another acquaint install, which you remove to relink). A link to something acquaint no longer ships is reported as `orphan`, not removed. The default host is `$CLAUDE_CONFIG_DIR` when set. From a throwaway install (`uvx`, `pipx run`), `--write` is refused: the links would die with the cache. It is refused too, and the dry run says so, when the host’s `skills` or `agents` folder resolves into another acquaint install (a link to an older checkout): the links would be made inside it. If you already have a user-level skill named `deslop`, skip acquaint’s or install it under another name: two skills with the same name at the same scope replace each other.
 
 ## MCP
 
@@ -3552,7 +3552,11 @@ After `write`, the rows it changed read `linked` or `repointed`.
 A link that cannot be made is an `error` on its row (on Windows, symlinks need Developer
 Mode or an administrator shell). Links follow the installed package, so run it again after
 `uv tool upgrade` moves it; from a throwaway install (`uvx`, `pipx run`) `write` is
-refused, since the links would die with the cache.
+refused, since the links would die with the cache, and so it is when the host’s `skills`
+or `agents` folder is another acquaint install’s own (a link to an older checkout), since
+the links would be made inside that install. A copy inside another install (known by its
+package’s modules, whatever its name) or in a mounted folder below the user’s home is
+never advised for removal.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3896,18 +3900,16 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-13 15:10 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/ea4aca134c43f3f73068cf99d5e2225e26ac6349"><code>ea4aca1</code></a> on branch <code>main</code>, for **acquaint 0.0.68** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 21:18 UTC** from commit <a href="https://github.com/addaix/acquaint/commit/a85f68df60fde2367f490e46c680daba8fda0b7c"><code>a85f68d</code></a> on branch <code>main</code>, for **acquaint 0.0.69** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.68) is behind the latest release on PyPI (0.0.69): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/acquaint/commit/ea4aca134c43f3f73068cf99d5e2225e26ac6349"><code>ea4aca134c43f3f73068cf99d5e2225e26ac6349</code></a> |
+| Commit              | <a href="https://github.com/addaix/acquaint/commit/a85f68df60fde2367f490e46c680daba8fda0b7c"><code>a85f68df60fde2367f490e46c680daba8fda0b7c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3918,9 +3920,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/acquaint</code>                                                               |
-| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/49125752935">49125752935</a>      |
+| Run          | <a href="https://github.com/addaix/acquaint/actions/runs/49164814188">49164814188</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ea4aca134c43f3f73068cf99d5e2225e26ac6349</code> (in the history of the built commit) |
+| Event commit | <code>a85f68df60fde2367f490e46c680daba8fda0b7c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3945,13 +3947,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/acquaint/0.0.69/">0.0.69</a>, newer than the documented version (0.0.68).
+Latest release: <a href="https://pypi.org/project/acquaint/0.0.69/">0.0.69</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout ea4aca134c43f3f73068cf99d5e2225e26ac6349
+git checkout a85f68df60fde2367f490e46c680daba8fda0b7c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
