@@ -357,6 +357,8 @@ def test_an_unreadable_subfolder_or_a_file_gone_mid_walk_makes_a_copy_differ(tmp
 
     monkeypatch.setattr(os, "lstat", lstat)
     assert not tools._same_tree(copy, shipped)
+    # a doubt, not a skipped name: the copy compared with itself is not called identical
+    assert not tools._same_tree(copy, copy)
 
 
 def test_an_orphan_link_this_user_cannot_read_is_left_alone_not_called_dangling(tmp_path, monkeypatch):
@@ -374,3 +376,16 @@ def test_an_orphan_link_this_user_cannot_read_is_left_alone_not_called_dangling(
     rows = {a["name"]: a for a in tools.install_skills(target=str(tmp_path))["skills"]}
     assert rows["retired-skill"]["state"] == "orphan"
     assert "cannot be read" in rows["retired-skill"]["detail"]
+
+
+def test_a_copy_reached_through_a_linked_home_still_gets_its_advice(tmp_path):
+    skills, _ = _shipped()
+    shipped = Path(str(data_path("skills")))
+    real_home = tmp_path / "data" / "home"
+    copy = real_home / "skills" / skills[0]
+    copy.mkdir(parents=True)
+    (copy / "SKILL.md").write_bytes((shipped / skills[0] / "SKILL.md").read_bytes())
+    (tmp_path / "home").symlink_to(real_home, target_is_directory=True)
+    rows = {a["name"]: a for a in tools.install_skills(target=str(tmp_path / "home"))["skills"]}
+    assert "left alone" not in rows[skills[0]]["detail"]
+    assert "a copy" in rows[skills[0]]["detail"]

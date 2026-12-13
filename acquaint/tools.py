@@ -1943,14 +1943,12 @@ def _exists_detail(link: Path, item: Path, *, kind: str) -> str:
                 return f"links into an acquaint install this user cannot read ({os.readlink(link)}); left alone"
         return ""
     real = os.path.realpath(link)
-    if real != os.path.abspath(link) or Path(real).parts[-4:-1] == (
-        "acquaint",
-        "data",
-        kind,
-    ):
-        # reached through a linked folder, or another install's own data: never advise removal,
-        # which would delete that install's or checkout's source
-        return f"inside another acquaint install or checkout, or a linked folder ({real}); left alone"
+    if Path(real).parts[-4:-1] == ("acquaint", "data", kind):
+        # another install's or checkout's own data, reached through a linked folder: removing
+        # it would delete that install's source
+        return f"inside another acquaint install or checkout ({real}); left alone"
+    if os.path.ismount(link.parent):  # a mounted folder may be another checkout's data
+        return f"in a mounted folder ({link.parent}); left alone"
     there = link / "SKILL.md" if kind == "skills" else link
     shipped = item / "SKILL.md" if kind == "skills" else item
     try:
