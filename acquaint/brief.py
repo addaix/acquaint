@@ -133,7 +133,9 @@ WITHHELD = "(withheld by the ceiling)"
 #: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
 #: Anything else with an ``@`` (``slack:@heron-bot``, an ``xmpp:`` address, a URL) is
 #: judged whole: there the part after the ``@`` can name the conversation.
-_EMAIL = re.compile(r"^(?:email:|mailto:)?([^@:/\s]+)@([^@/\s]+\.[^@/\s]+)$", re.IGNORECASE)
+_EMAIL = re.compile(
+    r"^(?:email:|mailto:)?([^@:/\s]+)@([^@/\s]+\.[^@/\s]+)$", re.IGNORECASE
+)
 
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
@@ -191,7 +193,11 @@ def _reach_within(
 
     def hidden(value: Any, key: str = "", mine: frozenset[str] = frozenset()) -> bool:
         leaves = _leaves(value)
-        if key == "address" and leaves and all(_same_address(leaf) in mine for leaf in leaves):
+        if (
+            key == "address"
+            and leaves
+            and all(_same_address(leaf) in mine for leaf in leaves)
+        ):
             # her own address: its part before the ``@`` (the domain is hers, #110 keeps it even at a hidden org)
             names = [m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves]
             return mentions(terms, *names) or not all(map(keep, leaves))
