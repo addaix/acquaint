@@ -2251,12 +2251,12 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2006">        <span class="k">return</span> <span class="kc">False</span>
 </span><span data-line="2007">
 </span><span data-line="2008">
-</span><span data-line="2009"><span class="k">def</span><span class="w"> </span><span class="nf">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="2010"><span class="w">    </span><span class="sd">"""Whether ``folder`` is ``&lt;package&gt;/data/&lt;kind&gt;`` of an acquaint: by the name ``acquaint``, or by the package's own files (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""</span>
+</span><span data-line="2009"><span class="k">def</span><span class="w"> </span><span class="nf">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">by_name</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="2010"><span class="w">    </span><span class="sd">"""Whether ``folder`` is ``&lt;package&gt;/data/&lt;kind&gt;`` of an acquaint: by the name ``acquaint`` (unless ``by_name`` is off), or by the package's own files (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""</span>
 </span><span data-line="2011">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">parts</span><span class="p">]</span>
 </span><span data-line="2012">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:]</span> <span class="o">!=</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"data"</span><span class="p">),</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">kind</span><span class="p">)]:</span>
 </span><span data-line="2013">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="2014">    <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"acquaint"</span><span class="p">):</span>
+</span><span data-line="2014">    <span class="k">if</span> <span class="n">by_name</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"acquaint"</span><span class="p">):</span>
 </span><span data-line="2015">        <span class="k">return</span> <span class="kc">True</span>
 </span><span data-line="2016">    <span class="k">return</span> <span class="n">_is_acquaint_package</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
 </span><span data-line="2017">
@@ -2429,249 +2429,265 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2184">
 </span><span data-line="2185"><span class="k">def</span><span class="w"> </span><span class="nf">_default_host</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 </span><span data-line="2186"><span class="w">    </span><span class="sd">"""The agent host: ``$CLAUDE_CONFIG_DIR`` when set (a second account), else ``~/.claude``."""</span>
-</span><span data-line="2187">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span>
-</span><span data-line="2188">        <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">"~/.claude"</span>
-</span><span data-line="2189">    <span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="2190">
-</span><span data-line="2191">
-</span><span data-line="2192"><span class="k">def</span><span class="w"> </span><span class="nf">_inside_another_install</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2193"><span class="w">    </span><span class="sd">"""Why ``--write`` would add links inside another acquaint install (the host's ``skills`` or ``agents``</span>
-</span><span data-line="2194"><span class="sd">    folder resolves into another package's tree: a link to an older checkout, or ``--target`` pointing</span>
-</span><span data-line="2195"><span class="sd">    into one), else ``None``. This install's own tree (a developer's host linked to it) is fine."""</span>
-</span><span data-line="2196">    <span class="n">own</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">base</span><span class="p">))</span><span class="o">.</span><span class="n">parent</span>  <span class="c1"># this package's folder</span>
-</span><span data-line="2197">    <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"skills"</span><span class="p">,</span> <span class="s2">"agents"</span><span class="p">):</span>
-</span><span data-line="2198">        <span class="n">real</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">))</span>  <span class="c1"># resolved as far as it exists</span>
-</span><span data-line="2199">        <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="o">*</span><span class="n">real</span><span class="o">.</span><span class="n">parents</span><span class="p">):</span>
-</span><span data-line="2200">            <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span>
-</span><span data-line="2201">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"data"</span><span class="p">):</span>
-</span><span data-line="2202">                <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span>
-</span><span data-line="2203">            <span class="k">elif</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span>
-</span><span data-line="2204">                <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="2205">            <span class="p">)</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"data"</span><span class="p">):</span>
-</span><span data-line="2206">                <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span>
-</span><span data-line="2207">            <span class="k">if</span> <span class="n">package</span> <span class="o">==</span> <span class="n">own</span><span class="p">:</span>
-</span><span data-line="2208">                <span class="k">break</span>  <span class="c1"># this install: its own tree</span>
-</span><span data-line="2209">            <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="2210">                <span class="n">_is_acquaint_package</span><span class="p">(</span><span class="n">package</span><span class="p">)</span>
-</span><span data-line="2211">                <span class="ow">or</span> <span class="n">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="s2">"skills"</span><span class="p">)</span>
-</span><span data-line="2212">                <span class="ow">or</span> <span class="n">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="s2">"agents"</span><span class="p">)</span>
-</span><span data-line="2213">            <span class="p">):</span>
-</span><span data-line="2214">                <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="2215">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">kind</span><span class="si">}</span><span class="s2"> is inside another acquaint install (</span><span class="si">{</span><span class="n">package</span><span class="si">}</span><span class="s2">): --write would add links "</span>
-</span><span data-line="2216">                    <span class="s2">"there. Point the host's folder at a folder of its own (or at this install), then run it again."</span>
-</span><span data-line="2217">                <span class="p">)</span>
-</span><span data-line="2218">    <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="2219">
-</span><span data-line="2220">
+</span><span data-line="2187">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2188">        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span>
+</span><span data-line="2189">            <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">"~/.claude"</span>
+</span><span data-line="2190">        <span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="2191">    <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># no home folder to expand ``~`` against</span>
+</span><span data-line="2192">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
+</span><span data-line="2193">            <span class="s2">"no home folder to find the agent host in: pass --target (or set CLAUDE_CONFIG_DIR)"</span>
+</span><span data-line="2194">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+</span><span data-line="2195">
+</span><span data-line="2196">
+</span><span data-line="2197"><span class="k">def</span><span class="w"> </span><span class="nf">_inside_another_install</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2198"><span class="w">    </span><span class="sd">"""Why ``--write`` would add links inside another acquaint install (the host's ``skills`` or ``agents``</span>
+</span><span data-line="2199"><span class="sd">    folder resolves into another package's tree: a link to an older checkout, or ``--target`` pointing</span>
+</span><span data-line="2200"><span class="sd">    into one), else ``None``. This install's own tree (a developer's host linked to it) is fine."""</span>
+</span><span data-line="2201">    <span class="n">own</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">base</span><span class="p">))</span><span class="o">.</span><span class="n">parent</span>  <span class="c1"># this package's folder</span>
+</span><span data-line="2202">    <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"skills"</span><span class="p">,</span> <span class="s2">"agents"</span><span class="p">):</span>
+</span><span data-line="2203">        <span class="n">real</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">))</span>  <span class="c1"># resolved as far as it exists</span>
+</span><span data-line="2204">        <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="o">*</span><span class="n">real</span><span class="o">.</span><span class="n">parents</span><span class="p">):</span>
+</span><span data-line="2205">            <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span>
+</span><span data-line="2206">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"data"</span><span class="p">):</span>
+</span><span data-line="2207">                <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span>
+</span><span data-line="2208">            <span class="k">elif</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span>
+</span><span data-line="2209">                <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="2210">            <span class="p">)</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="s2">"data"</span><span class="p">):</span>
+</span><span data-line="2211">                <span class="n">package</span> <span class="o">=</span> <span class="n">folder</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span>
+</span><span data-line="2212">            <span class="k">if</span> <span class="n">package</span> <span class="o">==</span> <span class="n">own</span><span class="p">:</span>
+</span><span data-line="2213">                <span class="k">break</span>  <span class="c1"># this install: its own tree</span>
+</span><span data-line="2214">            <span class="c1"># the name alone decides only for what is gone (a dangling link's contents); a folder</span>
+</span><span data-line="2215">            <span class="c1"># that exists must be an install by its files</span>
+</span><span data-line="2216">            <span class="n">by_name</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+</span><span data-line="2217">            <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="2218">                <span class="n">_is_acquaint_package</span><span class="p">(</span><span class="n">package</span><span class="p">)</span>
+</span><span data-line="2219">                <span class="ow">or</span> <span class="n">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="s2">"skills"</span><span class="p">,</span> <span class="n">by_name</span><span class="o">=</span><span class="n">by_name</span><span class="p">)</span>
+</span><span data-line="2220">                <span class="ow">or</span> <span class="n">_shipped_tree</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="s2">"agents"</span><span class="p">,</span> <span class="n">by_name</span><span class="o">=</span><span class="n">by_name</span><span class="p">)</span>
+</span><span data-line="2221">            <span class="p">):</span>
+</span><span data-line="2222">                <span class="k">if</span> <span class="p">(</span><span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span data-line="2223">                    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="2224">                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">kind</span><span class="si">}</span><span class="s2"> is a link that dangles into an acquaint install that is gone (</span><span class="si">{</span><span class="n">package</span><span class="si">}</span><span class="s2">): "</span>
+</span><span data-line="2225">                        <span class="s2">"remove the link (or point it at a folder of its own), then run it again."</span>
+</span><span data-line="2226">                    <span class="p">)</span>
+</span><span data-line="2227">                <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="2228">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">host</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">kind</span><span class="si">}</span><span class="s2"> is inside another acquaint install (</span><span class="si">{</span><span class="n">package</span><span class="si">}</span><span class="s2">): --write would add links "</span>
+</span><span data-line="2229">                    <span class="s2">"there. Point the host's folder at a folder of its own (or at this install), then run it again."</span>
+</span><span data-line="2230">                <span class="p">)</span>
+</span><span data-line="2231">    <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2232">
+</span><span data-line="2233">
 <div class="viewcode-block" id="install_skills">
 <a class="viewcode-back" href="../../_autosummary/acquaint.tools.html#acquaint.install_skills">[docs]</a>
-</span><span data-line="2221"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">write</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2222"><span class="w">    </span><span class="sd">"""Link the skills and agents acquaint ships into an agent host's folders.</span>
-</span><span data-line="2223">
-</span><span data-line="2224"><span class="sd">    The host is ``target``, else ``$CLAUDE_CONFIG_DIR``, else ``~/.claude``. Without ``write`` it</span>
-</span><span data-line="2225"><span class="sd">    only says what it would do. A link that already points at the shipped folder is</span>
-</span><span data-line="2226"><span class="sd">    ``current``; a dangling one into an older install of this package is ``stale`` and ``write``</span>
-</span><span data-line="2227"><span class="sd">    repoints it; anything else of that name (a folder, the user's own link) is left alone</span>
-</span><span data-line="2228"><span class="sd">    (``exists``, with a ``detail`` saying when it is a copy or a link into another acquaint).</span>
-</span><span data-line="2229"><span class="sd">    A link into acquaint for something it no longer ships is an ``orphan``: reported only.</span>
-</span><span data-line="2230"><span class="sd">    After ``write``, the rows it changed read ``linked`` or ``repointed``.</span>
-</span><span data-line="2231"><span class="sd">    A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer</span>
-</span><span data-line="2232"><span class="sd">    Mode or an administrator shell). Links follow the installed package, so run it again after</span>
-</span><span data-line="2233"><span class="sd">    ``uv tool upgrade`` moves it; from a throwaway install (``uvx``, ``pipx run``) ``write`` is</span>
-</span><span data-line="2234"><span class="sd">    refused, since the links would die with the cache, and so it is when the host's ``skills``</span>
-</span><span data-line="2235"><span class="sd">    or ``agents`` folder is another acquaint install's own (a link to an older checkout), since</span>
-</span><span data-line="2236"><span class="sd">    the links would be made inside that install. A copy inside another install (known by its</span>
-</span><span data-line="2237"><span class="sd">    package's modules, whatever its name) or in a mounted folder below the user's home is</span>
-</span><span data-line="2238"><span class="sd">    never advised for removal.</span>
-</span><span data-line="2239"><span class="sd">    """</span>
-</span><span data-line="2240">    <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="2241">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="s2">"--target is empty; leave it out for the default host"</span><span class="p">)</span>
-</span><span data-line="2242">    <span class="n">base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="p">(</span><span class="s2">"skills"</span><span class="p">)))</span><span class="o">.</span><span class="n">parent</span>
-</span><span data-line="2243">    <span class="n">ephemeral</span> <span class="o">=</span> <span class="n">_ephemeral</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
-</span><span data-line="2244">    <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">ephemeral</span><span class="p">:</span>
-</span><span data-line="2245">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
-</span><span data-line="2246">            <span class="sa">f</span><span class="s2">"acquaint runs from a throwaway install (</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">): links into it die when the "</span>
-</span><span data-line="2247">            <span class="s2">"cache is cleaned. Install it for good first (uv tool install acquaint), then "</span>
-</span><span data-line="2248">            <span class="s2">"run install-skills from that install."</span>
-</span><span data-line="2249">        <span class="p">)</span>
-</span><span data-line="2250">    <span class="n">host</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">target</span> <span class="k">else</span> <span class="n">_default_host</span><span class="p">()</span>
-</span><span data-line="2251">    <span class="n">elsewhere</span> <span class="o">=</span> <span class="n">_inside_another_install</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
-</span><span data-line="2252">    <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">elsewhere</span><span class="p">:</span>
-</span><span data-line="2253">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="n">elsewhere</span><span class="p">)</span>
-</span><span data-line="2254">    <span class="k">try</span><span class="p">:</span>  <span class="c1"># the mount walk stops there; none when it cannot be told (no HOME, no passwd entry)</span>
-</span><span data-line="2255">        <span class="n">home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()))</span>
-</span><span data-line="2256">    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
-</span><span data-line="2257">        <span class="n">home</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="2258">    <span class="n">actions</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="2259">    <span class="n">shipped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="2260">    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"skills"</span><span class="p">,</span> <span class="s2">"*/SKILL.md"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"agents"</span><span class="p">,</span> <span class="s2">"*.md"</span><span class="p">)):</span>
-</span><span data-line="2261">        <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">base</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">pattern</span><span class="p">)):</span>
-</span><span data-line="2262">            <span class="n">item</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"skills"</span> <span class="k">else</span> <span class="n">found</span>
-</span><span data-line="2263">            <span class="n">shipped</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">kind</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-</span><span data-line="2264">            <span class="n">link</span> <span class="o">=</span> <span class="n">host</span> <span class="o">/</span> <span class="n">kind</span> <span class="o">/</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="2265">            <span class="n">detail</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="2266">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2267">                <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">):</span>
-</span><span data-line="2268">                    <span class="k">if</span> <span class="n">folder</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span data-line="2269">                        <span class="k">raise</span> <span class="ne">OSError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not a folder"</span><span class="p">)</span>
-</span><span data-line="2270">                <span class="n">state</span> <span class="o">=</span> <span class="n">_link_state</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">)</span>
-</span><span data-line="2271">                <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"exists"</span><span class="p">:</span>
-</span><span data-line="2272">                    <span class="n">detail</span> <span class="o">=</span> <span class="n">_exists_detail</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="2273">                <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"new"</span><span class="p">:</span>
-</span><span data-line="2274">                    <span class="n">link</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="2275">                    <span class="n">link</span><span class="o">.</span><span class="n">symlink_to</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">target_is_directory</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
-</span><span data-line="2276">                    <span class="n">state</span> <span class="o">=</span> <span class="s2">"linked"</span>
-</span><span data-line="2277">                <span class="k">elif</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"stale"</span><span class="p">:</span>
-</span><span data-line="2278">                    <span class="n">fresh</span> <span class="o">=</span> <span class="n">link</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
-</span><span data-line="2279">                    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2280">                        <span class="n">fresh</span><span class="o">.</span><span class="n">symlink_to</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">target_is_directory</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
-</span><span data-line="2281">                        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
-</span><span data-line="2282">                            <span class="n">fresh</span><span class="p">,</span> <span class="n">link</span>
-</span><span data-line="2283">                        <span class="p">)</span>  <span class="c1"># atomic: an old link is never left missing</span>
-</span><span data-line="2284">                    <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="2285">                        <span class="n">fresh</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="2286">                    <span class="n">state</span> <span class="o">=</span> <span class="s2">"repointed"</span>
-</span><span data-line="2287">            <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
-</span><span data-line="2288">                <span class="n">state</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="2289">            <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"link"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="p">),</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">}</span>
-</span><span data-line="2290">            <span class="k">if</span> <span class="n">detail</span><span class="p">:</span>
-</span><span data-line="2291">                <span class="n">row</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">]</span> <span class="o">=</span> <span class="n">detail</span>
-</span><span data-line="2292">            <span class="n">actions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
-</span><span data-line="2293">    <span class="k">if</span> <span class="ow">not</span> <span class="n">actions</span><span class="p">:</span>
-</span><span data-line="2294">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no shipped skills or agents found under </span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="2295">    <span class="n">warnings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="2296">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2297">        <span class="n">actions</span> <span class="o">+=</span> <span class="n">_orphans</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">shipped</span><span class="p">)</span>
-</span><span data-line="2298">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a folder that can be written but not listed</span>
-</span><span data-line="2299">        <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning: could not look for orphans: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="2300">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="2301">    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">actions</span><span class="p">:</span>
-</span><span data-line="2302">        <span class="n">key</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="2303">        <span class="n">counts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span data-line="2304">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="2305">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'kind'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'state'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="2306">        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'detail'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2307">        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">actions</span>
-</span><span data-line="2308">    <span class="p">]</span>
-</span><span data-line="2309">    <span class="n">lines</span> <span class="o">+=</span> <span class="n">warnings</span>
-</span><span data-line="2310">    <span class="k">if</span> <span class="n">ephemeral</span><span class="p">:</span>
-</span><span data-line="2311">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="2312">            <span class="sa">f</span><span class="s2">"warning: acquaint runs from a throwaway install (</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">); --write is refused "</span>
-</span><span data-line="2313">            <span class="s2">"here. Install it for good first: uv tool install acquaint"</span>
-</span><span data-line="2314">        <span class="p">)</span>
-</span><span data-line="2315">    <span class="k">if</span> <span class="n">elsewhere</span><span class="p">:</span>
-</span><span data-line="2316">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning: --write is refused here: </span><span class="si">{</span><span class="n">elsewhere</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="2317">    <span class="n">failed</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="2318">    <span class="k">if</span> <span class="ow">not</span> <span class="n">write</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">failed</span><span class="p">:</span>
-</span><span data-line="2319">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"nothing was changed; repeat with --write to link them"</span><span class="p">)</span>
-</span><span data-line="2320">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="2321">        <span class="s2">"ok"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">failed</span><span class="p">,</span>
-</span><span data-line="2322">        <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">state</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
-</span><span data-line="2323">        <span class="o">+</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">write</span> <span class="k">else</span> <span class="s2">" (dry run)"</span><span class="p">),</span>
-</span><span data-line="2324">        <span class="s2">"dry_run"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">write</span><span class="p">,</span>
-</span><span data-line="2325">        <span class="s2">"target"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">host</span><span class="p">),</span>
-</span><span data-line="2326">        <span class="s2">"skills"</span><span class="p">:</span> <span class="n">actions</span><span class="p">,</span>
-</span><span data-line="2327">        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
-</span><span data-line="2328">    <span class="p">}</span></div>
+</span><span data-line="2234"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">write</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2235"><span class="w">    </span><span class="sd">"""Link the skills and agents acquaint ships into an agent host's folders.</span>
+</span><span data-line="2236">
+</span><span data-line="2237"><span class="sd">    The host is ``target``, else ``$CLAUDE_CONFIG_DIR``, else ``~/.claude``. Without ``write`` it</span>
+</span><span data-line="2238"><span class="sd">    only says what it would do. A link that already points at the shipped folder is</span>
+</span><span data-line="2239"><span class="sd">    ``current``; a dangling one into an older install of this package is ``stale`` and ``write``</span>
+</span><span data-line="2240"><span class="sd">    repoints it; anything else of that name (a folder, the user's own link) is left alone</span>
+</span><span data-line="2241"><span class="sd">    (``exists``, with a ``detail`` saying when it is a copy or a link into another acquaint).</span>
+</span><span data-line="2242"><span class="sd">    A link into acquaint for something it no longer ships is an ``orphan``: reported only.</span>
+</span><span data-line="2243"><span class="sd">    After ``write``, the rows it changed read ``linked`` or ``repointed``.</span>
+</span><span data-line="2244"><span class="sd">    A link that cannot be made is an ``error`` on its row (on Windows, symlinks need Developer</span>
+</span><span data-line="2245"><span class="sd">    Mode or an administrator shell). Links follow the installed package, so run it again after</span>
+</span><span data-line="2246"><span class="sd">    ``uv tool upgrade`` moves it; from a throwaway install (``uvx``, ``pipx run``) ``write`` is</span>
+</span><span data-line="2247"><span class="sd">    refused, since the links would die with the cache, and so it is when the host's ``skills``</span>
+</span><span data-line="2248"><span class="sd">    or ``agents`` folder is another acquaint install's own (a link to an older checkout), since</span>
+</span><span data-line="2249"><span class="sd">    the links would be made inside that install. A copy inside another install (known by its</span>
+</span><span data-line="2250"><span class="sd">    package's modules, whatever its name) or in a mounted folder below the user's home is</span>
+</span><span data-line="2251"><span class="sd">    never advised for removal.</span>
+</span><span data-line="2252"><span class="sd">    """</span>
+</span><span data-line="2253">    <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="2254">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="s2">"--target is empty; leave it out for the default host"</span><span class="p">)</span>
+</span><span data-line="2255">    <span class="n">base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="p">(</span><span class="s2">"skills"</span><span class="p">)))</span><span class="o">.</span><span class="n">parent</span>
+</span><span data-line="2256">    <span class="n">ephemeral</span> <span class="o">=</span> <span class="n">_ephemeral</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+</span><span data-line="2257">    <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">ephemeral</span><span class="p">:</span>
+</span><span data-line="2258">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
+</span><span data-line="2259">            <span class="sa">f</span><span class="s2">"acquaint runs from a throwaway install (</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">): links into it die when the "</span>
+</span><span data-line="2260">            <span class="s2">"cache is cleaned. Install it for good first (uv tool install acquaint), then "</span>
+</span><span data-line="2261">            <span class="s2">"run install-skills from that install."</span>
+</span><span data-line="2262">        <span class="p">)</span>
+</span><span data-line="2263">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2264">        <span class="n">host</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">))</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">target</span> <span class="k">else</span> <span class="n">_default_host</span><span class="p">()</span>
+</span><span data-line="2265">    <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a ``~`` in --target and no home folder to expand it</span>
+</span><span data-line="2266">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot expand --target </span><span class="si">{</span><span class="n">target</span><span class="si">!r}</span><span class="s2">: no home folder; give an absolute path"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+</span><span data-line="2267">    <span class="n">elsewhere</span> <span class="o">=</span> <span class="n">_inside_another_install</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">base</span><span class="p">)</span>
+</span><span data-line="2268">    <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">elsewhere</span><span class="p">:</span>
+</span><span data-line="2269">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="n">elsewhere</span><span class="p">)</span>
+</span><span data-line="2270">    <span class="k">try</span><span class="p">:</span>  <span class="c1"># the mount walk stops there; none when it cannot be told (no HOME, no passwd entry)</span>
+</span><span data-line="2271">        <span class="n">home</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()))</span>
+</span><span data-line="2272">    <span class="k">except</span> <span class="p">(</span><span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+</span><span data-line="2273">        <span class="n">home</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="2274">    <span class="n">actions</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2275">    <span class="n">shipped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="2276">    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">pattern</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"skills"</span><span class="p">,</span> <span class="s2">"*/SKILL.md"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"agents"</span><span class="p">,</span> <span class="s2">"*.md"</span><span class="p">)):</span>
+</span><span data-line="2277">        <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">base</span> <span class="o">/</span> <span class="n">kind</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="n">pattern</span><span class="p">)):</span>
+</span><span data-line="2278">            <span class="n">item</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"skills"</span> <span class="k">else</span> <span class="n">found</span>
+</span><span data-line="2279">            <span class="n">shipped</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">kind</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
+</span><span data-line="2280">            <span class="n">link</span> <span class="o">=</span> <span class="n">host</span> <span class="o">/</span> <span class="n">kind</span> <span class="o">/</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="2281">            <span class="n">detail</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="2282">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2283">                <span class="k">for</span> <span class="n">folder</span> <span class="ow">in</span> <span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">host</span> <span class="o">/</span> <span class="n">kind</span><span class="p">):</span>
+</span><span data-line="2284">                    <span class="k">if</span> <span class="n">folder</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span data-line="2285">                        <span class="k">raise</span> <span class="ne">OSError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2"> is not a folder"</span><span class="p">)</span>
+</span><span data-line="2286">                <span class="n">state</span> <span class="o">=</span> <span class="n">_link_state</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">)</span>
+</span><span data-line="2287">                <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"exists"</span><span class="p">:</span>
+</span><span data-line="2288">                    <span class="n">detail</span> <span class="o">=</span> <span class="n">_exists_detail</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span> <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="2289">                <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"new"</span><span class="p">:</span>
+</span><span data-line="2290">                    <span class="n">link</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="2291">                    <span class="n">link</span><span class="o">.</span><span class="n">symlink_to</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">target_is_directory</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
+</span><span data-line="2292">                    <span class="n">state</span> <span class="o">=</span> <span class="s2">"linked"</span>
+</span><span data-line="2293">                <span class="k">elif</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"stale"</span><span class="p">:</span>
+</span><span data-line="2294">                    <span class="n">fresh</span> <span class="o">=</span> <span class="n">link</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
+</span><span data-line="2295">                    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2296">                        <span class="n">fresh</span><span class="o">.</span><span class="n">symlink_to</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">target_is_directory</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
+</span><span data-line="2297">                        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+</span><span data-line="2298">                            <span class="n">fresh</span><span class="p">,</span> <span class="n">link</span>
+</span><span data-line="2299">                        <span class="p">)</span>  <span class="c1"># atomic: an old link is never left missing</span>
+</span><span data-line="2300">                    <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="2301">                        <span class="n">fresh</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="2302">                    <span class="n">state</span> <span class="o">=</span> <span class="s2">"repointed"</span>
+</span><span data-line="2303">            <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+</span><span data-line="2304">                <span class="n">state</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="2305">            <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"link"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="p">),</span> <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">}</span>
+</span><span data-line="2306">            <span class="k">if</span> <span class="n">detail</span><span class="p">:</span>
+</span><span data-line="2307">                <span class="n">row</span><span class="p">[</span><span class="s2">"detail"</span><span class="p">]</span> <span class="o">=</span> <span class="n">detail</span>
+</span><span data-line="2308">            <span class="n">actions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+</span><span data-line="2309">    <span class="k">if</span> <span class="ow">not</span> <span class="n">actions</span><span class="p">:</span>
+</span><span data-line="2310">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no shipped skills or agents found under </span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="2311">    <span class="n">warnings</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2312">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2313">        <span class="n">actions</span> <span class="o">+=</span> <span class="n">_orphans</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">shipped</span><span class="p">)</span>
+</span><span data-line="2314">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a folder that can be written but not listed</span>
+</span><span data-line="2315">        <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning: could not look for orphans: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="2316">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="2317">    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">actions</span><span class="p">:</span>
+</span><span data-line="2318">        <span class="n">key</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="2319">        <span class="n">counts</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="2320">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="2321">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'kind'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'state'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="2322">        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">a</span><span class="p">[</span><span class="s1">'detail'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2323">        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">actions</span>
+</span><span data-line="2324">    <span class="p">]</span>
+</span><span data-line="2325">    <span class="n">lines</span> <span class="o">+=</span> <span class="n">warnings</span>
+</span><span data-line="2326">    <span class="k">if</span> <span class="n">ephemeral</span><span class="p">:</span>
+</span><span data-line="2327">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="2328">            <span class="sa">f</span><span class="s2">"warning: acquaint runs from a throwaway install (</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">); --write is refused "</span>
+</span><span data-line="2329">            <span class="s2">"here. Install it for good first: uv tool install acquaint"</span>
+</span><span data-line="2330">        <span class="p">)</span>
+</span><span data-line="2331">    <span class="k">if</span> <span class="n">elsewhere</span><span class="p">:</span>
+</span><span data-line="2332">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"warning: --write is refused here: </span><span class="si">{</span><span class="n">elsewhere</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="2333">    <span class="n">failed</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="2334">    <span class="k">if</span> <span class="ow">not</span> <span class="n">write</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">failed</span><span class="p">:</span>
+</span><span data-line="2335">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"nothing was changed; repeat with --write to link them"</span><span class="p">)</span>
+</span><span data-line="2336">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="2337">        <span class="s2">"ok"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">failed</span><span class="p">,</span>
+</span><span data-line="2338">        <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">state</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+</span><span data-line="2339">        <span class="o">+</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">write</span> <span class="k">else</span> <span class="s2">" (dry run)"</span><span class="p">),</span>
+</span><span data-line="2340">        <span class="s2">"dry_run"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">write</span><span class="p">,</span>
+</span><span data-line="2341">        <span class="s2">"target"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">host</span><span class="p">),</span>
+</span><span data-line="2342">        <span class="s2">"skills"</span><span class="p">:</span> <span class="n">actions</span><span class="p">,</span>
+</span><span data-line="2343">        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
+</span><span data-line="2344">    <span class="p">}</span></div>
 
-</span><span data-line="2329">
-</span><span data-line="2330">
-</span><span data-line="2331"><span class="c1">#: Every tool, in the order surfaces list them.</span>
-</span><span data-line="2332"><span class="n">TOOLS</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="2333">    <span class="n">who</span><span class="p">,</span>
-</span><span data-line="2334">    <span class="n">resolve</span><span class="p">,</span>
-</span><span data-line="2335">    <span class="n">check</span><span class="p">,</span>
-</span><span data-line="2336">    <span class="n">fact</span><span class="p">,</span>
-</span><span data-line="2337">    <span class="n">reach</span><span class="p">,</span>
-</span><span data-line="2338">    <span class="n">brief</span><span class="p">,</span>
-</span><span data-line="2339">    <span class="n">remember</span><span class="p">,</span>
-</span><span data-line="2340">    <span class="n">lint</span><span class="p">,</span>
-</span><span data-line="2341">    <span class="n">new</span><span class="p">,</span>
-</span><span data-line="2342">    <span class="n">rename</span><span class="p">,</span>
-</span><span data-line="2343">    <span class="n">forget</span><span class="p">,</span>
-</span><span data-line="2344">    <span class="n">sync_init</span><span class="p">,</span>
-</span><span data-line="2345">    <span class="n">sync_push</span><span class="p">,</span>
-</span><span data-line="2346">    <span class="n">sync_pull</span><span class="p">,</span>
-</span><span data-line="2347">    <span class="n">sync_status</span><span class="p">,</span>
-</span><span data-line="2348">    <span class="n">style_lint</span><span class="p">,</span>
-</span><span data-line="2349">    <span class="n">disclosure</span><span class="p">,</span>
-</span><span data-line="2350">    <span class="n">review</span><span class="p">,</span>
-</span><span data-line="2351">    <span class="n">todo_preflight</span><span class="p">,</span>
-</span><span data-line="2352">    <span class="n">digest</span><span class="p">,</span>
-</span><span data-line="2353">    <span class="n">digest_new</span><span class="p">,</span>
-</span><span data-line="2354">    <span class="n">digest_append</span><span class="p">,</span>
-</span><span data-line="2355">    <span class="n">digest_mark</span><span class="p">,</span>
-</span><span data-line="2356">    <span class="n">digest_sweep</span><span class="p">,</span>
-</span><span data-line="2357">    <span class="n">refresh_due</span><span class="p">,</span>
-</span><span data-line="2358">    <span class="n">asks</span><span class="p">,</span>
-</span><span data-line="2359">    <span class="n">ask_add</span><span class="p">,</span>
-</span><span data-line="2360">    <span class="n">asset_add</span><span class="p">,</span>
-</span><span data-line="2361">    <span class="n">asset_get</span><span class="p">,</span>
-</span><span data-line="2362">    <span class="n">asset_ls</span><span class="p">,</span>
-</span><span data-line="2363">    <span class="n">asset_gc</span><span class="p">,</span>
-</span><span data-line="2364">    <span class="n">ask_settle</span><span class="p">,</span>
-</span><span data-line="2365">    <span class="n">ask_move</span><span class="p">,</span>
-</span><span data-line="2366">    <span class="n">ask_confirm</span><span class="p">,</span>
-</span><span data-line="2367">    <span class="n">ask_migrate</span><span class="p">,</span>
-</span><span data-line="2368">    <span class="n">asks_from_sent</span><span class="p">,</span>
-</span><span data-line="2369">    <span class="n">asks_from_inbound</span><span class="p">,</span>
-</span><span data-line="2370">    <span class="n">said</span><span class="p">,</span>
-</span><span data-line="2371">    <span class="n">said_add</span><span class="p">,</span>
-</span><span data-line="2372">    <span class="n">said_correct</span><span class="p">,</span>
-</span><span data-line="2373">    <span class="n">pack</span><span class="p">,</span>
-</span><span data-line="2374">    <span class="n">install_skills</span><span class="p">,</span>
-</span><span data-line="2375"><span class="p">]</span>
-</span><span data-line="2376">
-</span><span data-line="2377"><span class="c1">#: What each tool changes, for surfaces that must decide what to expose or confirm.</span>
-</span><span data-line="2378"><span class="c1">#: ``read`` changes nothing and stays local; ``append`` adds to a log; ``create`` adds a</span>
-</span><span data-line="2379"><span class="c1">#: record; ``rewrite`` changes existing records; ``destructive`` removes data;</span>
-</span><span data-line="2380"><span class="c1">#: ``external-read`` queries a remote service; ``external`` acts on one; ``host`` changes the</span>
-</span><span data-line="2381"><span class="c1">#: agent host's own folders (``~/.claude``), never the record store.</span>
-</span><span data-line="2382"><span class="n">SIDE_EFFECTS</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="2383">    <span class="s2">"who"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2384">    <span class="s2">"resolve"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2385">    <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2386">    <span class="s2">"reach"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2387">    <span class="s2">"brief"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2388">    <span class="s2">"lint"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2389">    <span class="s2">"style_lint"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2390">    <span class="s2">"disclosure"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2391">    <span class="s2">"review"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2392">    <span class="s2">"remember"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
-</span><span data-line="2393">    <span class="s2">"new"</span><span class="p">:</span> <span class="s2">"create"</span><span class="p">,</span>
-</span><span data-line="2394">    <span class="s2">"rename"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2395">    <span class="s2">"sync_pull"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2396">    <span class="s2">"forget"</span><span class="p">:</span> <span class="s2">"destructive"</span><span class="p">,</span>
-</span><span data-line="2397">    <span class="s2">"sync_status"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
-</span><span data-line="2398">    <span class="s2">"sync_init"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
-</span><span data-line="2399">    <span class="s2">"sync_push"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
-</span><span data-line="2400">    <span class="s2">"todo_preflight"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
-</span><span data-line="2401">    <span class="s2">"digest"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2402">    <span class="s2">"digest_new"</span><span class="p">:</span> <span class="s2">"create"</span><span class="p">,</span>
-</span><span data-line="2403">    <span class="s2">"digest_append"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2404">    <span class="s2">"digest_mark"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2405">    <span class="s2">"digest_sweep"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2406">    <span class="s2">"refresh_due"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2407">    <span class="s2">"install_skills"</span><span class="p">:</span> <span class="s2">"host"</span><span class="p">,</span>
-</span><span data-line="2408">    <span class="s2">"asks"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2409">    <span class="s2">"ask_add"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
-</span><span data-line="2410">    <span class="c1"># bytes cross the data root (a local file in, a local file out): CLI only, not offered to an MCP client</span>
-</span><span data-line="2411">    <span class="s2">"asset_add"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
-</span><span data-line="2412">    <span class="s2">"asset_get"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
-</span><span data-line="2413">    <span class="s2">"asset_ls"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2414">    <span class="s2">"asset_gc"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>  <span class="c1"># deletes bytes outside the data root: CLI only</span>
-</span><span data-line="2415">    <span class="s2">"ask_settle"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2416">    <span class="s2">"ask_confirm"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2417">    <span class="s2">"ask_move"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2418">    <span class="s2">"ask_migrate"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2419">    <span class="s2">"asks_from_sent"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># reads correspond's local records, proposes rows</span>
-</span><span data-line="2420">    <span class="s2">"asks_from_inbound"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># reads messages on stdin, proposes rows</span>
-</span><span data-line="2421">    <span class="s2">"said"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="2422">    <span class="s2">"said_add"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
-</span><span data-line="2423">    <span class="s2">"said_correct"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
-</span><span data-line="2424">    <span class="s2">"pack"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
-</span><span data-line="2425">    <span class="s2">"fact"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># an amber or red read adds a line (never the value) to the read log</span>
-</span><span data-line="2426"><span class="p">}</span>
+</span><span data-line="2345">
+</span><span data-line="2346">
+</span><span data-line="2347"><span class="c1">#: Every tool, in the order surfaces list them.</span>
+</span><span data-line="2348"><span class="n">TOOLS</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="2349">    <span class="n">who</span><span class="p">,</span>
+</span><span data-line="2350">    <span class="n">resolve</span><span class="p">,</span>
+</span><span data-line="2351">    <span class="n">check</span><span class="p">,</span>
+</span><span data-line="2352">    <span class="n">fact</span><span class="p">,</span>
+</span><span data-line="2353">    <span class="n">reach</span><span class="p">,</span>
+</span><span data-line="2354">    <span class="n">brief</span><span class="p">,</span>
+</span><span data-line="2355">    <span class="n">remember</span><span class="p">,</span>
+</span><span data-line="2356">    <span class="n">lint</span><span class="p">,</span>
+</span><span data-line="2357">    <span class="n">new</span><span class="p">,</span>
+</span><span data-line="2358">    <span class="n">rename</span><span class="p">,</span>
+</span><span data-line="2359">    <span class="n">forget</span><span class="p">,</span>
+</span><span data-line="2360">    <span class="n">sync_init</span><span class="p">,</span>
+</span><span data-line="2361">    <span class="n">sync_push</span><span class="p">,</span>
+</span><span data-line="2362">    <span class="n">sync_pull</span><span class="p">,</span>
+</span><span data-line="2363">    <span class="n">sync_status</span><span class="p">,</span>
+</span><span data-line="2364">    <span class="n">style_lint</span><span class="p">,</span>
+</span><span data-line="2365">    <span class="n">disclosure</span><span class="p">,</span>
+</span><span data-line="2366">    <span class="n">review</span><span class="p">,</span>
+</span><span data-line="2367">    <span class="n">todo_preflight</span><span class="p">,</span>
+</span><span data-line="2368">    <span class="n">digest</span><span class="p">,</span>
+</span><span data-line="2369">    <span class="n">digest_new</span><span class="p">,</span>
+</span><span data-line="2370">    <span class="n">digest_append</span><span class="p">,</span>
+</span><span data-line="2371">    <span class="n">digest_mark</span><span class="p">,</span>
+</span><span data-line="2372">    <span class="n">digest_sweep</span><span class="p">,</span>
+</span><span data-line="2373">    <span class="n">refresh_due</span><span class="p">,</span>
+</span><span data-line="2374">    <span class="n">asks</span><span class="p">,</span>
+</span><span data-line="2375">    <span class="n">ask_add</span><span class="p">,</span>
+</span><span data-line="2376">    <span class="n">asset_add</span><span class="p">,</span>
+</span><span data-line="2377">    <span class="n">asset_get</span><span class="p">,</span>
+</span><span data-line="2378">    <span class="n">asset_ls</span><span class="p">,</span>
+</span><span data-line="2379">    <span class="n">asset_gc</span><span class="p">,</span>
+</span><span data-line="2380">    <span class="n">ask_settle</span><span class="p">,</span>
+</span><span data-line="2381">    <span class="n">ask_move</span><span class="p">,</span>
+</span><span data-line="2382">    <span class="n">ask_confirm</span><span class="p">,</span>
+</span><span data-line="2383">    <span class="n">ask_migrate</span><span class="p">,</span>
+</span><span data-line="2384">    <span class="n">asks_from_sent</span><span class="p">,</span>
+</span><span data-line="2385">    <span class="n">asks_from_inbound</span><span class="p">,</span>
+</span><span data-line="2386">    <span class="n">said</span><span class="p">,</span>
+</span><span data-line="2387">    <span class="n">said_add</span><span class="p">,</span>
+</span><span data-line="2388">    <span class="n">said_correct</span><span class="p">,</span>
+</span><span data-line="2389">    <span class="n">pack</span><span class="p">,</span>
+</span><span data-line="2390">    <span class="n">install_skills</span><span class="p">,</span>
+</span><span data-line="2391"><span class="p">]</span>
+</span><span data-line="2392">
+</span><span data-line="2393"><span class="c1">#: What each tool changes, for surfaces that must decide what to expose or confirm.</span>
+</span><span data-line="2394"><span class="c1">#: ``read`` changes nothing and stays local; ``append`` adds to a log; ``create`` adds a</span>
+</span><span data-line="2395"><span class="c1">#: record; ``rewrite`` changes existing records; ``destructive`` removes data;</span>
+</span><span data-line="2396"><span class="c1">#: ``external-read`` queries a remote service; ``external`` acts on one; ``host`` changes the</span>
+</span><span data-line="2397"><span class="c1">#: agent host's own folders (``~/.claude``), never the record store.</span>
+</span><span data-line="2398"><span class="n">SIDE_EFFECTS</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="2399">    <span class="s2">"who"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2400">    <span class="s2">"resolve"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2401">    <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2402">    <span class="s2">"reach"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2403">    <span class="s2">"brief"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2404">    <span class="s2">"lint"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2405">    <span class="s2">"style_lint"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2406">    <span class="s2">"disclosure"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2407">    <span class="s2">"review"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2408">    <span class="s2">"remember"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
+</span><span data-line="2409">    <span class="s2">"new"</span><span class="p">:</span> <span class="s2">"create"</span><span class="p">,</span>
+</span><span data-line="2410">    <span class="s2">"rename"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2411">    <span class="s2">"sync_pull"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2412">    <span class="s2">"forget"</span><span class="p">:</span> <span class="s2">"destructive"</span><span class="p">,</span>
+</span><span data-line="2413">    <span class="s2">"sync_status"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
+</span><span data-line="2414">    <span class="s2">"sync_init"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+</span><span data-line="2415">    <span class="s2">"sync_push"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+</span><span data-line="2416">    <span class="s2">"todo_preflight"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
+</span><span data-line="2417">    <span class="s2">"digest"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2418">    <span class="s2">"digest_new"</span><span class="p">:</span> <span class="s2">"create"</span><span class="p">,</span>
+</span><span data-line="2419">    <span class="s2">"digest_append"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2420">    <span class="s2">"digest_mark"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2421">    <span class="s2">"digest_sweep"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2422">    <span class="s2">"refresh_due"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2423">    <span class="s2">"install_skills"</span><span class="p">:</span> <span class="s2">"host"</span><span class="p">,</span>
+</span><span data-line="2424">    <span class="s2">"asks"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2425">    <span class="s2">"ask_add"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
+</span><span data-line="2426">    <span class="c1"># bytes cross the data root (a local file in, a local file out): CLI only, not offered to an MCP client</span>
+</span><span data-line="2427">    <span class="s2">"asset_add"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+</span><span data-line="2428">    <span class="s2">"asset_get"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+</span><span data-line="2429">    <span class="s2">"asset_ls"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2430">    <span class="s2">"asset_gc"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>  <span class="c1"># deletes bytes outside the data root: CLI only</span>
+</span><span data-line="2431">    <span class="s2">"ask_settle"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2432">    <span class="s2">"ask_confirm"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2433">    <span class="s2">"ask_move"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2434">    <span class="s2">"ask_migrate"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2435">    <span class="s2">"asks_from_sent"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># reads correspond's local records, proposes rows</span>
+</span><span data-line="2436">    <span class="s2">"asks_from_inbound"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># reads messages on stdin, proposes rows</span>
+</span><span data-line="2437">    <span class="s2">"said"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="2438">    <span class="s2">"said_add"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>
+</span><span data-line="2439">    <span class="s2">"said_correct"</span><span class="p">:</span> <span class="s2">"rewrite"</span><span class="p">,</span>
+</span><span data-line="2440">    <span class="s2">"pack"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
+</span><span data-line="2441">    <span class="s2">"fact"</span><span class="p">:</span> <span class="s2">"append"</span><span class="p">,</span>  <span class="c1"># an amber or red read adds a line (never the value) to the read log</span>
+</span><span data-line="2442"><span class="p">}</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -2699,7 +2715,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=ba6d0b80"></script>
+      <script src="../../_static/documentation_options.js?v=1e158f99"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
