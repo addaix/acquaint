@@ -123,9 +123,11 @@ def _visible(text: str) -> str:
 #: whole: a drafter may echo a conversation's name (``slack:#heron-launch``), and a public
 #: message does not go there anyway. An email address is judged by its part before the ``@``
 #: and by its domain (a relay at ``team@<hidden-project>.org`` names the record; decided on
-#: #121): the person's own address is judged by its part before the ``@``, an address at their
-#: own hidden org being still theirs. Their own addresses are checked against the
-#: do-not-identify terms too (a handle of theirs that names another hidden record is not shown).
+#: #121): the person's own address (one of their active identities, compared without case or
+#: ``mailto:``) is judged by its part before the ``@``, so an address at a hidden domain that
+#: their identity record says is theirs is still theirs (#110, pinned by a test). Their own
+#: addresses are checked against the do-not-identify terms too (a handle of theirs that names
+#: another hidden record is not shown).
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
 WITHHELD = "(withheld by the ceiling)"
 #: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
@@ -152,6 +154,12 @@ def _platform(name: Any) -> str:
     """A channel or identity platform, compared: ``mailto`` is ``email``."""
     name = str(name or "").strip().lower()
     return "email" if name == "mailto" else name
+
+
+def _same_address(text: str) -> str:
+    """An address as compared with the person's own: case folded, and ``mailto:`` read as ``email:``."""
+    text = text.strip().casefold()
+    return "email:" + text[len("mailto:") :] if text.startswith("mailto:") else text
 
 
 def _address_parts(leaf: str) -> tuple[str, ...]:
@@ -183,7 +191,8 @@ def _reach_within(
 
     def hidden(value: Any, key: str = "", mine: frozenset[str] = frozenset()) -> bool:
         leaves = _leaves(value)
-        if key == "address" and leaves and all(leaf in mine for leaf in leaves):
+        if key == "address" and leaves and all(_same_address(leaf) in mine for leaf in leaves):
+            # her own address: its part before the ``@`` (the domain is hers, #110 keeps it even at a hidden org)
             names = [m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves]
             return mentions(terms, *names) or not all(map(keep, leaves))
         if key == "source":
@@ -196,7 +205,7 @@ def _reach_within(
     for channel in channels:
         platform = _platform(channel.get("channel"))
         mine = frozenset(
-            form
+            _same_address(form)
             for p, v in own
             for form in ((f"{p}:{v}", v) if _platform(p) == platform else (f"{p}:{v}",))
         )

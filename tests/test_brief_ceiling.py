@@ -401,3 +401,16 @@ def test_the_fallback_addresses_list_an_active_identity_before_a_relay(store, pu
     ]})
     rows = reach_channels(store, ADA)["channels"]
     assert [r["address"] for r in rows] == ["slack:ada", "slack:#general"]
+
+
+def test_her_own_address_is_recognised_without_case_or_a_mailto_prefix(store, put):
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "email", "value": "Ada.L@Example.org", "source": "operator"},
+    ]})
+    for written in ("ada.l@example.org", "mailto:ADA.L@example.org"):
+        store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+            {"when": {}, "do": {"channel": "email", "address": written}, "source": "operator"},
+        ]})
+        public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+        assert [ch["address"] for ch in public["reach"]] == [written], written
