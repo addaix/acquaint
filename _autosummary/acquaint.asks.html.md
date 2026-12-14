@@ -207,8 +207,10 @@ A message whose text `detect` finds a request in becomes a proposed `request` ro
 from its author, waiting on the operator, anchored at the message, its `source` the
 message (`correspond-in:<conversation ref>#<message id>`). The row’s `ask` is a
 gist that holds none of the sender’s words (the message stays where it is, named by
-`source`), and messages in a shared space (`SHARED_KINDS`: an issue, a workspace; a request in a channel, a chat or a thread is listed in `skipped`)
-open none. The author’s handle (correspond’s `address`, `<channel>:<handle or id>`)
+`source`), and messages in a shared space (`SHARED_KINDS`: an issue, a workspace;
+a conversation correspond says is `audience: group`) open none. A request in a
+channel, a chat or a thread correspond does not say is `audience: one` is listed in
+`skipped`. The author’s handle (correspond’s `address`, `<channel>:<handle or id>`)
 is linked to a person by `resolve`; one nobody owns
 is returned in `unresolved`, never guessed. The operator’s own messages and bots’
 are skipped silently; one that cannot make a row is listed in `skipped`.

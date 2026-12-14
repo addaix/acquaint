@@ -514,8 +514,10 @@ one nobody can read has phase <code class="docutils literal notranslate"><span c
 from its author, waiting on the operator, anchored at the message, its <code class="docutils literal notranslate"><span class="pre">source</span></code> the
 message (<code class="docutils literal notranslate"><span class="pre">correspond-in:&lt;conversation</span> <span class="pre">ref&gt;#&lt;message</span> <span class="pre">id&gt;</span></code>). The row’s <code class="docutils literal notranslate"><span class="pre">ask</span></code> is a
 gist that holds none of the sender’s words (the message stays where it is, named by
-<code class="docutils literal notranslate"><span class="pre">source</span></code>), and messages in a shared space (<code class="xref py py-data docutils literal notranslate"><span class="pre">SHARED_KINDS</span></code>: an issue, a workspace; a request in a channel, a chat or a thread is listed in <code class="docutils literal notranslate"><span class="pre">skipped</span></code>)
-open none. The author’s handle (correspond’s <code class="docutils literal notranslate"><span class="pre">address</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;handle</span> <span class="pre">or</span> <span class="pre">id&gt;</span></code>)
+<code class="docutils literal notranslate"><span class="pre">source</span></code>), and messages in a shared space (<code class="xref py py-data docutils literal notranslate"><span class="pre">SHARED_KINDS</span></code>: an issue, a workspace;
+a conversation correspond says is <code class="docutils literal notranslate"><span class="pre">audience:</span> <span class="pre">group</span></code>) open none. A request in a
+channel, a chat or a thread correspond does not say is <code class="docutils literal notranslate"><span class="pre">audience:</span> <span class="pre">one</span></code> is listed in
+<code class="docutils literal notranslate"><span class="pre">skipped</span></code>. The author’s handle (correspond’s <code class="docutils literal notranslate"><span class="pre">address</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;handle</span> <span class="pre">or</span> <span class="pre">id&gt;</span></code>)
 is linked to a person by <code class="docutils literal notranslate"><span class="pre">resolve</span></code>; one nobody owns
 is returned in <code class="docutils literal notranslate"><span class="pre">unresolved</span></code>, never guessed. The operator’s own messages and bots’
 are skipped silently; one that cannot make a row is listed in <code class="docutils literal notranslate"><span class="pre">skipped</span></code>.</p>
@@ -1033,7 +1035,7 @@ or carries a label or seal tag. The caller counts what is left out.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=29ed05f3"></script>
+      <script src="../_static/documentation_options.js?v=8d9581ea"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
