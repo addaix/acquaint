@@ -1084,3 +1084,48 @@ def test_a_register_row_is_never_flagged_unchecked(tmp_path):
     tools.ask_add("ada-lovelace", "Send the slides", sender="me", to="ada-lovelace", ref=REF,
                   at="2025-01-02T10:00:00+00:00", confirmed=True, data_dir=data)  # fmt: skip
     assert any(w["rule"] == "ask-unchecked" for w in tools.lint(data_dir=data)["warnings"])  # the check still runs
+
+
+# ------------------------------------------------------------------ the leftovers of #127 (#133)
+
+
+def test_correspond_says_who_a_conversation_is_between_and_acquaint_follows(tmp_path):
+    import json
+
+    _person(tmp_path)
+    one = _item("Could you send the slides?", mid="m7")
+    one["message"]["conversation"] = {"ref": "slack:T1/D1", "kind": "channel", "audience": "one"}
+    group = _item("Could you send the slides?", mid="m8")
+    group["message"]["conversation"] = {"ref": "slack:T1/C1", "kind": "channel", "audience": "group"}
+    unknown = _item("Could you send the slides?", mid="m9")
+    unknown["message"]["conversation"] = {"ref": "slack:T1/C2", "kind": "channel", "audience": "unknown"}
+    out = tools.asks_from_inbound(json.dumps([one, group, unknown]), data_dir=str(tmp_path))
+    assert [r["key"] for r in out["added"]] == ["people/ada-lovelace"]  # the one-to-one request is proposed
+    assert len(out["skipped"]) == 1 and "m9" in out["skipped"][0]  # a group is dropped; only the unsure one is listed
+
+
+def test_a_promise_date_a_sent_record_gives_without_a_basis_is_inferred():
+    record = {**SENT, "promises": [{"gist": "Send the numbers", "complete_by": {"date": "2026-11-14"}}]}
+    rows = asks_from_sent([record], resolve={"email:ada@example.org": "people/ada-lovelace"}.get)[0]
+    promise = next(f for _, f in rows if f["kind"] == "promise")
+    assert promise["complete_by"] == {"date": "2026-11-14", "basis": "inferred"}
+    stated = {**record, "promises": [{"gist": "Send", "complete_by": {"date": "2026-11-14", "basis": "stated"}}]}
+    rows = asks_from_sent([stated], resolve={"email:ada@example.org": "people/ada-lovelace"}.get)[0]
+    assert next(f for _, f in rows if f["kind"] == "promise")["complete_by"]["basis"] == "stated"
+
+
+def test_a_signed_quote_header_needs_its_third_line_before_it_cuts_the_text():
+    from acquaint.asks import _own_text
+
+    plain = "Could you send it?\nFrom: Monday\nDate: the 3rd\nthanks"
+    assert _own_text(plain) == plain  # two lines of the sender's own words are not a quoted header
+    quoted = "Thanks.\nFrom: Ada\nSent: Monday\nTo: Me\nSubject: x\nCould you send it?"
+    assert _own_text(quoted) == "Thanks."
+
+
+def test_a_greeting_that_announces_an_absence_is_not_read_as_about_one():
+    from acquaint.asks import detect_request
+
+    assert detect_request("Hi, on Monday I am out of the office.\nCould you contact Bob?") is None
+    assert detect_request("Hello, for now I'm out of office.\nCould you contact Bob?") is None
+    assert detect_request("Dear Ada, re the out of office rota.\nCould you send me the dates?")

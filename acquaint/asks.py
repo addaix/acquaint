@@ -1034,9 +1034,10 @@ def asks_from_sent(
                     "source": f"{SENT_SOURCE}{record['id']}/promise{n}",
                     **(
                         {
-                            "complete_by": due
+                            # a date from a sent record was read off the text: inferred unless it says otherwise
+                            "complete_by": {"basis": promise.get("basis") or "inferred", **due}
                             if isinstance(due, Mapping)
-                            else {"date": due, "basis": "inferred"}
+                            else {"date": due, "basis": promise.get("basis") or "inferred"}
                         }
                         if due
                         else {}
@@ -1139,7 +1140,11 @@ _REQUEST_PATTERNS = re.compile(
     | \bI'?d\s+appreciate\s+it\s+if\s+you\b
     | \b(?:pourriez|pourrais|pouvez|peux)[-\s](?:vous|tu)\b
     | ^\s*merci\s+(?:de|d['’])\s*(?:bien\s+vouloir\s+)?(?:(?:me|te|nous|vous|lui|leur|les|le|la|en|y)\s+|[mtl]['’]|en\s+)*
-        (?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout|avoir|être|été|etre)\b)\w+(?:er|ir|re)\b
+        (?!(?:votre|vos|ta|ton|tes|ce|cette|ces|rien|tout|avoir|être|été|etre
+            |offre|lettre|livre|titre|ordre|centre|chambre|membre|arbre|maître|mètre|théâtre|siècle
+            |dîner|déjeuner|papier|dossier|courrier|cahier|panier|atelier|escalier|quartier|calendrier|premier|dernier|fer|hiver
+            |plaisir|désir|avenir|souvenir|loisir|soir|miroir|hier)\b)
+        (?!\w*(?:ère|eure|(?<!b)(?<!cr)oire|(?<!f)(?<!pl)(?<!t)(?<!tr)aire)\b)\w+(?:er|ir|re)\b
     | \bvous\s+serait-il\s+possible\b
     """
 )
@@ -1149,8 +1154,10 @@ _NOT_A_REQUEST = re.compile(
         |do\s+not\s+reply(?![-\s]all)|don'?t\s+reply(?![-\s]all)|click|follow\s+the\s+link|unsubscribe|consider\s+the\s+environment)\b
     | \b(?:asked|said|wrote|writes|asks)\s*:\s*
     | \bwill\s+we\b
-    | \blet\s+me\s+know\s+if\s+you\s+have\s+any\s+questions\b
-    | \b(?:can|could|would)\s+you\s+(?:believe|imagine)\b
+    | \blet\s+(?:me|us)\s+know\s+if\s+you\s+(?:have\s+any\s+questions|need\s+anything)\b
+    | \bplease\s+(?:be\s+advised|be\s+aware|enjoy|have\s+a|stay\s+safe|take\s+care)\b
+    | \b(?:said|says|asked|asks)\s+(?:if\s+|whether\s+)?(?:can|could|would|will)\s+you\b
+    | \b(?:can|could|would)\s+you\s+(?:believe|imagine|look\s+at\s+that|have\s+guessed)\b
     | \bif\s+you\s+can(?:'?t|not)?\b(?!.*\?)
     | \b(?:asked|wondered)\s+\w+\s+(?:whether|if)\b
     | \bcould\s+you\s+not\s+have\b
@@ -1159,18 +1166,30 @@ _NOT_A_REQUEST = re.compile(
 #: A message a program sent on someone's behalf (an absence notice): it asks nothing of the reader.
 _AUTOMATED = re.compile(
     r"(?i)\b(?:out\s+of\s+(?:the\s+)?office|automatic\s+reply|auto-?reply|réponse\s+automatique"
-    r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this)\b"
+    r"|absente?\s+du\s+bureau|do\s+not\s+reply\s+to\s+this"
+    r"|OOO|(?:limited|no)\s+access\s+to\s+(?:my\s+)?e-?mails?|je\s+serai\s+absente?"
+    r"|(?:am|['’]m|is|are|will\s+be|currently)\s+(?:on|away\s+on)\s+(?:vacation|holidays?|leave|annual\s+leave|parental\s+leave|sabbatical)"
+    r"|(?:currently\s+)?away\s+from\s+(?:my|the)\s+(?:desk|office|email|inbox)"
+    r"|en\s+(?:congés?|vacances)|je\s+suis\s+absente?)\b"
+)
+#: Words before an absence word that make it the topic of a greeting line ("Dear Ada, re the out of office rota"), not an absence notice.
+_ABOUT = re.compile(
+    r"(?i)\b(?:re|regarding|about|concerning|for|pour|concernant|au\s+sujet\s+d[eu]'?)\s*:?\s*"
+    r"(?:the|your|our|my|la|le|les|l['’]|du|des)?\s*$"
 )
 #: A greeting or a thank-you for writing: what an absence notice may open with.
 _GREETING = re.compile(
-    r"(?i)^(?:(?:hi|hello|dear|hey|bonjour|bonsoir|salut|cher|chère)\b[^.!?]{0,40}[,!.]?"
-    r"|(?:thank\s+you|thanks|merci)\s+(?:for|pour)\s+(?:your|votre|ton)\s+(?:e-?mail|message|mail|courriel)\b.*)$"
+    r"(?i)^(?:(?:hi|hello|dear|hey|greetings|good\s+(?:morning|afternoon|evening)|bonjour|bonsoir|salut|cher|chère)\b[^.!?]{0,40}[,!.]?"
+    r"|(?:thank\s+you|thanks|merci)\s+(?:for|pour|de)\s+(?:your|votre|ton)\s+(?:e-?mail|message|mail|courriel|note)\b.*"
+    r"|thank\s+you\s+for\s+(?:reaching\s+out|contacting\s+(?:me|us)|getting\s+in\s+touch|writing)\b.*)$"
 )
 _QUESTION_ONLY = re.compile(r"(?i)^\s*(?:will|would|could|can)\s+you\b.*\?\s*$")
 _SENTENCES = re.compile(r"(?<=[.!?;])\s+|\n+")
 _WROTE = re.compile(
-    r"(?im)^\s*(?:on\s.+\bwrote:|le\s.+\ba\s+écrit\s*:|-{2,}\s*(?:original message|message d['’]origine)"
-    r"|(?:from|de)\s*:.*\n\s*(?:sent|envoyé|date)\s*:)"
+    r"(?im)^\s*(?:on\s.+(?:\n.*)?\bwrote:|le\s.+(?:\n.*)?\ba\s+écrit\s*:"
+    r"|-{2,}\s*(?:original message|message d['’]origine|forwarded message|message transféré)"
+    r"|begin\s+forwarded\s+message\s*:|début\s+du\s+message\s+réexpédié\s*:"
+    r"|(?:from|de)\s*:.*\n\s*(?:sent|envoyé|date)\s*:.*\n\s*(?:to|à|cc|subject|objet|pour)\s*:)"
 )
 
 
@@ -1199,6 +1218,11 @@ def detect_request(text: str) -> str | None:
     True
     """
     own = _own_text(text)
+    def _notice(part: str) -> bool:
+        """An absence word in a greeting announces an absence, unless it is what the greeting is about ("re the out of office rota")."""
+        found = _AUTOMATED.search(part)
+        return bool(found) and not (_ABOUT.search(part[: found.start()]) and _GREETING.match(part.strip()))
+
     opening = [
         part
         for part in _SENTENCES.split(own)
@@ -1206,11 +1230,11 @@ def detect_request(text: str) -> str | None:
         and not (
             _GREETING.match(part.strip())
             and not _REQUEST_PATTERNS.search(part)
-            and not _AUTOMATED.search(part)
+            and not _notice(part)
         )
     ]  # a greeting that asks something, or announces an absence, is a sentence of its own
     if any(
-        _AUTOMATED.search(part) for part in opening[:1]
+        _notice(part) for part in opening[:1]
     ):  # an absence notice says so first, after any greeting
         return None
     for sentence in _SENTENCES.split(own):
@@ -1293,8 +1317,10 @@ def asks_from_inbound(
     from its author, waiting on the operator, anchored at the message, its ``source`` the
     message (``correspond-in:<conversation ref>#<message id>``). The row's ``ask`` is a
     gist that holds none of the sender's words (the message stays where it is, named by
-    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: an issue, a workspace; a request in a channel, a chat or a thread is listed in ``skipped``)
-    open none. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
+    ``source``), and messages in a shared space (:data:`SHARED_KINDS`: an issue, a workspace;
+    a conversation correspond says is ``audience: group``) open none. A request in a
+    channel, a chat or a thread correspond does not say is ``audience: one`` is listed in
+    ``skipped``. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
     is linked to a person by ``resolve``; one nobody owns
     is returned in ``unresolved``, never guessed. The operator's own messages and bots'
     are skipped silently; one that cannot make a row is listed in ``skipped``.
@@ -1317,7 +1343,9 @@ def asks_from_inbound(
             conversation.get("ref") if isinstance(conversation, Mapping) else conversation
         )
         kind = conversation.get("kind") if isinstance(conversation, Mapping) else None
-        if kind in SHARED_KINDS:  # said to many: rarely the operator's to answer
+        # what correspond says the conversation is between (its ``audience``): one person, or many
+        audience = conversation.get("audience") if isinstance(conversation, Mapping) else None
+        if kind in SHARED_KINDS or audience == "group":  # said to many: rarely the operator's to answer
             continue
         mid, at = message.get("id"), message.get("sent_at")
         if not (ref and mid and at):
@@ -1329,8 +1357,8 @@ def asks_from_inbound(
         if not gist:
             continue
         if (
-            kind in UNSURE_KINDS
-        ):  # a channel or a direct message: correspond does not say which
+            kind in UNSURE_KINDS and audience != "one"
+        ):  # a channel or a direct message: correspond does not say which (``audience: one`` does)
             skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in a {kind} (a shared space or a "
                            "direct message: not told apart), not proposed; add it with ask-add if it is yours")  # fmt: skip
             continue

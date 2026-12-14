@@ -91,3 +91,78 @@ cases:
 - {text: "Thanks for your email, could you resend it as a PDF? I am out of the office on Friday.", request: true}
 - {text: "Hi, I am out of the office until Monday. For urgent matters, could you contact Bob.", request: false}
 - {text: "Bonjour, je suis absente du bureau. Pourriez-vous contacter Paul ?", request: false}
+# the detector-recall leftovers of #127 (#133)
+- {text: "Dear Ada, re the out of office rota.\nCould you send me the dates?", request: true}
+- {text: "Hi Ada, about the out of office rota. Could you check it?", request: true}
+- {text: "Merci de l'offre.", request: false}
+- {text: "Merci de la lettre.", request: false}
+- {text: "Merci de l'envoyer demain.", request: true}
+- {text: "Thank you for reaching out. I am on vacation until the 3rd. For anything urgent, please contact Bob.", request: false}
+- {text: "Greetings,\nI am currently away from my desk. Please contact Paul.", request: false}
+- {text: "Bonjour, je suis en congés jusqu'à lundi. Merci de contacter Paul.", request: false}
+- {text: "Quick note.\nFrom: the 3rd to the 5th I am travelling\nDate: Monday works\nCould you send the slides?", request: true}
+# held out by the review of #133 (written by a reviewer who did not write the patterns)
+- {text: "Can you please sign page 3 and send it back?", request: true}
+- {text: "Pourrais-tu me rappeler demain matin ?", request: true}
+- {text: "Merci de bien vouloir me transmettre la facture.", request: true}
+- {text: "Merci de confirmer votre présence avant mardi.", request: true}
+- {text: "Merci de remplir le formulaire ci-joint.", request: true}
+- {text: "Dear Ada, regarding your vacation request: could you fill in the form?", request: true}
+- {text: "Good morning! Could you book the room for 10am?", request: true}
+- {text: "Merci de ton aide, c'est parfait.", request: false}
+- {text: "Merci de ton soutien.", request: false}
+- {text: "Merci de votre compréhension.", request: false}
+- {text: "Merci de votre patience.", request: false}
+- {text: "Merci de m'avoir prévenu.", request: false}
+- {text: "Merci de ce super moment hier soir !", request: false}
+- {text: "Merci de la part de toute l'équipe.", request: false}
+- {text: "Merci de l'accueil chaleureux.", request: false}
+- {text: "Merci d'avance pour ton retour.", request: false}
+- {text: "Thank you for your message. I am currently on annual leave and will reply when I am back. Could you contact Bob for anything urgent?", request: false}
+- {text: "Hello,\nI'm on vacation until 4 January with limited access to email. Can you reach Bob in the meantime?", request: false}
+- {text: "Bonjour,\nJe suis actuellement en congé jusqu'au 4 janvier. Pouvez-vous contacter Paul en cas d'urgence ?", request: false}
+- {text: "Bonjour, je serai absent jusqu'au 4 janvier. Pourriez-vous contacter Paul ?", request: false}
+- {text: "Je suis en déplacement jusqu'à lundi. Pour toute urgence, merci de contacter Paul.", request: false}
+- {text: "I'm away until Monday with no access to email. Please contact Bob.", request: false}
+- {text: "Hi! I'm out of the office this week. Please contact Bob.", request: false}
+- {text: "Out of Office: Ada Lovelace. Please contact Bob for anything urgent.", request: false}
+- {text: "Thanks so much, I really appreciate it!", request: false}
+- {text: "Please accept my apologies for the delay.", request: false}
+- {text: "Please let me know if you need anything else.", request: false}
+- {text: "Can't wait to see you all on Friday!", request: false}
+- {text: "Would you look at that, the sun came out.", request: false}
+- {text: "Merci, et n'hésite pas si tu as besoin de quoi que ce soit.", request: false}
+- {text: "Done.\n\nBegin forwarded message:\n\nFrom: Ada\nSubject: slides\nDate: Monday\nTo: Grace\n\nCould you send the slides?", request: false}
+- {text: "Done.\n\n---------- Forwarded message ---------\nFrom: Ada\nDate: Mon\nSubject: slides\nTo: Grace\n\nCould you send the slides?", request: false}
+- {text: "Ok noted.\n\nLe lun. 3 déc. 2026 à 10:00, Ada <ada@example.org> a écrit :\n> Pouvez-vous valider ?", request: false}
+- {text: "Fait.\n\nLe lundi 3 décembre 2026,\nAda a écrit :\nPouvez-vous valider ?", request: false}
+- {text: "Done!\n\nOn Mon, Dec 3, 2026 at 10:00 AM Ada <ada@example.org>\nwrote:\n\nCould you review it?", request: false}
+- {text: "Sent it over, enjoy.\n\nDe : Ada\nEnvoyé : lundi 3 décembre\nÀ : Grace\nObjet : devis\n\nPourriez-vous m'envoyer le devis ?", request: false}
+- {text: "She said could you send it, but I already did.", request: false}
+- {text: "Bob was wondering if you could join, I told him you are busy.", request: false}
+- {text: "Please be advised that the office will be closed on Monday.", request: false}
+- {text: "Please enjoy the holidays!", request: false}
+- {text: "This is an automated message, please do not reply.", request: false}
+- {text: "Hello, for the record I am on leave.\nCould you contact Bob?", request: false}
+- {text: "Hi, on Monday I am out of the office.\nCould you contact Bob?", request: false}
+- {text: "Bonjour, pour info je suis en congés.\nPouvez-vous contacter Paul ?", request: false}
+- {text: "Bonjour, pour information, je suis absente.\nMerci de contacter Paul.", request: false}
+- {text: "Hello, for now I'm out of the office.\nCould you contact Bob?", request: false}
+- {text: "Hi, I'm on holiday. Could you contact Bob?", request: false}
+- {text: "I'm OOO until Monday. Please contact Bob.", request: false}
+- {text: "Thanks for your note. I am away from the office until Monday. Could you contact Bob?", request: false}
+- {text: "Merci de ton message ! Je suis en vacances. Peux-tu voir avec Paul ?", request: false}
+- {text: "Merci de la bière hier !", request: false}
+- {text: "Merci d'hier soir.", request: false}
+- {text: "Merci de l'histoire.", request: false}
+- {text: "Merci de l'heure passée ensemble.", request: false}
+- {text: "Merci de la lumière sur ce sujet.", request: false}
+- {text: "Please let us know if you have any questions.", request: false}
+- {text: "Please stay safe.", request: false}
+- {text: "Merci de faire le point demain.", request: true}
+- {text: "Merci de me faire savoir.", request: true}
+- {text: "Merci de boire beaucoup d'eau.", request: true}
+- {text: "Merci de me plaire.", request: true}
+- {text: "Merci de le dire à Paul.", request: true}
+- {text: "Merci de l'écrire demain.", request: true}
+- {text: "Hi Ada, could you contact Bob? I'm on holiday.", request: true}
