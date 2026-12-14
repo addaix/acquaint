@@ -2263,7 +2263,9 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
     try:
         host = Path(str(target)).expanduser() if target else _default_host()
     except RuntimeError as error:  # a ``~`` in --target and no home folder to expand it
-        raise AcquaintError(f"cannot expand --target {target!r}: no home folder; give an absolute path") from error
+        raise AcquaintError(
+            f"cannot expand --target {target!r}: no home folder; give an absolute path"
+        ) from error
     elsewhere = _inside_another_install(host, base)
     if write and elsewhere:
         raise AcquaintError(elsewhere)
