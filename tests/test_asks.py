@@ -1121,3 +1121,11 @@ def test_a_signed_quote_header_needs_its_third_line_before_it_cuts_the_text():
     assert _own_text(plain) == plain  # two lines of the sender's own words are not a quoted header
     quoted = "Thanks.\nFrom: Ada\nSent: Monday\nTo: Me\nSubject: x\nCould you send it?"
     assert _own_text(quoted) == "Thanks."
+
+
+def test_a_greeting_that_announces_an_absence_is_not_read_as_about_one():
+    from acquaint.asks import detect_request
+
+    assert detect_request("Hi, on Monday I am out of the office.\nCould you contact Bob?") is None
+    assert detect_request("Hello, for now I'm out of office.\nCould you contact Bob?") is None
+    assert detect_request("Dear Ada, re the out of office rota.\nCould you send me the dates?")
