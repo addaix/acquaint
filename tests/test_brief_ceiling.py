@@ -243,17 +243,17 @@ def test_a_handle_behind_an_at_sign_is_judged_whole(store, put, address):
 def test_the_persons_own_identities_are_kept(store, put):
     _fixture(store, put)
     store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
-        {"platform": "github", "value": "heronfan", "source": "operator"},
+        {"platform": "github", "value": "adal", "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    assert [ch["address"] for ch in public["reach"]] == ["github:adal"]
     assert all(row["entity"] != "reach" for row in public["withheld"])
     # a rule stating one of her own addresses is her own address too
     store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
-        {"when": {}, "do": {"channel": "github", "address": "heronfan"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "github", "address": "adal"}, "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert [ch["address"] for ch in public["reach"]] == ["heronfan"]
+    assert [ch["address"] for ch in public["reach"]] == ["adal"]
     # on another platform, or as a relay, the same words are judged by name
     store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
         {"when": {}, "do": {"channel": "slack", "address": "heronfan"}, "source": "operator"},
@@ -262,11 +262,11 @@ def test_the_persons_own_identities_are_kept(store, put):
     assert "heronfan" not in json.dumps(public["reach"])
     # a status written loosely is still active
     store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
-        {"platform": "github", "value": "heronfan", "status": "Active ", "source": "operator"},
+        {"platform": "github", "value": "adal", "status": "Active ", "source": "operator"},
     ]})
     store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": []})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert [ch["address"] for ch in public["reach"]] == ["github:heronfan"]
+    assert [ch["address"] for ch in public["reach"]] == ["github:adal"]
     # a relay is shared, not hers: its fallback address is judged by name
     store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
         {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
@@ -279,13 +279,13 @@ def test_the_persons_own_identities_are_kept(store, put):
 def test_a_mailto_identity_is_her_email_on_an_email_rule(store, put):
     _fixture(store, put)
     store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
-        {"platform": "mailto", "value": "heron.ada@example.org", "source": "operator"},
+        {"platform": "mailto", "value": "ada.l@example.org", "source": "operator"},
     ]})
     store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
-        {"when": {}, "do": {"channel": "email", "address": "heron.ada@example.org"}, "source": "operator"},
+        {"when": {}, "do": {"channel": "email", "address": "ada.l@example.org"}, "source": "operator"},
     ]})
     public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
-    assert [ch["address"] for ch in public["reach"]] == ["heron.ada@example.org"]
+    assert [ch["address"] for ch in public["reach"]] == ["ada.l@example.org"]
 
 
 def test_already_told_comes_from_interaction_entries(store, put):
@@ -323,6 +323,22 @@ def test_a_relay_listed_first_does_not_hide_her_active_address(store, put):
         {"platform": "slack", "value": "#heron-launch", "status": "relay", "source": "operator"},
     ]})
     assert _address(store[ADA], "slack")[0] == "slack:#heron-launch"  # a lone relay is still offered
+
+
+def test_an_own_handle_that_names_a_hidden_record_is_held_and_a_relay_is_judged_by_its_domain(store, put):
+    """Decided on #121 (the safer reading): the exemption for her own identities does not cover naming another hidden record, and a relay's domain counts."""
+    _fixture(store, put)
+    store.files[f"{ADA}/identities.yaml"] = dump_yaml({"identities": [
+        {"platform": "github", "value": "heronfan", "source": "operator"},
+    ]})
+    public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+    assert "heronfan" not in json.dumps(public["reach"])
+    for address, shown in (("team@" + "heron-launch.example" + ".org", []), ("team@example.org", ["team@example.org"])):
+        store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [
+            {"when": {}, "do": {"channel": "email", "address": address}, "source": "operator"},
+        ]})
+        public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
+        assert [ch["address"] for ch in public["reach"]] == shown, address
 
 
 def test_when_only_her_addresses_are_held_back_the_brief_says_addresses(store, put):

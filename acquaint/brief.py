@@ -121,14 +121,17 @@ def _visible(text: str) -> str:
 #: when it names a record above the ceiling (#110). Never by ``None``, which says "any
 #: context" for ``when``. A rule whose channel, address or instruction names one is left out
 #: whole: a drafter may echo a conversation's name (``slack:#heron-launch``), and a public
-#: message does not go there anyway. An email address is judged by its part before the ``@``:
-#: an address at an org above the ceiling is still the person's address.
+#: message does not go there anyway. An email address is judged by its part before the ``@``
+#: and by its domain (a relay at ``team@<hidden-project>.org`` names the record; decided on
+#: #121): the person's own address is judged by its part before the ``@``, an address at their
+#: own hidden org being still theirs. Their own addresses are checked against the
+#: do-not-identify terms too (a handle of theirs that names another hidden record is not shown).
 _REACH_DETAILS = ("when", "address_when", "rule_from", "note", "source")
 WITHHELD = "(withheld by the ceiling)"
 #: An email address, bare or as ``email:``/``mailto:``: judged by its part before the ``@``.
 #: Anything else with an ``@`` (``slack:@heron-bot``, an ``xmpp:`` address, a URL) is
 #: judged whole: there the part after the ``@`` can name the conversation.
-_EMAIL = re.compile(r"^(?:email:|mailto:)?([^@:/\s]+)@[^@/\s]+\.[^@/\s]+$", re.IGNORECASE)
+_EMAIL = re.compile(r"^(?:email:|mailto:)?([^@:/\s]+)@([^@/\s]+\.[^@/\s]+)$", re.IGNORECASE)
 
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
@@ -151,6 +154,12 @@ def _platform(name: Any) -> str:
     return "email" if name == "mailto" else name
 
 
+def _address_parts(leaf: str) -> tuple[str, ...]:
+    """What names a record in an address: an email's part before the ``@`` and its domain, anything else whole."""
+    found = _EMAIL.match(leaf)
+    return found.groups() if found else (leaf,)
+
+
 def _reach_within(
     channels: Sequence[Mapping[str, Any]],
     terms: Sequence[str],
@@ -163,7 +172,9 @@ def _reach_within(
     ``own`` are the person's own ``(platform, value)`` pairs, from their active identities:
     an address that is one of them (``platform:value``, or the bare value on a channel of
     that platform) is who they are, judged by its tags only (their own record is never on
-    the do-not-identify list either). A relay (a shared address) is judged like any other.
+    the do-not-identify list either), and by the do-not-identify terms: one that names another
+    hidden record is held. A relay (a shared address) is judged like any other, an email by its
+    domain too.
 
     A detail (``when``, ``rule_from``, ``note``...) that names a record above the ceiling, or
     carries a label or seal the audience may not see, reads :data:`WITHHELD`; a rule whose
@@ -173,13 +184,12 @@ def _reach_within(
     def hidden(value: Any, key: str = "", mine: frozenset[str] = frozenset()) -> bool:
         leaves = _leaves(value)
         if key == "address" and leaves and all(leaf in mine for leaf in leaves):
-            return not all(map(keep, leaves))
+            names = [m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves]
+            return mentions(terms, *names) or not all(map(keep, leaves))
         if key == "source":
             leaves = [_SOURCE_KIND.sub("", leaf, count=1) for leaf in leaves]
         elif key == "address":
-            leaves = [
-                m.group(1) if (m := _EMAIL.match(leaf)) else leaf for leaf in leaves
-            ]
+            leaves = [part for leaf in leaves for part in _address_parts(leaf)]
         return bool(leaves) and (mentions(terms, *leaves) or not all(map(keep, leaves)))
 
     shown, held = [], 0
