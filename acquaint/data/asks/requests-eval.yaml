@@ -91,3 +91,13 @@ cases:
 - {text: "Thanks for your email, could you resend it as a PDF? I am out of the office on Friday.", request: true}
 - {text: "Hi, I am out of the office until Monday. For urgent matters, could you contact Bob.", request: false}
 - {text: "Bonjour, je suis absente du bureau. Pourriez-vous contacter Paul ?", request: false}
+# the detector-recall leftovers of #127 (#133)
+- {text: "Dear Ada, re the out of office rota.\nCould you send me the dates?", request: true}
+- {text: "Hi Ada, about the out of office rota. Could you check it?", request: true}
+- {text: "Merci de l'offre.", request: false}
+- {text: "Merci de la lettre.", request: false}
+- {text: "Merci de l'envoyer demain.", request: true}
+- {text: "Thank you for reaching out. I am on vacation until the 3rd. For anything urgent, please contact Bob.", request: false}
+- {text: "Greetings,\nI am currently away from my desk. Please contact Paul.", request: false}
+- {text: "Bonjour, je suis en congés jusqu'à lundi. Merci de contacter Paul.", request: false}
+- {text: "Quick note.\nFrom: the 3rd to the 5th I am travelling\nDate: Monday works\nCould you send the slides?", request: true}
