@@ -2006,12 +2006,12 @@ def _is_acquaint_package(package: Path) -> bool:
         return False
 
 
-def _shipped_tree(folder: Path, kind: str) -> bool:
-    """Whether ``folder`` is ``<package>/data/<kind>`` of an acquaint: by the name ``acquaint``, or by the package's own files (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""
+def _shipped_tree(folder: Path, kind: str, *, by_name: bool = True) -> bool:
+    """Whether ``folder`` is ``<package>/data/<kind>`` of an acquaint: by the name ``acquaint`` (unless ``by_name`` is off), or by the package's own files (a vendored copy under another name). Case-insensitive where the file system is (Windows)."""
     parts = [os.path.normcase(p) for p in folder.parts]
     if len(parts) < 3 or parts[-2:] != [os.path.normcase("data"), os.path.normcase(kind)]:
         return False
-    if parts[-3] == os.path.normcase("acquaint"):
+    if by_name and parts[-3] == os.path.normcase("acquaint"):
         return True
     return _is_acquaint_package(folder.parent.parent)
 
@@ -2184,9 +2184,14 @@ def _ephemeral(base: Path) -> bool:
 
 def _default_host() -> Path:
     """The agent host: ``$CLAUDE_CONFIG_DIR`` when set (a second account), else ``~/.claude``."""
-    return Path(
-        (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip() or "~/.claude"
-    ).expanduser()
+    try:
+        return Path(
+            (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip() or "~/.claude"
+        ).expanduser()
+    except RuntimeError as error:  # no home folder to expand ``~`` against
+        raise AcquaintError(
+            "no home folder to find the agent host in: pass --target (or set CLAUDE_CONFIG_DIR)"
+        ) from error
 
 
 def _inside_another_install(host: Path, base: Path) -> str | None:
@@ -2206,11 +2211,19 @@ def _inside_another_install(host: Path, base: Path) -> str | None:
                 package = folder.parent.parent
             if package == own:
                 break  # this install: its own tree
+            # the name alone decides only for what is gone (a dangling link's contents); a folder
+            # that exists must be an install by its files
+            by_name = not folder.exists()
             if (
                 _is_acquaint_package(package)
-                or _shipped_tree(folder, "skills")
-                or _shipped_tree(folder, "agents")
+                or _shipped_tree(folder, "skills", by_name=by_name)
+                or _shipped_tree(folder, "agents", by_name=by_name)
             ):
+                if (host / kind).is_symlink() and not (host / kind).exists():
+                    return (
+                        f"{host / kind} is a link that dangles into an acquaint install that is gone ({package}): "
+                        "remove the link (or point it at a folder of its own), then run it again."
+                    )
                 return (
                     f"{host / kind} is inside another acquaint install ({package}): --write would add links "
                     "there. Point the host's folder at a folder of its own (or at this install), then run it again."
@@ -2247,7 +2260,10 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
             "cache is cleaned. Install it for good first (uv tool install acquaint), then "
             "run install-skills from that install."
         )
-    host = Path(str(target)).expanduser() if target else _default_host()
+    try:
+        host = Path(str(target)).expanduser() if target else _default_host()
+    except RuntimeError as error:  # a ``~`` in --target and no home folder to expand it
+        raise AcquaintError(f"cannot expand --target {target!r}: no home folder; give an absolute path") from error
     elsewhere = _inside_another_install(host, base)
     if write and elsewhere:
         raise AcquaintError(elsewhere)

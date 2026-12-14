@@ -442,7 +442,7 @@ def test_write_never_adds_links_inside_another_installs_folder(tmp_path):
     from acquaint.store import AcquaintError
 
     data = _other_checkout(tmp_path)
-    (data / "skills" / sorted(os.listdir(data / "skills"))[0]).rename(data / "skills" / "gone-for-the-test")
+    (data / "skills" / [n for n in sorted(os.listdir(data / "skills")) if n != "acquaint"][0]).rename(data / "skills" / "gone-for-the-test")
     host = tmp_path / "host"
     host.mkdir()
     (host / "skills").symlink_to(data / "skills", target_is_directory=True)
@@ -556,3 +556,43 @@ def test_a_package_with_the_same_module_names_is_not_acquaint(tmp_path):
     for mark in ("__init__.py", "tools.py", "store.py", "resources.py"):
         (other / mark).write_text("", encoding="utf-8")
     assert not _is_acquaint_package(other)
+
+
+# ------------------------------------------------------------------ the leftovers of #129 (#132)
+
+
+def test_a_host_linked_to_an_ordinary_folder_named_like_an_install_is_not_refused(tmp_path):
+    ordinary = tmp_path / "notes" / "acquaint" / "data" / "skills"  # the name only, no install behind it
+    ordinary.mkdir(parents=True)
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(ordinary, target_is_directory=True)
+    dry = tools.install_skills(target=str(host))
+    assert "--write is refused here" not in dry["text"]
+
+
+def test_a_dangling_link_into_a_removed_install_says_it_dangles(tmp_path):
+    import shutil
+
+    from acquaint.store import AcquaintError
+
+    data = _other_checkout(tmp_path)
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "skills").symlink_to(data / "skills", target_is_directory=True)
+    shutil.rmtree(data.parent)  # the install is gone: the link dangles
+    with pytest.raises(AcquaintError, match="dangles"):
+        tools.install_skills(target=str(host), write=True)
+
+
+def test_no_target_and_no_home_is_an_acquaint_error_that_says_to_pass_target(monkeypatch):
+    from acquaint.store import AcquaintError
+
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+    def no_home(self):
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "expanduser", no_home)
+    with pytest.raises(AcquaintError, match="--target"):
+        tools.install_skills()
