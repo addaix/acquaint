@@ -1035,9 +1035,15 @@ def asks_from_sent(
                     **(
                         {
                             # a date from a sent record was read off the text: inferred unless it says otherwise
-                            "complete_by": {"basis": promise.get("basis") or "inferred", **due}
+                            "complete_by": {
+                                "basis": promise.get("basis") or "inferred",
+                                **due,
+                            }
                             if isinstance(due, Mapping)
-                            else {"date": due, "basis": promise.get("basis") or "inferred"}
+                            else {
+                                "date": due,
+                                "basis": promise.get("basis") or "inferred",
+                            }
                         }
                         if due
                         else {}
@@ -1218,10 +1224,13 @@ def detect_request(text: str) -> str | None:
     True
     """
     own = _own_text(text)
+
     def _notice(part: str) -> bool:
         """An absence word in a greeting announces an absence, unless it is what the greeting is about ("re the out of office rota")."""
         found = _AUTOMATED.search(part)
-        return bool(found) and not (_ABOUT.search(part[: found.start()]) and _GREETING.match(part.strip()))
+        return bool(found) and not (
+            _ABOUT.search(part[: found.start()]) and _GREETING.match(part.strip())
+        )
 
     opening = [
         part
@@ -1344,8 +1353,12 @@ def asks_from_inbound(
         )
         kind = conversation.get("kind") if isinstance(conversation, Mapping) else None
         # what correspond says the conversation is between (its ``audience``): one person, or many
-        audience = conversation.get("audience") if isinstance(conversation, Mapping) else None
-        if kind in SHARED_KINDS or audience == "group":  # said to many: rarely the operator's to answer
+        audience = (
+            conversation.get("audience") if isinstance(conversation, Mapping) else None
+        )
+        if (
+            kind in SHARED_KINDS or audience == "group"
+        ):  # said to many: rarely the operator's to answer
             continue
         mid, at = message.get("id"), message.get("sent_at")
         if not (ref and mid and at):
