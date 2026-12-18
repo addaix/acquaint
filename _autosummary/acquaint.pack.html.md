@@ -68,7 +68,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### acquaint.pack.compose_pack(store, key, , ref, purpose=None, project=None, readers=(), topic=None, limit=200, today=None, conversation_reader=None, decision_lister=None, audience_reader=None, draft=None)
+### acquaint.pack.compose_pack(store, key, `*`, ref, purpose=None, project=None, readers=(), topic=None, limit=200, today=None, conversation_reader=None, decision_lister=None, audience_reader=None, draft=None)
 
 The pack for one reply to the conversation `ref` (see the module docstring).
 
@@ -94,7 +94,7 @@ The default `decision_lister`: `{ref, date, status, title}` for each `*.md` file
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### acquaint.pack.read_correspond(ref, , since=None, limit=None)
+### acquaint.pack.read_correspond(ref, `*`, since=None, limit=None)
 
 The default `conversation_reader`: `correspond`’s messages for `ref` (slimmed) and the ref of the channel around it.
 

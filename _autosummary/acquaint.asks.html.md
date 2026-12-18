@@ -166,7 +166,7 @@ How the operator is written in `from`, `to`, `next` and `readers` (any case is r
 
 The state each phase reads as, for a reader that knows only `state`.
 
-### acquaint.asks.ask_problems(entity, , today=None, stale_days=14)
+### acquaint.asks.ask_problems(entity, `*`, today=None, stale_days=14)
 
 `(severity, file, rule, message)` for the ledger and the digests it should agree with.
 
@@ -180,7 +180,7 @@ digest of a conversation with open rows that was last checked over `stale_days` 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.asks.ask_view(row, , now=None, registers=None)
+### acquaint.asks.ask_view(row, `*`, now=None, registers=None)
 
 What is computed about a row and never stored: its phase, whose move it is, and
 which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by`
@@ -218,7 +218,7 @@ are skipped silently; one that cannot make a row is listed in `skipped`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.asks.asks_from_sent(records, , resolve)
+### acquaint.asks.asks_from_sent(records, `*`, resolve)
 
 `(proposals, unresolved)` for correspond’s sent records that expect a reply.
 
@@ -243,14 +243,14 @@ The register readers the config names (`[registers]` in config.toml: `<name> = "
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### acquaint.asks.confirm_ask(row, , anchor, recorded=None)
+### acquaint.asks.confirm_ask(row, `*`, anchor, recorded=None)
 
 Turn an agent’s proposed row into a confirmed one; `anchor` is the message the round read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.correct_said(row, , note, anchor, recorded=None)
+### acquaint.asks.correct_said(row, `*`, note, anchor, recorded=None)
 
 Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.
 
@@ -283,7 +283,7 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.ledger_lock(entity, file, , timeout=10.0, stale=None)
+### acquaint.asks.ledger_lock(entity, file, `*`, timeout=10.0, stale=None)
 
 Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
 
@@ -298,7 +298,7 @@ each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### acquaint.asks.list_asks(rows, , on=None, open_only=False, ref=None, thread=None, registers=None)
+### acquaint.asks.list_asks(rows, `*`, on=None, open_only=False, ref=None, thread=None, registers=None)
 
 The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else.
 
@@ -309,7 +309,7 @@ with no reader for it, it is listed as open, as stored.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### acquaint.asks.list_said(rows, , to=None, rests_on=None, since=None)
+### acquaint.asks.list_said(rows, `*`, to=None, rests_on=None, since=None)
 
 The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.
 
@@ -350,7 +350,7 @@ it). A superseded row keeps no phase.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### acquaint.asks.move_ask(row, , phase, anchor, by, note=None, recorded=None)
+### acquaint.asks.move_ask(row, `*`, phase, anchor, by, note=None, recorded=None)
 
 Move a row to its next `phase`, with the `anchor` of the message (or the moment)
 that moved it and who moved it (`by`: a party, `me` for the operator, or `timer`).
@@ -364,7 +364,7 @@ reopening it). `state` and `next` follow the phase; the old ones stay in `histor
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.new_ask(rows, , sender, to, ref, at, ask, kind='request', next_move=None, thread=None, proposed=False, recorded=None, phase=None, respond_by=None, complete_by=None, source=None, register=None)
+### acquaint.asks.new_ask(rows, `*`, sender, to, ref, at, ask, kind='request', next_move=None, thread=None, proposed=False, recorded=None, phase=None, respond_by=None, complete_by=None, source=None, register=None)
 
 The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).
 
@@ -380,7 +380,7 @@ settled or moved here, and its phase is read from the register ([`read_register(
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.new_said(rows, , ref, at, readers, claims, rests_on=(), recorded=None, sendlog=None)
+### acquaint.asks.new_said(rows, `*`, ref, at, readers, claims, rests_on=(), recorded=None, sendlog=None)
 
 The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).
 
@@ -441,7 +441,7 @@ not opened again. The result says what was (or would be) added, and the `score`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.propose_from_sent(store, , resolve, read=None, since=None, write=False)
+### acquaint.asks.propose_from_sent(store, `*`, resolve, read=None, since=None, write=False)
 
 Open a proposed `request` row (an awaited reply) for each sent message that expects
 one, on the record of each recipient: [`asks_from_sent()`](#acquaint.asks.asks_from_sent) over `read(since=since)`
@@ -509,7 +509,7 @@ How `detect` does on labelled `cases`: `{cases, tp, fp, fn, tn, precision, recal
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.settle_ask(row, , state, anchor, rows=(), next_move=None, note=None, replaced_by=None, recorded=None)
+### acquaint.asks.settle_ask(row, `*`, state, anchor, rows=(), next_move=None, note=None, replaced_by=None, recorded=None)
 
 Change a row’s state and keep the old one in `history`. `open` again is a re-check (or a reopening).
 
@@ -522,7 +522,7 @@ says (`next_move` overrides). The ask’s own text and times never change.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.store_said(store, , unreadable=None)
+### acquaint.asks.store_said(store, `*`, unreadable=None)
 
 Every well-formed statement of every record of `store`, oldest first.
 
@@ -562,7 +562,7 @@ it satisfied), or `nobody` once it ended.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### acquaint.asks.within_audience(store, rows, context, , readers_of, project)
+### acquaint.asks.within_audience(store, rows, context, `*`, readers_of, project)
 
 `(shown, left_out)`: the rows (as `project(row)`, an explicit allowlist of fields) a drafter writing for this audience may be handed.
 

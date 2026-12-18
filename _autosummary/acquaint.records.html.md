@@ -124,7 +124,7 @@ business. A tag that starts like `[label` or `[sealed from` but is not written
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.records.format_log_entry(entry_id, date, kind, text, , source=None, \*\*fields)
+### acquaint.records.format_log_entry(entry_id, date, kind, text, `*`, source=None, \*\*fields)
 
 One log entry: a `## id · date · kind` heading, the observation on one line, then `- key: value` fields.
 
@@ -315,7 +315,7 @@ inside fenced code and HTML comments are not headings (and comments are left out
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.records.slugify(name, , qualifier=None)
+### acquaint.records.slugify(name, `*`, qualifier=None)
 
 A readable, ASCII-folded, lowercase id: `given-family`, plus `--qualifier` on a collision.
 

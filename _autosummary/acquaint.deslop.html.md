@@ -54,7 +54,7 @@ no link finding for them at all.
 Where a draft goes that rewrites every link in it into an expiring redirect (the Gmail
 connector turns each URL into a `google.com/url` link that stops working).
 
-### acquaint.deslop.link_findings(text, , via=None)
+### acquaint.deslop.link_findings(text, `*`, via=None)
 
 A finding for each URL or bare domain in `text`, for a draft that goes through a
 link-rewriting connector.
@@ -81,7 +81,7 @@ not know where the draft goes cannot tell. An unknown `via` is a `ValueError`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### acquaint.deslop.lint_text(text, , tolerance='neutral', blocklist=(), catalog=None)
+### acquaint.deslop.lint_text(text, `*`, tolerance='neutral', blocklist=(), catalog=None)
 
 Check a draft against the tells catalogue at a reader’s tolerance: `{"ok", "findings", "metrics", "relational"}`.
 

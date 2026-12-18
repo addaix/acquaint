@@ -167,7 +167,7 @@ see [`kind_dir()`](#acquaint.store.kind_dir).
 * **Type:**
   The kinds that ship, singular -> folder. The vocabulary is open
 
-### *class* acquaint.store.Store(data_dir=None, , files=None, self_id=None)
+### *class* acquaint.store.Store(data_dir=None, `*`, files=None, self_id=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 

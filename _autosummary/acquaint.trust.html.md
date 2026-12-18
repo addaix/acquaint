@@ -77,7 +77,7 @@ the operator, or the person’s own quoted words.
 * **Type:**
   The only sources a tier may have
 
-### acquaint.trust.effective_tier(tiers, , today)
+### acquaint.trust.effective_tier(tiers, `*`, today)
 
 `(tier, lapsed)` for today: the tier in force, [`DEFAULT_TIER`](#acquaint.trust.DEFAULT_TIER) in place of a lapsed one.
 
@@ -93,7 +93,7 @@ unknown tier value reads as `reviewed`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### acquaint.trust.ended_affiliations(tiers, links, , today)
+### acquaint.trust.ended_affiliations(tiers, links, `*`, today)
 
 Links that ended while a permissive tier recorded before their end is still in force: `{to, until, tier, tier_recorded}`.
 
@@ -146,7 +146,7 @@ Whether a value is a date written `YYYY-MM-DD`.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### acquaint.trust.is_lapsed(entry, , today)
+### acquaint.trust.is_lapsed(entry, `*`, today)
 
 Whether a permissive tier’s review is overdue, or was never scheduled. Restrictive tiers never lapse.
 
@@ -158,7 +158,7 @@ Whether a permissive tier’s review is overdue, or was never scheduled. Restric
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### acquaint.trust.link_state(link, , today)
+### acquaint.trust.link_state(link, `*`, today)
 
 Where a `links.yaml` link stands today: `current`, `ended` (`until` today or earlier), `future` (`since` after today), or `unreadable` (a date not written `YYYY-MM-DD`).
 
@@ -170,7 +170,7 @@ Where a `links.yaml` link stands today: `current`, `ended` (`until` today or ear
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### acquaint.trust.tier_in_force(tiers, , today)
+### acquaint.trust.tier_in_force(tiers, `*`, today)
 
 The entry whose validity covers `today` (from `valid_from`, up to but not including `valid_to`).
 

@@ -81,7 +81,7 @@ datetime.datetime(2026, 1, 2, 23, 59, 59, 999999, tzinfo=datetime.timezone.utc)
 
 The generic sourcers, by the `kind` a corpus names in `refresh.toml`.
 
-### acquaint.refresh.empty_status(reason, , corpus='(record)')
+### acquaint.refresh.empty_status(reason, `*`, corpus='(record)')
 
 The shape [`refresh_status()`](#acquaint.refresh.refresh_status) returns, for a record that could not be checked at all (same keys, so a caller has one code path).
 

@@ -58,7 +58,7 @@ two different names for it joined by “or”, “and”, “/”, “,” …, 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.lookup.find_entity(store, ref, , names=True)
+### acquaint.lookup.find_entity(store, ref, `*`, names=True)
 
 The one store key a reference names, or an `AcquaintError` saying why not.
 
@@ -100,7 +100,7 @@ Lowercase ASCII letters and digits only, for comparing names and handles.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### acquaint.lookup.reach_channels(store, key, , defaults_text='', \*\*context)
+### acquaint.lookup.reach_channels(store, key, `*`, defaults_text='', \*\*context)
 
 Ordered channels for reaching one entity in a context (`purpose`, `urgency`, `project`, `message_type`, `topic`).
 

@@ -32,7 +32,7 @@ These functions take exact references (`ada-lovelace`, `person:ada-lovelace`,
 
 What `remember` can record. The last three need a source at write time.
 
-### acquaint.edit.append_observation(store, ref, text, , source=None, kind='observation', reactivate=False, disclosed=(), today=None)
+### acquaint.edit.append_observation(store, ref, text, `*`, source=None, kind='observation', reactivate=False, disclosed=(), today=None)
 
 Append one dated, sourced entry to the entity’s `log/YYYY-MM.md` (and, for `identity`, to `identities.yaml`).
 
@@ -44,7 +44,7 @@ references (`project:heron`); never the text. A refusal writes nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.edit.forget_entity(store, ref, , confirm=False, today=None)
+### acquaint.edit.forget_entity(store, ref, `*`, confirm=False, today=None)
 
 Remove an entity’s whole folder, hidden files included, after writing a salted tombstone.
 
@@ -56,14 +56,14 @@ entity being re-created, and running `forget` again finishes the job.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.edit.new_entity(store, kind, name, , qualifier=None, description=None, force=False, today=None)
+### acquaint.edit.new_entity(store, kind, name, `*`, qualifier=None, description=None, force=False, today=None)
 
 Scaffold `<kind dir>/<slug>/PROFILE.md` from the template for its kind, and seed `POLICY.md`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.edit.rename_entity(store, ref, to, , today=None)
+### acquaint.edit.rename_entity(store, ref, to, `*`, today=None)
 
 Give an entity a new id (`to` is a slug) or a new name and id (`to` is a name); links elsewhere follow.
 

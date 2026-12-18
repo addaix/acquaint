@@ -125,7 +125,7 @@ rest. A file holding conflict markers is refused, unless its store-relative path
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### acquaint.sync.run_command(args, , cwd=None)
+### acquaint.sync.run_command(args, `*`, cwd=None)
 
 Run `git` or `gh` (`gh` pinned to github.com), capturing text output.
 

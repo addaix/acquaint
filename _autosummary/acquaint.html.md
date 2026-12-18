@@ -153,7 +153,7 @@ A file’s text, or `default` when the file does not exist.
 * **Type:**
   Disclosure tiers from `trust.yaml`
 
-### *class* acquaint.Store(data_dir=None, , files=None, self_id=None)
+### *class* acquaint.Store(data_dir=None, `*`, files=None, self_id=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -262,14 +262,14 @@ Where an entity lives, for a person to open: a real path when on disk, else the 
 Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
 config, or this argument): a marker in the repository cannot move it.
 
-### acquaint.brief(person, , purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
+### acquaint.brief(person, `*`, purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
 Everything to know before writing to someone: card, writing style, reach, project norms, recent observations, gaps. With `ref` (the conversation the message goes to; correspond is asked who can read it, and an unknown audience is public) or `audience` (an audience record as JSON; one that claims to be complete must be a named audience listing its readers), it opens with the ceiling, the records not to identify, how many lines were withheld, and what they were already told. `cc` and `bcc` (addresses) are the copies the draft adds: they are readers too, and the ceiling counts them.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.check(text, , data_dir=None)
+### acquaint.check(text, `*`, data_dir=None)
 
 Scan prose that names people before publishing it: conflations (one person written as two), ambiguous names, unknown names, and the literal values of facts a public reader may not have (`facts_leaked`: field and label, never the value).
 
@@ -292,56 +292,56 @@ True
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### acquaint.disclosure(people, , projects=None, audience=None, today=None, data_dir=None)
+### acquaint.disclosure(people, `*`, projects=None, audience=None, today=None, data_dir=None)
 
 Who may be told what, before writing to a set of readers (ids or channel identities, plus an optional correspond `audience` record as JSON): the tier and clearance in force for each, the least clearance, which records each is cleared for, the seals, the vocabulary a gate must scan for, what each was already told, and the gaps. `projects` limits the records to those plus people. Reads only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.forget(entity, , confirm=False, data_dir=None, assets_dir=None)
+### acquaint.forget(entity, `*`, confirm=False, data_dir=None, assets_dir=None)
 
 Remove an entity’s folder and leave a salted tombstone. Needs the exact id; without `confirm`, only reports what would be removed. Its asset bytes go too, unless another record’s manifest names the same bytes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.lint(entity=None, , data_dir=None)
+### acquaint.lint(entity=None, `*`, data_dir=None)
 
 Check records: every preference, view and rule sourced; tiers, labels and seals set by the operator; nothing POLICY.md forbids; files parse; entry files within budget.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.new(kind, name, , qualifier=None, description=None, force=False, data_dir=None)
+### acquaint.new(kind, name, `*`, qualifier=None, description=None, force=False, data_dir=None)
 
 Create a person, project, org or group from its template (a readable slug id; `qualifier` separates two of the same name).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.reach(person, , purpose=None, urgency=None, project=None, message_type=None, topic=None, data_dir=None)
+### acquaint.reach(person, `*`, purpose=None, urgency=None, project=None, message_type=None, topic=None, data_dir=None)
 
 Ordered channels for reaching someone in a context. Only active addresses; returns them, sends nothing. `outcome` is `reachable`, `no_address` (a rule matched, but neither states an address nor finds a usable one recorded for its channels) or `no_channel`. Each channel’s `address_kind` is `stated`, `identity` (the person’s handle, which a conversation-addressed channel does not take) or `None`. `when` is the `when` of the rule that placed the channel and `address_when` that of the rule that stated its address, so a caller can tell the address a rule gives for one purpose (`{purpose: ask}`) from how to write to the person in any context (`None`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.remember(entity, text, , source=None, kind='observation', disclosed=None, reactivate=False, data_dir=None)
+### acquaint.remember(entity, text, `*`, source=None, kind='observation', disclosed=None, reactivate=False, data_dir=None)
 
 Append a dated observation (`observation`, `interaction`, `identity`, `preference`, `view`, `rule`) to an entity’s log, with its source. An `interaction` may list the records the message identified (`disclosed`: exact ids, never the text). An identity equal to an inactive one (`stale`, `retracted`, …) is refused, naming that entry and the command with which the operator can make it active again.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.rename(entity, to, , data_dir=None)
+### acquaint.rename(entity, to, `*`, data_dir=None)
 
 Change an entity’s id (`to` is a slug) or name and id (`to` is a name), rewriting links to it. Needs the exact id.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.resolve(handle, , data_dir=None)
+### acquaint.resolve(handle, `*`, data_dir=None)
 
 Map a channel handle (`github:octocat`, `email:ada@example.org`) to the entity it belongs to, with the evidence.
 
@@ -352,49 +352,49 @@ inactive identity, or several owners all return `ok: false` with what was found.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.review(person, , today=None, data_dir=None)
+### acquaint.review(person, `*`, today=None, data_dir=None)
 
 Everything the store says about one person’s disclosure standing, with sources and dates, to confirm when a collaboration ends, when someone changes role, or before a tier changes: tier entries, links, the default tiers and clearances reached through links, seals on records and on fact lines, and the rules that name them. Not ok when an affiliation has ended while a permissive tier is still in force. Reads only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.style_lint(text, , recipient=None, tolerance=None, via=None, data_dir=None)
+### acquaint.style_lint(text, `*`, recipient=None, tolerance=None, via=None, data_dir=None)
 
 The deterministic half of deslop: machine-writing tells in a draft, at the recipient’s tolerance and against their blocklist. Every URL or bare domain is also reported: a warning by default, an error with `via="gmail-connector"` (a connector that rewrites links into expiring redirects), nothing with `via="direct"`; any other `via` is an error.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.sync_init(, repo, remote_url=None, existing_only=False, dry_run=False, data_dir=None)
+### acquaint.sync_init(`*`, repo, remote_url=None, existing_only=False, dry_run=False, data_dir=None)
 
 Make the data root a checkout of a PRIVATE GitHub repository (created private through `gh` unless `existing_only`), with a pre-push guard.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.sync_pull(, dry_run=False, data_dir=None)
+### acquaint.sync_pull(`*`, dry_run=False, data_dir=None)
 
 Pull the store from its private remote, rebasing local work on top.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.sync_push(ids=None, , message=None, all=False, allow_markers=None, dry_run=False, data_dir=None)
+### acquaint.sync_push(ids=None, `*`, message=None, all=False, allow_markers=None, dry_run=False, data_dir=None)
 
 Commit, rebase onto the remote and push the store, after re-checking the remote, the guard and the visibility. With `ids` (records, e.g. `person:ada-lovelace`), commit only those records and leave other uncommitted records alone; without, commit everything, but a `message` must then name every record it commits unless `all`. A file holding conflict markers is refused unless its path (relative to the store, e.g. `people/ada-lovelace/PROFILE.md`) is in `allow_markers` (list every path after one flag, and put record ids before it): for a record that quotes a conflict block on purpose.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.sync_status(, check_visibility=True, data_dir=None)
+### acquaint.sync_status(`*`, check_visibility=True, data_dir=None)
 
 Whether the store is synced, to which repository, uncommitted changes, ahead/behind, the guard, and live visibility.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.who(name, , field=None, brief=False, data_dir=None)
+### acquaint.who(name, `*`, field=None, brief=False, data_dir=None)
 
 Look up one person, project, org or group by exact id, name, alias, handle or email.
 

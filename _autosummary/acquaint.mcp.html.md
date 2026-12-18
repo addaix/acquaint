@@ -32,11 +32,11 @@ Serve the default tools over stdio.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### acquaint.mcp.mk_server(, effects=('read', 'append', 'create'))
+### acquaint.mcp.mk_server(`*`, effects=('read', 'append', 'create'))
 
 A FastMCP server over the selected tools, with `HIDDEN_PARAMETERS` hidden (not started).
 
-### acquaint.mcp.refs(, effects=('read', 'append', 'create'))
+### acquaint.mcp.refs(`*`, effects=('read', 'append', 'create'))
 
 `acquaint.tools:<name>` references for the tools whose side effects are in `effects`.
 

@@ -73,7 +73,7 @@ what the conversation said, and how its author writes.
 * **Type:**
   What a watermark can cover
 
-### acquaint.digests.append_batch(entity, ref, , heading, rows, through=None, scope='content', force=False, today=None)
+### acquaint.digests.append_batch(entity, ref, `*`, heading, rows, through=None, scope='content', force=False, today=None)
 
 Add a dated batch (`### heading`) at the end of each named section of a digest, in one write.
 
@@ -114,14 +114,14 @@ The digest of one conversation, found by the `ref` in its frontmatter (else by f
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### acquaint.digests.mark_digest(entity, ref, through=None, , checked=None, scope='content', force=False, today=None)
+### acquaint.digests.mark_digest(entity, ref, through=None, `*`, checked=None, scope='content', force=False, today=None)
 
 Move the watermark of `scope` to `through`, and/or record when the conversation was last read (`checked`). Moving either back needs `force`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.digests.new_digest(entity, ref, , archive='correspond', today=None)
+### acquaint.digests.new_digest(entity, ref, `*`, archive='correspond', today=None)
 
 Create the digest of `ref` from its template, with no watermark yet. Refuses when one exists.
 
@@ -144,7 +144,7 @@ Create the digest of `ref` from its template, with no watermark yet. Refuses whe
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.digests.sweep_digests(entity, channel, checked, , refs=(), archive='correspond', force=False, today=None)
+### acquaint.digests.sweep_digests(entity, channel, checked, `*`, refs=(), archive='correspond', force=False, today=None)
 
 Stamp `checked` on the digests of `channel` that a sweep read, creating those that do not exist yet.
 

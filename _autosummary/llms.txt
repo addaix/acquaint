@@ -2,7 +2,6 @@
 
 > People, and what they are involved in, for AI agents: who someone is, how to reach them, how to read them, how to write to them.
 
-
 ## Pages in this subsection
 
 - [acquaint](acquaint.html.md): acquaint: people, and what they are involved in, for AI agents.
@@ -19,9 +18,9 @@
 - [acquaint.pack](acquaint.pack.html.md): The conversation pack: everything the composer of ONE reply needs, in one call.
 - [acquaint.records](acquaint.records.html.md): The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slug...
 - [acquaint.refresh](acquaint.refresh.html.md): Is a record built from someone’s own writing due for a refresh? Per-corpus watermarks against what i...
-- [acquaint.render](acquaint.render.html.md): Turning a tool’s result into terminal output: &#96;(stdout, stderr, exit code)&#96;.
+- [acquaint.render](acquaint.render.html.md): Turning a tool’s result into terminal output: (stdout, stderr, exit code).
 - [acquaint.resources](acquaint.resources.html.md): Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tel...
-- [acquaint.store](acquaint.store.html.md): Where records live and how code reaches them: the data root, &#96;Store&#96; and &#96;Entity&#96;.
+- [acquaint.store](acquaint.store.html.md): Where records live and how code reaches them: the data root, Store and Entity.
 - [acquaint.sync](acquaint.sync.html.md): Private-repository sync for the data root: create the repository private, refuse anything else, guar...
 - [acquaint.tools](acquaint.tools.html.md): The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts o...
 - [acquaint.trust](acquaint.trust.html.md): The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier ...

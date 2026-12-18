@@ -29,7 +29,7 @@ fact that is expired, proposed, unsourced or in a file with an error is still gu
 |------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`read_fact`](#acquaint.factread.read_fact)(store, ref, field, \*[, ...]) | `{ok: True, value, label, source, recorded, stale?}` or `{ok: False, refused, unlock}` (or `missing`) for one fact of the entity at store key or ref `ref`.           |
 
-### acquaint.factread.leaked_facts(store, text, , least_clearance='clear', today=None)
+### acquaint.factread.leaked_facts(store, text, `*`, least_clearance='clear', today=None)
 
 `[{"entity", "field", "label"}]` for each `amber` (above `least_clearance`) or `red` fact whose value is written out in `text`, in any formatting; never the value.
 
@@ -40,7 +40,7 @@ entity (the gate cannot say it is clean).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.factread.read_fact(store, ref, field, , least_clearance='clear', ceiling='world-readable', sealed=False, purpose='', caller='', confirmed_by_operator=False, red_callers=(), outgoing=True, today=None)
+### acquaint.factread.read_fact(store, ref, field, `*`, least_clearance='clear', ceiling='world-readable', sealed=False, purpose='', caller='', confirmed_by_operator=False, red_callers=(), outgoing=True, today=None)
 
 `{ok: True, value, label, source, recorded, stale?}` or `{ok: False, refused, unlock}` (or `missing`) for one fact of the entity at store key or ref `ref`.
 
