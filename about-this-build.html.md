@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-20 16:40 UTC** from commit dae9d1d on branch main, for **acquaint 0.0.77** (from pyproject.toml).
+This documentation was built on **2026-12-20 16:51 UTC** from commit 59c1f8e on branch main, for **acquaint 0.0.78** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dae9d1dc5c4136caadd869ed0365cad765e8a04a |
+| Commit              | 59c1f8ed28193b8cde9391f113e2dfe158017157 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 50651306435                                                                   |
+| Run          | 50652573408                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dae9d1dc5c4136caadd869ed0365cad765e8a04a (in the history of the built commit) |
+| Event commit | 59c1f8ed28193b8cde9391f113e2dfe158017157 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.77, the same as the documented version.
+Latest release: 0.0.78, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout dae9d1dc5c4136caadd869ed0365cad765e8a04a
+git checkout 59c1f8ed28193b8cde9391f113e2dfe158017157
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

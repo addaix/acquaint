@@ -84,9 +84,11 @@ dropped from the file.
 | [`ask_problems`](#acquaint.asks.ask_problems)(entity, \*[, today, stale_days])      | `(severity, file, rule, message)` for the ledger and the digests it should agree with.                                                                                                                                                                                                             |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ask_view`](#acquaint.asks.ask_view)(row, \*[, now, registers])                | What is computed about a row and never stored: its phase, whose move it is, and which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by` until it is delivered; `None` when neither).                                                                                   |
-| [`asks_from_inbound`](#acquaint.asks.asks_from_inbound)(items, \*, resolve[, detect])    | `(proposals, unresolved, skipped)` for messages people sent the operator (correspond work items, or messages).                                                                                                                                                                                     |
+| [`asks_from_inbound`](#acquaint.asks.asks_from_inbound)(items, \*, resolve[, ...])       | `(proposals, unresolved, skipped)` for messages people sent the operator (correspond work items, or messages).                                                                                                                                                                                     |
 | [`asks_from_sent`](#acquaint.asks.asks_from_sent)(records, \*, resolve)               | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                                                                       |
+| [`cached_registers`](#acquaint.asks.cached_registers)(registers)                        | The same readers, each answering a code once: a listing, its views and its digest lines read a register once per ask, however many times they ask (wrapping twice is harmless).                                                                                                                    |
 | [`configured_registers`](#acquaint.asks.configured_registers)([path])                       | The register readers the config names (`[registers]` in config.toml: `<name> = "module:attr"`), imported when first called; one that does not import raises when read, so the row says why.                                                                                                        |
+| [`registers_for`](#acquaint.asks.registers_for)(rows)                                | The configured register readers, each answering a code once, when a row is kept in a register; else `None`.                                                                                                                                                                                        |
 | [`detect_request`](#acquaint.asks.detect_request)(text)                               | The sentence of `text` that asks the reader to do something, or `None`: precision first.                                                                                                                                                                                                           |
 | [`propose_from_inbound`](#acquaint.asks.propose_from_inbound)(store, items, \*, resolve)    | Open a proposed `request` row, waiting on the operator, for each message in `items` that asks them something ([`asks_from_inbound()`](#acquaint.asks.asks_from_inbound)).                                                                                                               |
 | [`propose_from_sent`](#acquaint.asks.propose_from_sent)(store, \*, resolve[, read, ...]) | Open a proposed `request` row (an awaited reply) for each sent message that expects one, on the record of each recipient: [`asks_from_sent()`](#acquaint.asks.asks_from_sent) over `read(since=since)` (correspond's records by default).                                            |
@@ -105,7 +107,7 @@ dropped from the file.
 | [`move_ask`](#acquaint.asks.move_ask)(row, \*, phase, anchor, by[, note, ...])  | Move a row to its next `phase`, with the `anchor` of the message (or the moment) that moved it and who moved it (`by`: a party, `me` for the operator, or `timer`).                                                                                                                                |
 | [`new_ask`](#acquaint.asks.new_ask)(rows, \*, sender, to, ref, at, ask[, ...]) | The new open row for an ask made at `at` in conversation `ref` (it is not added to `rows`).                                                                                                                                                                                                        |
 | [`new_said`](#acquaint.asks.new_said)(rows, \*, ref, at, readers, claims)       | The row for one message the operator sent: gists of its asks and claims, and what the message rests on (never its text).                                                                                                                                                                           |
-| [`open_threads_view`](#acquaint.asks.open_threads_view)(rows, ref)                       | The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.                                                                                                                                                                                                       |
+| [`open_threads_view`](#acquaint.asks.open_threads_view)(rows, ref, \*[, registers])      | The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored (a row kept in a register is open, and waits on whom, as its register says).                                                                                                                           |
 | [`phase_of`](#acquaint.asks.phase_of)(row)                                      | The row's phase: its own, or the one its state reads as (`None` for a superseded row).                                                                                                                                                                                                             |
 | [`project_ask`](#acquaint.asks.project_ask)(row)                                   | The fields of an ask row a pack may print, and nothing else (what is checked is what is shown).                                                                                                                                                                                                    |
 | [`project_statement`](#acquaint.asks.project_statement)(row)                             | The fields of a register row a brief or pack may print, and nothing else (what is checked is what is shown).                                                                                                                                                                                       |
@@ -199,7 +201,7 @@ one nobody can read has phase `None`, move `unknown` and no `overdue`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.asks_from_inbound(items, \*, resolve, detect=<function detect_request>)
+### acquaint.asks.asks_from_inbound(items, \*, resolve, detect=<function detect_request>, own_addresses=())
 
 `(proposals, unresolved, skipped)` for messages people sent the operator (correspond work items, or messages).
 
@@ -208,9 +210,11 @@ from its author, waiting on the operator, anchored at the message, its `source` 
 message (`correspond-in:<conversation ref>#<message id>`). The row’s `ask` is a
 gist that holds none of the sender’s words (the message stays where it is, named by
 `source`), and messages in a shared space (`SHARED_KINDS`: an issue, a workspace;
-a conversation correspond says is `audience: group`) open none. A request in a
-channel, a chat or a thread correspond does not say is `audience: one` is listed in
-`skipped`. The author’s handle (correspond’s `address`, `<channel>:<handle or id>`)
+a conversation correspond says is `audience: group`; an email with others on To or Cc)
+open none. A request opens a row only when it was said to the operator alone
+(`message_audience()`: correspond’s `audience: one`, a one-to-one kind, or an
+email to the operator’s recorded address, `own_addresses`, and nobody else); one
+nobody can place, or to several people, is listed in `skipped`. The author’s handle (correspond’s `address`, `<channel>:<handle or id>`)
 is linked to a person by `resolve`; one nobody owns
 is returned in `unresolved`, never guessed. The operator’s own messages and bots’
 are skipped silently; one that cannot make a row is listed in `skipped`.
@@ -235,6 +239,22 @@ the operator to each recipient, its `complete_by` inferred from the message, its
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.asks.cached_registers(registers)
+
+The same readers, each answering a code once: a listing, its views and its digest
+lines read a register once per ask, however many times they ask (wrapping twice is
+harmless). An error is not cached.
+
+```pycon
+>>> calls = []
+>>> regs = cached_registers({"r": lambda code: calls.append(code) or "promised"})
+>>> regs["r"]("A"), regs["r"]("A"), calls
+('promised', 'promised', ['A'])
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### acquaint.asks.configured_registers(path=None)
 
@@ -303,8 +323,10 @@ each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
 The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else.
 
 `open_only` hides settled rows; `ref` or `thread` narrows to one conversation or exchange.
-A row kept in a register is open as its register says (`registers`, [`read_register()`](#acquaint.asks.read_register));
-with no reader for it, it is listed as open, as stored.
+A row kept in a register is open, and waits on whoever its phase gives the move to,
+as its register says (`registers`, [`read_register()`](#acquaint.asks.read_register), each code read once per
+listing), and the listed copy’s `next` says so; with no reader for it, it is listed
+as stored.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -390,9 +412,10 @@ The row for one message the operator sent: gists of its asks and claims, and wha
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.open_threads_view(rows, ref)
+### acquaint.asks.open_threads_view(rows, ref, `*`, registers=None)
 
-The ledger as a digest’s “Open threads” lines for one conversation: each open row, anchored.
+The ledger as a digest’s “Open threads” lines for one conversation: each open row, anchored
+(a row kept in a register is open, and waits on whom, as its register says).
 
 ```pycon
 >>> row = new_ask([], sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send the numbers")
@@ -428,7 +451,7 @@ The fields of a register row a brief or pack may print, and nothing else (what i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### acquaint.asks.propose_from_inbound(store, items, \*, resolve, detect=<function detect_request>, cases=None, min_precision=0.9, write=False)
+### acquaint.asks.propose_from_inbound(store, items, \*, resolve, detect=<function detect_request>, cases=None, min_precision=0.9, write=False, own_addresses=())
 
 Open a proposed `request` row, waiting on the operator, for each message in `items` that asks them something ([`asks_from_inbound()`](#acquaint.asks.asks_from_inbound)).
 
@@ -485,6 +508,15 @@ Every row of the entity’s `said.yaml`, malformed ones included; raises on a fi
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.asks.registers_for(rows)
+
+The configured register readers, each answering a code once, when a row is kept in
+a register; else `None`. The config is read only then, and one that cannot be read
+gives no readers (each such row then says so), so it never hides a ledger.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### acquaint.asks.request_cases(cases=None)
 

@@ -27,7 +27,9 @@ acquaint.asks
       ask_view
       asks_from_inbound
       asks_from_sent
+      cached_registers
       configured_registers
+      registers_for
       detect_request
       propose_from_inbound
       propose_from_sent
