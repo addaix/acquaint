@@ -1412,8 +1412,8 @@ def _ask_line(row: dict) -> str:
     flag = " (proposed)" if row.get("proposed") else ""
     status = row.get("phase") or row["state"]
     view = row.get("view") or {}
-    if row.get("register") and view.get("phase"):  # the register's move, not the stored one
-        row = {**row, "next": view["move"]}
+    if row.get("register") and view.get("phase"):  # the register's phase and move
+        row, status = {**row, "next": view["move"]}, view["phase"]
     return (
         f"{row['id']} {status:<10} {row['from']} -> {row['to']}: {row['ask']} "
         f"· next: {row.get('next')} · {row['ref']} [at: {row['at']}]{flag}"
@@ -1688,9 +1688,10 @@ def _linker(store: Store) -> tuple[Any, list[str], list[str]]:
 
 
 def _own_addresses(store: Store) -> list[str]:
-    """The operator's email addresses (their record's active ``email:`` identities), so an
-    email to the operator and one of their aliases still reads as one-to-one; none when
-    no record is the operator's (an email to one address then reads as to them)."""
+    """The operator's email addresses (their record's usable ``email:`` identities): an
+    inbound email is one-to-one only when it was to one of them, so an email to the
+    operator and one of their aliases still is; none when no record is the operator's,
+    and then no email is read as said to them alone."""
     try:
         me = store[store.operator_key()]
     except (AcquaintError, KeyError):

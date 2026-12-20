@@ -1341,8 +1341,11 @@ def _recipients(message: Mapping) -> list[str] | None:
         if isinstance(value, str):
             value = [value]
         if isinstance(value, (list, tuple)):
-            pairs = getaddresses([str(v) for v in value if str(v).strip()])
-            found += [a.strip().casefold() for _, a in pairs if a.strip()]
+            given = [str(v) for v in value if str(v).strip()]
+            parsed = [a.strip().casefold() for _, a in getaddresses(given) if a.strip()]
+            if given and not parsed:  # a header that does not parse: say nothing, not "one"
+                return None
+            found += parsed
     return list(dict.fromkeys(found))
 
 
@@ -1382,6 +1385,8 @@ def message_audience(
     'unknown'
     >>> message_audience({"native": {"to": ["list@example.org"], "list_id": "<l.example.org>"}}, {})
     'group'
+    >>> message_audience({"native": {"to": ["me@example.org"], "cc": ["bo@example.net (unclosed"]}}, {}, own=me)
+    'unknown'
     >>> message_audience({}, {"kind": "inbox"})
     'unknown'
     """
@@ -1437,11 +1442,13 @@ def asks_from_inbound(
     a conversation correspond says is ``audience: group``; an email with others on To or Cc)
     open none. A request opens a row only when it was said to the operator alone
     (:func:`message_audience`: correspond's ``audience: one``, a one-to-one kind, or an
-    email to one address); one nobody can place is listed in ``skipped``. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
+    email to the operator's recorded address, ``own_addresses``, and nobody else); one
+    nobody can place, or to several people, is listed in ``skipped``. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
     is linked to a person by ``resolve``; one nobody owns
     is returned in ``unresolved``, never guessed. The operator's own messages and bots'
     are skipped silently; one that cannot make a row is listed in ``skipped``.
     """
+    own_addresses = list(own_addresses)
     proposals: list[tuple[str, dict]] = []
     unresolved: list[str] = []
     skipped: list[str] = []
@@ -1489,6 +1496,8 @@ def asks_from_inbound(
             why = (
                 "a shared space or a direct message: not told apart"
                 if kind in UNSURE_KINDS
+                else "no email address of the operator is recorded, so nothing says it was to them"
+                if not list(own_addresses) and _recipients(message)
                 else "nothing says who else it was to"
             )
             skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in {where} ({why}), not proposed; "
