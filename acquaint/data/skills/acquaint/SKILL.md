@@ -1,6 +1,6 @@
 ---
 name: acquaint
-description: Who someone is, how to reach them, and how to write to them, from the operator's local people records (acquaint). Use whenever a person, project, org or group is named in a task — to get a handle, email or alias; to check whether two names are the same person before writing them as two; before drafting anything a specific person will read; and to record something learned about someone, with its source. Triggers on "who is X", "what's X's email/handle/GitHub", "is X the same person as Y", "how do I reach X", "remember that X…", "brief me on X", "process my chat with X", and on any name in prose about to be published. Routes heavier work to acquaint-write, acquaint-read, acquaint-profile, acquaint-digest (process a conversation into notes), acquaint-sync, acquaint-meeting-todos and deslop. Query one record; never read the whole store.
+description: Who someone is, how to reach them, and how to write to them, from the operator's local people records (acquaint). Use whenever a person, project, org or group is named in a task — before saying whether a named person has an account, an address, access or a role; to get a handle, email or alias; to check whether two names are the same person before writing them as two; before drafting anything a specific person will read; and to record something learned about someone, with its source. Triggers on "who is X", "does X have an account / access", "what's X's email/handle/GitHub", "is X the same person as Y", "how do I reach X", "remember that X…", "brief me on X", "process my chat with X", and on any name in prose about to be published. Routes heavier work to acquaint-write, acquaint-read, acquaint-profile, acquaint-digest (process a conversation into notes), acquaint-sync, acquaint-meeting-todos and deslop. Query one record; never read the whole store.
 metadata:
   audience: users
 ---
@@ -10,6 +10,10 @@ metadata:
 acquaint keeps the operator's working notes about people, projects, orgs and groups as hand-editable Markdown, one folder per entity, outside every code repository (`$ACQUAINT_DATA_DIR`, else `data_dir` in `~/.config/acquaint/config.toml`, else `~/.local/share/acquaint`). Every preference in it carries its source.
 
 The point is that **consulting it is cheaper than guessing**. Use the cheapest tier that answers the question.
+
+## Resolve the name before saying what someone has
+
+Before saying whether a named person has an account, an address, access or a role, run `acquaint who <name>` and look them up elsewhere by the identities it gives (`-f email`, `-f github`, `-f aka`): the name you were given may be an alias or a nickname, and "no account under that name" is not "no account". If `who` finds nobody, answer for that exact name and say no record was found.
 
 ## Cost tiers
 
