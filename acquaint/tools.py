@@ -33,6 +33,7 @@ from acquaint.asks import (
     migrate_asks,
     move_ask,
     configured_registers,
+    registers_for as _registers_for,
     propose_from_inbound,
     propose_from_sent,
     ASKS_FILE,
@@ -85,6 +86,7 @@ from acquaint.lookup import (
     NO_CHANNEL_NAMED,
     check_text,
     find_entity,
+    USABLE_STATUSES,
     identity_status,
     match,
     reach_channels,
@@ -1244,7 +1246,8 @@ def todo_preflight(project: str, people: str, *, data_dir: str | None = None) ->
 
 def _open_threads(entity: Entity, ref: str) -> list[str]:
     try:
-        return open_threads_view(read_asks(entity), ref)
+        rows = read_asks(entity)
+        return open_threads_view(rows, ref, registers=_registers_for(rows))
     except (
         AcquaintError
     ):  # a broken ledger must not make the digest unreadable (lint reports it)
@@ -1408,6 +1411,9 @@ def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
 def _ask_line(row: dict) -> str:
     flag = " (proposed)" if row.get("proposed") else ""
     status = row.get("phase") or row["state"]
+    view = row.get("view") or {}
+    if row.get("register") and view.get("phase"):  # the register's phase and move
+        row, status = {**row, "next": view["move"]}, view["phase"]
     return (
         f"{row['id']} {status:<10} {row['from']} -> {row['to']}: {row['ask']} "
         f"· next: {row.get('next')} · {row['ref']} [at: {row['at']}]{flag}"
@@ -1428,11 +1434,7 @@ def asks(
     """The asks ledger of an entity: every request, question, offer and promise across its conversations, oldest first, with who holds the next move. Each row also carries what is computed and never stored: ``view`` (its ``phase``, whose ``move`` it is, and ``overdue``: ``respond_by`` or ``complete_by`` when that date went by, at ``now``, an ISO time, default the current one); ``overdue`` keeps only the overdue rows. ``on`` is ``me`` (waiting on the operator) or ``them`` (open, waiting on someone else); ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange (with ``ref``, ``open_threads`` is the ledger written as that conversation digest's Open threads lines). A row marked proposed is an agent's guess until a round confirms it. Rows a hand edit left malformed are not listed (``lint`` reports them). Reads only."""
     found, rows = _ledger(entity, data_dir)
     # read only when a row is kept in a register: a broken config must not hide the ledger
-    registers = (
-        _registers()
-        if any(r.get("register") for r in rows if isinstance(r, dict))
-        else None
-    )
+    registers = _registers_for(rows)
     listed = list_asks(
         rows, on=on, open_only=open_only, ref=ref, thread=thread, registers=registers
     )
@@ -1443,18 +1445,13 @@ def asks(
         "ok": True,
         "id": found.slug,
         "asks": chosen,
-        "open_threads": open_threads_view(rows, ref) if ref else None,
+        "open_threads": open_threads_view(rows, ref, registers=registers)
+        if ref
+        else None,
         "summary": f"{len(chosen)} of {len(rows)} ask(s) for {found.slug}",
         "text": "\n".join(_ask_line(r) for r in chosen) or f"no asks for {found.slug}",
     }
 
-
-def _registers() -> dict:
-    """The configured register readers, or none when the config cannot be read (each row then says so)."""
-    try:
-        return configured_registers()
-    except AcquaintError:
-        return {}
 
 
 def ask_add(
@@ -1635,9 +1632,13 @@ def ask_migrate(
 
 
 def asks_from_sent(
-    *, since: str | None = None, write: bool = False, data_dir: str | None = None
+    *,
+    since: str | None = None,
+    write: bool = False,
+    strict: bool = False,
+    data_dir: str | None = None,
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises`` once correspond emits them), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises`` once correspond emits them), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
 
@@ -1662,6 +1663,7 @@ def asks_from_sent(
         "written": write,
         "summary": f"{verb} {len(got['added'])} row(s) from {got['records']} sent record(s)"
         + _unlinked(got, ambiguous, retired),
+        **_strict(got, strict),
     }
 
 
@@ -1683,6 +1685,29 @@ def _linker(store: Store) -> tuple[Any, list[str], list[str]]:
         return seen[handle]
 
     return link, ambiguous, retired
+
+
+def _own_addresses(store: Store) -> list[str]:
+    """The operator's email addresses (their record's usable ``email:`` identities): an
+    inbound email is one-to-one only when it was to one of them, so an email to the
+    operator and one of their aliases still is; none when no record is the operator's,
+    and then no email is read as said to them alone."""
+    try:
+        me = store[store.operator_key()]
+    except (AcquaintError, KeyError):
+        return []
+    return [
+        str(i.get("value"))
+        for i in me.identities
+        if str(i.get("platform") or "").casefold() == "email"
+        and identity_status(i) in USABLE_STATUSES
+        and i.get("value")
+    ]
+
+
+def _strict(got: dict, strict: bool) -> dict:
+    """``{"outcome": "unlinked"}`` (exit 5) when ``strict`` and a handle linked to nobody."""
+    return {"outcome": "unlinked"} if strict and got.get("unresolved") else {}
 
 
 def _unlinked(got: dict, ambiguous: list[str], retired: list[str]) -> str:
@@ -1726,13 +1751,19 @@ def asks_from_inbound(
     *,
     write: bool = False,
     cases_file: str | None = None,
+    strict: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """Open an owed reply for each message someone sent the operator that asks them for something: ``text`` is JSON (``-`` reads stdin), the payload a correspond processing rule hands its command (`correspond set-rule requests "Requests to me" --run "acquaint asks-from-inbound - --write"`), a list of messages, or one message. A sentence that asks (``could you…``, ``please…``, ``pourriez-vous…``; courtesies and quoted text skipped) becomes a proposed ``request`` row from its author, waiting on the operator, anchored at the message; the author's handle is linked to a person as ``resolve`` does, never guessed. The detector is tuned for precision: it is scored on labelled cases (the shipped set, or ``cases_file``, YAML ``cases: [{text, request}]``), and with ``write`` nothing is written unless its precision reaches 0.9 on 30 cases or more (``score`` says what it reached). A message already turned into a row is skipped. Reports what would be added unless ``write``."""
+    """Open an owed reply for each message someone sent the operator that asks them for something: ``text`` is JSON (``-`` reads stdin), the payload a correspond processing rule hands its command (`correspond set-rule requests "Requests to me" --run "acquaint asks-from-inbound - --write"`), a list of messages, or one message. A sentence that asks (``could you…``, ``please…``, ``pourriez-vous…``; courtesies and quoted text skipped) becomes a proposed ``request`` row from its author, waiting on the operator, anchored at the message; the author's handle is linked to a person as ``resolve`` does, never guessed. The detector is tuned for precision: it is scored on labelled cases (the shipped set, or ``cases_file``, YAML ``cases: [{text, request}]``), and with ``write`` nothing is written unless its precision reaches 0.9 on 30 cases or more (``score`` says what it reached). A message already turned into a row is skipped. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
     got = propose_from_inbound(
-        store, _inbound_items(text), resolve=link, cases=cases_file, write=write
+        store,
+        _inbound_items(text),
+        resolve=link,
+        cases=cases_file,
+        write=write,
+        own_addresses=_own_addresses(store),
     )
     verb = "proposed" if write else "would propose"
     score = got["score"]
@@ -1745,6 +1776,7 @@ def asks_from_inbound(
         "summary": f"{verb} {len(got['added'])} owed repl(ies) from {got['messages']} message(s)"
         f" (detector precision {score['precision']} on {score['cases']} case(s))"
         + _unlinked(got, ambiguous, retired),
+        **_strict(got, strict),
     }
 
 
