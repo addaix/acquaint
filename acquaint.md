@@ -1,4 +1,4 @@
-> built 2026-12-20 09:33 UTC from 0c6d0db (main) · acquaint 0.0.76. Details: build_info.json
+> built 2026-12-20 16:40 UTC from dae9d1d (main) · acquaint 0.0.77. Details: build_info.json
 
 # index.html.md
 
@@ -4040,7 +4040,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `acquaint`
 
-Who someone is, how to reach them, and how to write to them, from the operator’s local people records (acquaint). Use whenever a person, project, org or group is named in a task — to get a handle, email or alias; to check whether two names are the same person before writing them as two; before drafting anything a specific person will read; and to record something learned about someone, with its source. Triggers on “who is X”, “what’s X’s email/handle/GitHub”, “is X the same person as Y”, “how do I reach X”, “remember that X…”, “brief me on X”, “process my chat with X”, and on any name in prose about to be published. Routes heavier work to acquaint-write, acquaint-read, acquaint-profile, acquaint-digest (process a conversation into notes), acquaint-sync, acquaint-meeting-todos and deslop. Query one record; never read the whole store.
+Who someone is, how to reach them, and how to write to them, from the operator’s local people records (acquaint). Use whenever a person, project, org or group is named in a task — before saying whether a named person has an account, an address, access or a role; to get a handle, email or alias; to check whether two names are the same person before writing them as two; before drafting anything a specific person will read; and to record something learned about someone, with its source. Triggers on “who is X”, “does X have an account / access”, “what’s X’s email/handle/GitHub”, “is X the same person as Y”, “how do I reach X”, “remember that X…”, “brief me on X”, “process my chat with X”, and on any name in prose about to be published. Routes heavier work to acquaint-write, acquaint-read, acquaint-profile, acquaint-digest (process a conversation into notes), acquaint-sync, acquaint-meeting-todos and deslop. Query one record; never read the whole store.
 
 ```bash
 gh skill install addaix/acquaint acquaint --agent claude-code
@@ -4166,18 +4166,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 09:33 UTC** from commit 0c6d0db on branch main, for **acquaint 0.0.76** (from pyproject.toml).
+This documentation was built on **2026-12-20 16:40 UTC** from commit dae9d1d on branch main, for **acquaint 0.0.77** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.76) is behind the latest release on PyPI (0.0.77): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0c6d0db27d61b9358362b1dc0062f51c820cd32a |
+| Commit              | dae9d1dc5c4136caadd869ed0365cad765e8a04a |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4188,9 +4186,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 50607712155                                                                   |
+| Run          | 50651306435                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0c6d0db27d61b9358362b1dc0062f51c820cd32a (in the history of the built commit) |
+| Event commit | dae9d1dc5c4136caadd869ed0365cad765e8a04a (in the history of the built commit) |
 
 ## Tools
 
@@ -4215,13 +4213,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.77, newer than the documented version (0.0.76).
+Latest release: 0.0.77, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 0c6d0db27d61b9358362b1dc0062f51c820cd32a
+git checkout dae9d1dc5c4136caadd869ed0365cad765e8a04a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
