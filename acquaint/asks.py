@@ -1343,7 +1343,9 @@ def _recipients(message: Mapping) -> list[str] | None:
         if isinstance(value, (list, tuple)):
             given = [str(v) for v in value if str(v).strip()]
             parsed = [a.strip().casefold() for _, a in getaddresses(given) if a.strip()]
-            if given and not parsed:  # a header that does not parse: say nothing, not "one"
+            if (
+                given and not parsed
+            ):  # a header that does not parse: say nothing, not "one"
                 return None
             found += parsed
     return list(dict.fromkeys(found))

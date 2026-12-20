@@ -1453,7 +1453,6 @@ def asks(
     }
 
 
-
 def ask_add(
     entity: str,
     ask: str,
