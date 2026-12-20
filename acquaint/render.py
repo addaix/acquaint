@@ -27,6 +27,7 @@ EXIT_CODES = {
     "due": 0,  # refresh-due: a refresh is due
     "not_due": 1,  # refresh-due: nothing is due (a script gates on "exit 0 means go")
     "unchecked": 4,  # refresh-due: could not tell (no sources.md, an unreadable record or config)
+    "unlinked": 5,  # asks-from-inbound / asks-from-sent --strict: a handle linked to nobody
 }
 
 

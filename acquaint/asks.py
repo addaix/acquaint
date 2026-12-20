@@ -103,7 +103,9 @@ __all__ = [
     "MIN_PRECISION",
     "asks_from_inbound",
     "asks_from_sent",
+    "cached_registers",
     "configured_registers",
+    "registers_for",
     "detect_request",
     "propose_from_inbound",
     "propose_from_sent",
@@ -920,25 +922,28 @@ def list_asks(
     """The well-formed rows, oldest ask first (by time, not by text); ``on="me"`` keeps the open ones waiting on the operator, ``on="them"`` the open ones waiting on someone else.
 
     ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange.
-    A row kept in a register is open as its register says (``registers``, :func:`read_register`);
-    with no reader for it, it is listed as open, as stored.
+    A row kept in a register is open, and waits on whoever its phase gives the move to,
+    as its register says (``registers``, :func:`read_register`, each code read once per
+    listing); with no reader for it, it is listed as stored.
     """
     if on not in (None, "me", "them"):
         raise AcquaintError(f"on must be 'me' or 'them'; got {on!r}")
+    registers = cached_registers(registers)
     chosen = []
     for row in rows:
         if _ask_shape(row):
             continue
-        is_open = row["state"] == "open"
+        is_open, nxt = row["state"] == "open", row["next"]
         if row.get("register") and registers and (open_only or on):
             kept = read_register(row, registers)
-            if kept["phase"] is not None:
+            if kept["phase"] is not None:  # the register's phase, and whose move it gives
                 is_open = PHASE_STATE[kept["phase"]] == "open"
+                nxt = whose_move({**row, "phase": kept["phase"]})
         if (open_only or on) and not is_open:
             continue
-        if on == "me" and row["next"] != OPERATOR:
+        if on == "me" and nxt != OPERATOR:
             continue
-        if on == "them" and row["next"] in (OPERATOR, "nobody"):
+        if on == "them" and nxt in (OPERATOR, "nobody"):
             continue
         if ref and row["ref"] != ref:
             continue
@@ -1102,17 +1107,28 @@ def propose_from_sent(
     }
 
 
-def open_threads_view(rows: Sequence[dict], ref: str) -> list[str]:
-    """The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored.
+def open_threads_view(
+    rows: Sequence[dict],
+    ref: str,
+    *,
+    registers: Mapping[str, Callable[[str], Any]] | None = None,
+) -> list[str]:
+    """The ledger as a digest's "Open threads" lines for one conversation: each open row, anchored
+    (a row kept in a register is open, and waits on whom, as its register says).
 
     >>> row = new_ask([], sender="me", to="ada-lovelace", ref="slack:x", at="2026-11-03T10:15:00+01:00", ask="Send the numbers")
     >>> open_threads_view([row], "slack:x")
     ['- Send the numbers: waiting on ada-lovelace [at: 2026-11-03T10:15:00+01:00] (a1)']
     """
-    return [
-        f"- {r['ask']}: waiting on {r['next']} [at: {r['at']}] ({r['id']})"
-        for r in list_asks(rows, open_only=True, ref=ref)
-    ]
+    registers = cached_registers(registers)
+    lines = []
+    for r in list_asks(rows, open_only=True, ref=ref, registers=registers):
+        nxt = r["next"]
+        if r.get("register") and registers:
+            phase = read_register(r, registers)["phase"]
+            nxt = whose_move({**r, "phase": phase}) if phase else nxt
+        lines.append(f"- {r['ask']}: waiting on {nxt} [at: {r['at']}] ({r['id']})")
+    return lines
 
 
 # -------------------------------------------------- rows from inbound requests (#127)
@@ -1303,6 +1319,55 @@ def _inbound_message(item: Mapping) -> Mapping:
     return message
 
 
+#: Conversation kinds that are always between the operator and one person (Signal's
+#: ``person``): a request there opens a row even when correspond gives no audience.
+ONE_TO_ONE_KINDS = frozenset({"person"})
+
+
+def _recipients(message: Mapping) -> list[str] | None:
+    """The addresses a message was sent to (``native.to`` and ``native.cc``, as correspond's
+    mail adapter gives them), or ``None`` when the message does not say."""
+    native = message.get("native") if isinstance(message.get("native"), Mapping) else {}
+    if not any(k in native for k in ("to", "cc")):
+        return None
+    found: list[str] = []
+    for key in ("to", "cc"):
+        value = native.get(key)
+        if isinstance(value, str):
+            value = value.split(",")
+        if isinstance(value, (list, tuple)):
+            found += [str(v).strip().casefold() for v in value if str(v).strip()]
+    return list(dict.fromkeys(found))
+
+
+def message_audience(message: Mapping, conversation: Any) -> str:
+    """``one``, ``group`` or ``unknown``: who a message was said to.
+
+    What correspond says of the conversation first (its ``audience``), then a kind that
+    is always one-to-one (:data:`ONE_TO_ONE_KINDS`), then the message's own recipients
+    (an email to one address is one-to-one; with others on To or Cc it is not); a
+    channel, a chat or a thread correspond does not place stays ``unknown``.
+
+    >>> message_audience({"native": {"to": ["me@example.org"], "cc": []}}, {"kind": "folder"})
+    'one'
+    >>> message_audience({"native": {"to": ["me@example.org"], "cc": "bo@example.org"}}, {"kind": "folder"})
+    'group'
+    >>> message_audience({}, {"kind": "inbox"})
+    'unknown'
+    """
+    conv = conversation if isinstance(conversation, Mapping) else {}
+    if conv.get("audience") in ("one", "group"):
+        return conv["audience"]
+    if conv.get("kind") in ONE_TO_ONE_KINDS:
+        return "one"
+    if conv.get("kind") in UNSURE_KINDS:  # a chat's recipients are not on the message
+        return "unknown"
+    recipients = _recipients(message)
+    if recipients:
+        return "one" if len(recipients) == 1 else "group"
+    return "unknown"
+
+
 def _inbound_source(ref: str, message_id: str) -> str:
     whole = f"{INBOUND_SOURCE}{ref}#{message_id}"
     if len(whole) <= _MAX_FIELD:
@@ -1327,9 +1392,10 @@ def asks_from_inbound(
     message (``correspond-in:<conversation ref>#<message id>``). The row's ``ask`` is a
     gist that holds none of the sender's words (the message stays where it is, named by
     ``source``), and messages in a shared space (:data:`SHARED_KINDS`: an issue, a workspace;
-    a conversation correspond says is ``audience: group``) open none. A request in a
-    channel, a chat or a thread correspond does not say is ``audience: one`` is listed in
-    ``skipped``. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
+    a conversation correspond says is ``audience: group``; an email with others on To or Cc)
+    open none. A request opens a row only when it was said to the operator alone
+    (:func:`message_audience`: correspond's ``audience: one``, a one-to-one kind, or an
+    email to one address); one nobody can place is listed in ``skipped``. The author's handle (correspond's ``address``, ``<channel>:<handle or id>``)
     is linked to a person by ``resolve``; one nobody owns
     is returned in ``unresolved``, never guessed. The operator's own messages and bots'
     are skipped silently; one that cannot make a row is listed in ``skipped``.
@@ -1369,11 +1435,18 @@ def asks_from_inbound(
         gist = detect(str(message.get("text") or ""))
         if not gist:
             continue
-        if (
-            kind in UNSURE_KINDS and audience != "one"
-        ):  # a channel or a direct message: correspond does not say which (``audience: one`` does)
-            skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in a {kind} (a shared space or a "
-                           "direct message: not told apart), not proposed; add it with ask-add if it is yours")  # fmt: skip
+        said_to = message_audience(message, conversation)
+        if said_to == "group":  # others on To or Cc: rarely the operator's alone to answer
+            continue
+        if said_to != "one":  # nothing says it was to the operator alone (#133)
+            where = f"a {kind}" if kind else "a conversation"
+            why = (
+                "a shared space or a direct message: not told apart"
+                if kind in UNSURE_KINDS
+                else "nothing says who else it was to"
+            )
+            skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request in {where} ({why}), not proposed; "
+                           "add it with ask-add if it is yours")  # fmt: skip
             continue
         channel = author.get("channel") or str(ref).split(":", 1)[0]
         handle = author.get(
@@ -1558,6 +1631,53 @@ def read_register(
         out["error"] = f"{name} said {said!r} of {code}, which is no phase or state"
     out["phase"] = phase
     return out
+
+
+def cached_registers(
+    registers: Mapping[str, Callable[[str], Any]] | None,
+) -> dict[str, Callable[[str], Any]] | None:
+    """The same readers, each answering a code once: a listing, its views and its digest
+    lines read a register once per ask, however many times they ask (wrapping twice is
+    harmless). An error is not cached.
+
+    >>> calls = []
+    >>> regs = cached_registers({"r": lambda code: calls.append(code) or "promised"})
+    >>> regs["r"]("A"), regs["r"]("A"), calls
+    ('promised', 'promised', ['A'])
+    """
+    if not registers:
+        return registers  # type: ignore[return-value]
+    out = {}
+    for name, reader in registers.items():
+        if getattr(reader, "_acquaint_cached", False):
+            out[name] = reader
+            continue
+        out[name] = _memo(reader)
+    return out
+
+
+def _memo(reader: Callable[[str], Any]) -> Callable[[str], Any]:
+    seen: dict[str, Any] = {}
+
+    def cached(code: str) -> Any:
+        if code not in seen:
+            seen[code] = reader(code)
+        return seen[code]
+
+    cached._acquaint_cached = True  # type: ignore[attr-defined]
+    return cached
+
+
+def registers_for(rows: Sequence[Any]) -> dict[str, Callable[[str], Any]] | None:
+    """The configured register readers, each answering a code once, when a row is kept in
+    a register; else ``None``. The config is read only then, and one that cannot be read
+    gives no readers (each such row then says so), so it never hides a ledger."""
+    if not any(isinstance(r, Mapping) and r.get("register") for r in rows):
+        return None
+    try:
+        return cached_registers(configured_registers())
+    except AcquaintError:
+        return {}
 
 
 def configured_registers(path: Any = None) -> dict[str, Callable[[str], Any]]:

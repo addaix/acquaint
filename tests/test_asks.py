@@ -853,6 +853,8 @@ def _person(tmp_path, slug="ada-lovelace", name="Ada Lovelace", address="ada@exa
 def _item(text, *, mid="m1", address="ada@example.org", **author):
     message = {
         "id": mid, "conversation": {"ref": "email:example/INBOX"}, "sent_at": T0, "text": text,
+        # as correspond's mail adapter gives them: to the operator alone (#133)
+        "native": {"to": ["me@example.org"], "cc": []},
         # as correspond's ChannelIdentity.to_dict() gives it: address is "<channel>:<handle or id>"
         "author": {"channel": "email", "native_id": address, "handle": address, "display_name": None,
                    "is_bot": False, "is_self": False, "authority": None, "address": f"email:{address}", **author},
@@ -1129,3 +1131,77 @@ def test_a_greeting_that_announces_an_absence_is_not_read_as_about_one():
     assert detect_request("Hi, on Monday I am out of the office.\nCould you contact Bob?") is None
     assert detect_request("Hello, for now I'm out of office.\nCould you contact Bob?") is None
     assert detect_request("Dear Ada, re the out of office rota.\nCould you send me the dates?")
+
+
+# ------------------------------------------------------------------ #133, the rest
+
+
+def test_an_email_with_others_on_cc_or_no_recipients_opens_no_row(tmp_path):
+    import json
+
+    _person(tmp_path)
+    cc = _item("Could you send the slides?", mid="c1")
+    cc["message"]["native"] = {"to": ["me@example.org"], "cc": "bo@example.org, cy@example.org"}
+    bare = _item("Could you send the slides?", mid="c2")
+    del bare["message"]["native"]
+    signal = _item("Could you send the slides?", mid="c3")
+    del signal["message"]["native"]
+    signal["message"]["conversation"] = {"ref": "signal:+1555", "kind": "person"}
+    signal["message"]["author"] = {**signal["message"]["author"], "channel": "email"}
+    out = tools.asks_from_inbound(json.dumps([cc, bare, signal]), data_dir=str(tmp_path))
+    assert [r["key"] for r in out["added"]] == ["people/ada-lovelace"]  # the one-to-one kind
+    assert len(out["skipped"]) == 1 and "c2" in out["skipped"][0]  # cc'd: dropped; unknown: listed
+    assert "nothing says who else" in out["skipped"][0]
+
+
+def test_strict_makes_an_unlinked_author_a_failing_exit(tmp_path):
+    import json
+
+    from acquaint.render import exit_code
+
+    _person(tmp_path)
+    stranger = _item("Could you send the slides?", mid="s1", address="nobody@example.org")
+    loose = tools.asks_from_inbound(json.dumps([stranger]), data_dir=str(tmp_path))
+    assert loose["unresolved"] and exit_code(loose) == 0  # a correspond rule's batch drains
+    strict = tools.asks_from_inbound(json.dumps([stranger]), strict=True, data_dir=str(tmp_path))
+    assert strict["outcome"] == "unlinked" and exit_code(strict) == 5
+    ok = tools.asks_from_inbound(json.dumps([_item("Could you send it?", mid="s2")]), strict=True,
+                                 data_dir=str(tmp_path))  # fmt: skip
+    assert "outcome" not in ok and exit_code(ok) == 0
+
+
+def _registered(tmp_path, monkeypatch, phase):
+    import sys
+    import types
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Approve the budget", sender="me", to="ada-lovelace", ref=REF, at=T0,
+                  confirmed=True, register="askafter:AA-12", data_dir=data)  # fmt: skip
+    calls = []
+    module = types.ModuleType("fake_register_133")
+    module.phase = lambda code: calls.append(code) or phase
+    monkeypatch.setitem(sys.modules, "fake_register_133", module)
+    config = tmp_path / "config"
+    (config / "acquaint").mkdir(parents=True, exist_ok=True)
+    (config / "acquaint" / "config.toml").write_text('[registers]\naskafter = "fake_register_133:phase"\n', encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+    monkeypatch.setenv("APPDATA", str(config))
+    return data, calls
+
+
+def test_on_me_follows_the_register_s_move_and_reads_each_code_once(tmp_path, monkeypatch):
+    # stored: waiting on ada; the register says delivered, so the move is the operator's
+    data, calls = _registered(tmp_path, monkeypatch, "delivered")
+    [row] = tools.asks("ada-lovelace", on="me", data_dir=data)["asks"]
+    assert row["view"]["move"] == "me"
+    assert calls == ["AA-12"]  # listed and viewed: one read
+    assert tools.asks("ada-lovelace", on="them", data_dir=data)["asks"] == []
+
+
+def test_open_threads_and_the_digest_follow_the_register(tmp_path, monkeypatch):
+    data, _ = _registered(tmp_path, monkeypatch, "satisfied")
+    assert tools.asks("ada-lovelace", ref=REF, data_dir=data)["open_threads"] == []
+    data2, _ = _registered(tmp_path / "b", monkeypatch, "delivered")
+    (line,) = tools.asks("ada-lovelace", ref=REF, data_dir=data2)["open_threads"]
+    assert "waiting on me" in line

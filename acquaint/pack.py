@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from acquaint.asks import (
+    registers_for,
     list_asks,
     mentions,
     project_ask,
@@ -470,8 +471,12 @@ def compose_pack(
                 {k: v for k, v in r.items() if k != "reader_keys"}
                 for r in read_asks(entity)
             ]
-            on_me += [{**r, "entity": entity.slug} for r in list_asks(rows, on="me")]
-            on_them += [{**r, "entity": entity.slug} for r in list_asks(rows, on="them")]
+            # a row kept in a register waits on whom its register says (#133)
+            registers = registers_for(rows)
+            on_me += [{**r, "entity": entity.slug}
+                      for r in list_asks(rows, on="me", registers=registers)]  # fmt: skip
+            on_them += [{**r, "entity": entity.slug}
+                        for r in list_asks(rows, on="them", registers=registers)]  # fmt: skip
         except (
             AcquaintError
         ):  # the parser's message quotes the offending line: say nothing of it
