@@ -13,7 +13,7 @@ The point is that **consulting it is cheaper than guessing**. Use the cheapest t
 
 ## Resolve the name before saying what someone has
 
-Before saying whether a named person has an account, an address, access or a role, run `acquaint who <name>` and look them up elsewhere by the identities it gives (`-f email`, `-f github`, `-f aka`): the name you were given may be an alias or a nickname, and "no account under that name" is not "no account". If `who` finds nobody, say the name did not resolve and answer by that name.
+Before saying whether a named person has an account, an address, access or a role, run `acquaint who <name>` and look them up elsewhere by the identities it gives (`-f email`, `-f github`, `-f aka`): the name you were given may be an alias or a nickname, and "no account under that name" is not "no account". If `who` finds nobody, answer for that exact name and say no record was found.
 
 ## Cost tiers
 
