@@ -1683,6 +1683,23 @@ def _linker(store: Store) -> tuple[Any, list[str], list[str]]:
     return link, ambiguous, retired
 
 
+def _own_addresses(store: Store) -> list[str]:
+    """The operator's email addresses (their record's active ``email:`` identities), so an
+    email to the operator and one of their aliases still reads as one-to-one; none when
+    no record is the operator's (an email to one address then reads as to them)."""
+    try:
+        me = store[store.operator_key()]
+    except (AcquaintError, KeyError):
+        return []
+    return [
+        str(i.get("value"))
+        for i in me.identities
+        if str(i.get("platform") or "").casefold() == "email"
+        and str(i.get("status") or "active") == "active"
+        and i.get("value")
+    ]
+
+
 def _strict(got: dict, strict: bool) -> dict:
     """``{"outcome": "unlinked"}`` (exit 5) when ``strict`` and a handle linked to nobody."""
     return {"outcome": "unlinked"} if strict and got.get("unresolved") else {}
@@ -1736,7 +1753,12 @@ def asks_from_inbound(
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
     got = propose_from_inbound(
-        store, _inbound_items(text), resolve=link, cases=cases_file, write=write
+        store,
+        _inbound_items(text),
+        resolve=link,
+        cases=cases_file,
+        write=write,
+        own_addresses=_own_addresses(store),
     )
     verb = "proposed" if write else "would propose"
     score = got["score"]

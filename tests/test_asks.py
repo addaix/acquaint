@@ -1150,8 +1150,39 @@ def test_an_email_with_others_on_cc_or_no_recipients_opens_no_row(tmp_path):
     signal["message"]["author"] = {**signal["message"]["author"], "channel": "email"}
     out = tools.asks_from_inbound(json.dumps([cc, bare, signal]), data_dir=str(tmp_path))
     assert [r["key"] for r in out["added"]] == ["people/ada-lovelace"]  # the one-to-one kind
-    assert len(out["skipped"]) == 1 and "c2" in out["skipped"][0]  # cc'd: dropped; unknown: listed
-    assert "nothing says who else" in out["skipped"][0]
+    assert [k.split("#")[1].split(":")[0] for k in out["skipped"]] == ["c1", "c2"]  # both listed
+    assert "several people" in out["skipped"][0] and "nothing says who else" in out["skipped"][1]
+
+
+def test_the_operator_s_own_addresses_decide_who_an_email_was_to(tmp_path):
+    import json
+
+    _person(tmp_path)
+    data = str(tmp_path)
+    tools.new("person", "Me Myself", data_dir=data)
+    tools.remember("me-myself", "email:me@example.org", kind="identity", source="test", data_dir=data)
+    tools.remember("me-myself", "email:me@example.net", kind="identity", source="test", data_dir=data)
+    profile = tmp_path / "people" / "me-myself" / "PROFILE.md"
+    profile.write_text(profile.read_text().replace("---\n", "---\noperator: true\n", 1))
+    aliased = _item("Could you send the slides?", mid="o1")
+    aliased["message"]["native"] = {"to": ["me@example.org"], "cc": ["me@example.net", "ada@example.org"]}
+    # as correspond's mail adapter builds it: an address conversation under a folder
+    aliased["message"]["conversation"] = {"ref": "email:example/INBOX/ada@example.org", "kind": "address",
+                                          "audience": "unknown", "parent": "email:example/INBOX"}
+    bcc = _item("Could you send the slides?", mid="o2")
+    bcc["message"]["native"] = {"to": ["someone@example.org"], "cc": []}
+    listed = _item("Could you send the slides?", mid="o3")
+    listed["message"]["native"] = {"to": ["me@example.org"], "list_id": "<team.example.org>"}
+    out = tools.asks_from_inbound(json.dumps([aliased, bcc, listed]), data_dir=data)
+    assert len(out["added"]) == 1 and "o1" in out["added"][0]["source"]
+    assert ["o2" in out["skipped"][0], "o3" in out["skipped"][1]] == [True, True]
+
+
+def test_a_withdrawn_row_the_register_reopens_waits_on_whom_the_register_says(tmp_path, monkeypatch):
+    data, _ = _registered(tmp_path, monkeypatch, "promised", confirmed=False)
+    tools.ask_settle("ada-lovelace", "a1", state="withdrawn", anchor="2026-11-04", data_dir=data)
+    [row] = tools.asks("ada-lovelace", on="them", data_dir=data)["asks"]  # promised: ada performs
+    assert row["id"] == "a1"
 
 
 def test_strict_makes_an_unlinked_author_a_failing_exit(tmp_path):
@@ -1170,14 +1201,14 @@ def test_strict_makes_an_unlinked_author_a_failing_exit(tmp_path):
     assert "outcome" not in ok and exit_code(ok) == 0
 
 
-def _registered(tmp_path, monkeypatch, phase):
+def _registered(tmp_path, monkeypatch, phase, *, confirmed=True):
     import sys
     import types
 
     data = str(tmp_path)
     tools.new("person", "Ada Lovelace", data_dir=data)
     tools.ask_add("ada-lovelace", "Approve the budget", sender="me", to="ada-lovelace", ref=REF, at=T0,
-                  confirmed=True, register="askafter:AA-12", data_dir=data)  # fmt: skip
+                  confirmed=confirmed, register="askafter:AA-12", data_dir=data)  # fmt: skip
     calls = []
     module = types.ModuleType("fake_register_133")
     module.phase = lambda code: calls.append(code) or phase

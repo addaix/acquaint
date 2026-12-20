@@ -938,7 +938,9 @@ def list_asks(
             kept = read_register(row, registers)
             if kept["phase"] is not None:  # the register's phase, and whose move it gives
                 is_open = PHASE_STATE[kept["phase"]] == "open"
-                nxt = whose_move({**row, "phase": kept["phase"]})
+                nxt = whose_move(
+                    {**row, "phase": kept["phase"], "state": PHASE_STATE[kept["phase"]]}
+                )
         if (open_only or on) and not is_open:
             continue
         if on == "me" and nxt != OPERATOR:
@@ -1126,7 +1128,11 @@ def open_threads_view(
         nxt = r["next"]
         if r.get("register") and registers:
             phase = read_register(r, registers)["phase"]
-            nxt = whose_move({**r, "phase": phase}) if phase else nxt
+            nxt = (
+                whose_move({**r, "phase": phase, "state": PHASE_STATE[phase]})
+                if phase
+                else nxt
+            )
         lines.append(f"- {r['ask']}: waiting on {nxt} [at: {r['at']}] ({r['id']})")
     return lines
 
@@ -1322,6 +1328,9 @@ def _inbound_message(item: Mapping) -> Mapping:
 #: Conversation kinds that are always between the operator and one person (Signal's
 #: ``person``): a request there opens a row even when correspond gives no audience.
 ONE_TO_ONE_KINDS = frozenset({"person"})
+#: ``(channel, kind)`` pairs that are always to the operator alone: a message left in their
+#: web feedback inbox, a response to their form.
+ONE_TO_ONE_CHANNEL_KINDS = frozenset({("webinbox", "inbox"), ("gforms", "form")})
 
 
 def _recipients(message: Mapping) -> list[str] | None:
@@ -1340,32 +1349,65 @@ def _recipients(message: Mapping) -> list[str] | None:
     return list(dict.fromkeys(found))
 
 
-def message_audience(message: Mapping, conversation: Any) -> str:
+def _bare(address: Any) -> str:
+    """An address without its ``<channel>:`` prefix, case folded."""
+    text = str(address or "").strip().casefold()
+    return text.split(":", 1)[1] if text.startswith("email:") else text
+
+
+def message_audience(
+    message: Mapping,
+    conversation: Any,
+    *,
+    own: Iterable[str] = (),
+    author: Any = None,
+) -> str:
     """``one``, ``group`` or ``unknown``: who a message was said to.
 
     What correspond says of the conversation first (its ``audience``), then a kind that
-    is always one-to-one (:data:`ONE_TO_ONE_KINDS`), then the message's own recipients
-    (an email to one address is one-to-one; with others on To or Cc it is not); a
-    channel, a chat or a thread correspond does not place stays ``unknown``.
+    is always one-to-one (:data:`ONE_TO_ONE_KINDS`, :data:`ONE_TO_ONE_CHANNEL_KINDS`),
+    then the message's own recipients: a mailing list (``native.list_id``) is a group;
+    an email is one-to-one when, the author and the operator's own addresses (``own``)
+    left aside, nobody else is on To or Cc, and, when ``own`` is known, one of them was.
+    A channel, a chat or a thread correspond does not place stays ``unknown``.
 
-    >>> message_audience({"native": {"to": ["me@example.org"], "cc": []}}, {"kind": "folder"})
+    >>> me = ["me@example.org", "me@example.net"]
+    >>> message_audience({"native": {"to": ["me@example.org"], "cc": []}}, {"kind": "address"}, own=me)
     'one'
-    >>> message_audience({"native": {"to": ["me@example.org"], "cc": "bo@example.org"}}, {"kind": "folder"})
+    >>> message_audience({"native": {"to": ["Me@example.org"], "cc": "me@example.net, ada@example.org"}},
+    ...                  {"kind": "address"}, own=me, author="email:ada@example.org")
+    'one'
+    >>> message_audience({"native": {"to": ["me@example.org"], "cc": "bo@example.org"}}, {"kind": "address"}, own=me)
+    'group'
+    >>> message_audience({"native": {"to": ["other@example.org"], "cc": []}}, {"kind": "address"}, own=me)
+    'unknown'
+    >>> message_audience({"native": {"to": ["list@example.org"], "list_id": "<l.example.org>"}}, {})
     'group'
     >>> message_audience({}, {"kind": "inbox"})
     'unknown'
     """
     conv = conversation if isinstance(conversation, Mapping) else {}
+    kind = conv.get("kind")
+    channel = str(conv.get("ref") or "").split(":", 1)[0]
     if conv.get("audience") in ("one", "group"):
         return conv["audience"]
-    if conv.get("kind") in ONE_TO_ONE_KINDS:
+    if kind in ONE_TO_ONE_KINDS or (channel, kind) in ONE_TO_ONE_CHANNEL_KINDS:
         return "one"
-    if conv.get("kind") in UNSURE_KINDS:  # a chat's recipients are not on the message
+    if kind in UNSURE_KINDS:  # a chat's recipients are not on the message
         return "unknown"
+    native = message.get("native") if isinstance(message.get("native"), Mapping) else {}
+    if native.get("list_id"):
+        return "group"
     recipients = _recipients(message)
-    if recipients:
-        return "one" if len(recipients) == 1 else "group"
-    return "unknown"
+    if not recipients:
+        return "unknown"
+    mine = {_bare(a) for a in own if str(a).strip()}
+    if mine and not any(r in mine for r in recipients):
+        return "unknown"  # the operator was in Bcc, or it was forwarded
+    others = [r for r in recipients if r not in mine and r != _bare(author)]
+    if others:  # without ``own``, a lone recipient is taken to be the operator
+        return "group" if (len(others) > 1 or mine) else "one"
+    return "one"
 
 
 def _inbound_source(ref: str, message_id: str) -> str:
@@ -1384,6 +1426,7 @@ def asks_from_inbound(
     *,
     resolve: Callable[[str], str | None],
     detect: Callable[[str], str | None] = detect_request,
+    own_addresses: Iterable[str] = (),
 ) -> tuple[list[tuple[str, dict]], list[str], list[str]]:
     """``(proposals, unresolved, skipped)`` for messages people sent the operator (correspond work items, or messages).
 
@@ -1435,8 +1478,12 @@ def asks_from_inbound(
         gist = detect(str(message.get("text") or ""))
         if not gist:
             continue
-        said_to = message_audience(message, conversation)
-        if said_to == "group":  # others on To or Cc: rarely the operator's alone to answer
+        said_to = message_audience(
+            message, conversation, own=own_addresses, author=author.get("address")
+        )
+        if said_to == "group":  # others on To or Cc, or a list: listed, so it is seen
+            skipped.append(f"{_inbound_source(str(ref), str(mid))}: a request to several people (others on "
+                           "To or Cc, or a mailing list), not proposed; add it with ask-add if it is yours")  # fmt: skip
             continue
         if said_to != "one":  # nothing says it was to the operator alone (#133)
             where = f"a {kind}" if kind else "a conversation"
@@ -1490,6 +1537,7 @@ def propose_from_inbound(
     cases: Any = None,
     min_precision: float = MIN_PRECISION,
     write: bool = False,
+    own_addresses: Iterable[str] = (),
 ) -> dict:
     """Open a proposed ``request`` row, waiting on the operator, for each message in ``items`` that asks them something (:func:`asks_from_inbound`).
 
@@ -1512,7 +1560,7 @@ def propose_from_inbound(
             f"in at least {MIN_CASES}: nothing written"
         )
     proposals, unresolved, skipped = asks_from_inbound(
-        items, resolve=resolve, detect=detect
+        items, resolve=resolve, detect=detect, own_addresses=own_addresses
     )
     added = _open_proposals(store, proposals, skipped=skipped, write=write)
     return {
