@@ -842,9 +842,27 @@ def test_a_sent_record_without_recipients_is_reported_and_a_failed_listing_is_an
 # --------------------------------------------- inbound requests, promises, registers (#127)
 
 
+def _me(tmp_path, *addresses):
+    """The operator's record, with their email addresses (an inbound email is one-to-one
+    only when it was to one of them)."""
+    from acquaint.records import dump_yaml
+
+    if (tmp_path / "people" / "me-myself").exists():
+        return
+    tools.new("person", "Me Myself", data_dir=str(tmp_path))
+    profile = tmp_path / "people" / "me-myself" / "PROFILE.md"
+    profile.write_text(profile.read_text().replace("---\n", "---\noperator: true\n", 1))
+    found = [{"platform": "email", "value": a, "source": "operator", "status": "active"}
+             for a in addresses or ("me@example.org",)]  # fmt: skip
+    (tmp_path / "people" / "me-myself" / "identities.yaml").write_text(
+        dump_yaml({"identities": found}), encoding="utf-8"
+    )
+
+
 def _person(tmp_path, slug="ada-lovelace", name="Ada Lovelace", address="ada@example.org"):
     from acquaint.records import dump_yaml
 
+    _me(tmp_path)
     tools.new("person", name, data_dir=str(tmp_path))
     identities = dump_yaml({"identities": [{"platform": "email", "value": address, "source": "operator", "status": "active"}]})
     (tmp_path / "people" / slug / "identities.yaml").write_text(identities, encoding="utf-8")
@@ -1157,13 +1175,9 @@ def test_an_email_with_others_on_cc_or_no_recipients_opens_no_row(tmp_path):
 def test_the_operator_s_own_addresses_decide_who_an_email_was_to(tmp_path):
     import json
 
+    _me(tmp_path, "me@example.org", "Me@Example.NET")
     _person(tmp_path)
     data = str(tmp_path)
-    tools.new("person", "Me Myself", data_dir=data)
-    tools.remember("me-myself", "email:me@example.org", kind="identity", source="test", data_dir=data)
-    tools.remember("me-myself", "email:me@example.net", kind="identity", source="test", data_dir=data)
-    profile = tmp_path / "people" / "me-myself" / "PROFILE.md"
-    profile.write_text(profile.read_text().replace("---\n", "---\noperator: true\n", 1))
     aliased = _item("Could you send the slides?", mid="o1")
     aliased["message"]["native"] = {"to": ["me@example.org"], "cc": ["me@example.net", "ada@example.org"]}
     # as correspond's mail adapter builds it: an address conversation under a folder

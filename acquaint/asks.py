@@ -64,6 +64,7 @@ dropped from the file.
 
 from __future__ import annotations
 
+from email.utils import getaddresses
 import os
 import re
 import threading
@@ -924,7 +925,8 @@ def list_asks(
     ``open_only`` hides settled rows; ``ref`` or ``thread`` narrows to one conversation or exchange.
     A row kept in a register is open, and waits on whoever its phase gives the move to,
     as its register says (``registers``, :func:`read_register`, each code read once per
-    listing); with no reader for it, it is listed as stored.
+    listing), and the listed copy's ``next`` says so; with no reader for it, it is listed
+    as stored.
     """
     if on not in (None, "me", "them"):
         raise AcquaintError(f"on must be 'me' or 'them'; got {on!r}")
@@ -943,6 +945,8 @@ def list_asks(
                 )
         if (open_only or on) and not is_open:
             continue
+        if nxt != row["next"]:
+            row = {**row, "next": nxt}
         if on == "me" and nxt != OPERATOR:
             continue
         if on == "them" and nxt in (OPERATOR, "nobody"):
@@ -1125,15 +1129,7 @@ def open_threads_view(
     registers = cached_registers(registers)
     lines = []
     for r in list_asks(rows, open_only=True, ref=ref, registers=registers):
-        nxt = r["next"]
-        if r.get("register") and registers:
-            phase = read_register(r, registers)["phase"]
-            nxt = (
-                whose_move({**r, "phase": phase, "state": PHASE_STATE[phase]})
-                if phase
-                else nxt
-            )
-        lines.append(f"- {r['ask']}: waiting on {nxt} [at: {r['at']}] ({r['id']})")
+        lines.append(f"- {r['ask']}: waiting on {r['next']} [at: {r['at']}] ({r['id']})")
     return lines
 
 
@@ -1343,9 +1339,10 @@ def _recipients(message: Mapping) -> list[str] | None:
     for key in ("to", "cc"):
         value = native.get(key)
         if isinstance(value, str):
-            value = value.split(",")
+            value = [value]
         if isinstance(value, (list, tuple)):
-            found += [str(v).strip().casefold() for v in value if str(v).strip()]
+            pairs = getaddresses([str(v) for v in value if str(v).strip()])
+            found += [a.strip().casefold() for _, a in pairs if a.strip()]
     return list(dict.fromkeys(found))
 
 
@@ -1368,8 +1365,10 @@ def message_audience(
     is always one-to-one (:data:`ONE_TO_ONE_KINDS`, :data:`ONE_TO_ONE_CHANNEL_KINDS`),
     then the message's own recipients: a mailing list (``native.list_id``) is a group;
     an email is one-to-one when, the author and the operator's own addresses (``own``)
-    left aside, nobody else is on To or Cc, and, when ``own`` is known, one of them was.
-    A channel, a chat or a thread correspond does not place stays ``unknown``.
+    left aside, nobody else is on To or Cc, and one of them was. With no operator address
+    known (``own`` empty), an email is never one-to-one: ``unknown``, or ``group`` when
+    several people were on it. A channel, a chat or a thread correspond does not place
+    stays ``unknown``.
 
     >>> me = ["me@example.org", "me@example.net"]
     >>> message_audience({"native": {"to": ["me@example.org"], "cc": []}}, {"kind": "address"}, own=me)
@@ -1388,7 +1387,7 @@ def message_audience(
     """
     conv = conversation if isinstance(conversation, Mapping) else {}
     kind = conv.get("kind")
-    channel = str(conv.get("ref") or "").split(":", 1)[0]
+    channel = conv.get("channel") or str(conv.get("ref") or "").split(":", 1)[0]
     if conv.get("audience") in ("one", "group"):
         return conv["audience"]
     if kind in ONE_TO_ONE_KINDS or (channel, kind) in ONE_TO_ONE_CHANNEL_KINDS:
@@ -1403,11 +1402,11 @@ def message_audience(
         return "unknown"
     mine = {_bare(a) for a in own if str(a).strip()}
     if mine and not any(r in mine for r in recipients):
-        return "unknown"  # the operator was in Bcc, or it was forwarded
+        return "unknown"  # the operator in Bcc, or a forward
     others = [r for r in recipients if r not in mine and r != _bare(author)]
-    if others:  # without ``own``, a lone recipient is taken to be the operator
-        return "group" if (len(others) > 1 or mine) else "one"
-    return "one"
+    if len(others) > 1 or (others and mine):
+        return "group"
+    return "one" if mine else "unknown"  # no operator address known: nothing says so
 
 
 def _inbound_source(ref: str, message_id: str) -> str:

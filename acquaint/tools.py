@@ -86,6 +86,7 @@ from acquaint.lookup import (
     NO_CHANNEL_NAMED,
     check_text,
     find_entity,
+    USABLE_STATUSES,
     identity_status,
     match,
     reach_channels,
@@ -1410,6 +1411,9 @@ def _ledger(entity: str, data_dir: str | None) -> tuple[Entity, list[dict]]:
 def _ask_line(row: dict) -> str:
     flag = " (proposed)" if row.get("proposed") else ""
     status = row.get("phase") or row["state"]
+    view = row.get("view") or {}
+    if row.get("register") and view.get("phase"):  # the register's move, not the stored one
+        row = {**row, "next": view["move"]}
     return (
         f"{row['id']} {status:<10} {row['from']} -> {row['to']}: {row['ask']} "
         f"· next: {row.get('next')} · {row['ref']} [at: {row['at']}]{flag}"
@@ -1695,7 +1699,7 @@ def _own_addresses(store: Store) -> list[str]:
         str(i.get("value"))
         for i in me.identities
         if str(i.get("platform") or "").casefold() == "email"
-        and str(i.get("status") or "active") == "active"
+        and identity_status(i) in USABLE_STATUSES
         and i.get("value")
     ]
 
