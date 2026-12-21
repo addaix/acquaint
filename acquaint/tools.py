@@ -1412,7 +1412,9 @@ def _ask_line(row: dict) -> str:
     flag = " (proposed)" if row.get("proposed") else ""
     status = row.get("phase") or row["state"]
     view = row.get("view") or {}
-    if row.get("register") and view:  # the register's phase and move; unknown when unreadable (#133)
+    if (
+        row.get("register") and view
+    ):  # the register's phase and move; unknown when unreadable (#133)
         row, status = {**row, "next": view.get("move")}, view.get("phase") or "unknown"
     return (
         f"{row['id']} {status:<10} {row['from']} -> {row['to']}: {row['ask']} "

@@ -464,7 +464,9 @@ def compose_pack(
     on_them: list[dict] = []
     said: list[dict] = []
     seen: set[tuple[str, str]] = set()
-    registers = None  # read once for every entity, so its cache answers each code once (#133)
+    registers = (
+        None  # read once for every entity, so its cache answers each code once (#133)
+    )
     for entity in entities:
         try:
             # a row never vouches for its own readers: a hand-written key is dropped
