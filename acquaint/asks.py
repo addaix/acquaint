@@ -1341,13 +1341,18 @@ def _recipients(message: Mapping) -> list[str] | None:
         if isinstance(value, str):
             value = [value]
         if isinstance(value, (list, tuple)):
-            given = [str(v) for v in value if str(v).strip()]
-            parsed = [a.strip().casefold() for _, a in getaddresses(given) if a.strip()]
-            if (
-                given and not parsed
-            ):  # a header that does not parse: say nothing, not "one"
+            # a trailing separator ("me@example.org, ") names nobody more
+            given = [
+                str(v).strip().rstrip(",").strip()
+                for v in value
+                if str(v).strip().rstrip(",").strip()
+            ]
+            pairs = getaddresses(given)
+            if given and (not pairs or any(not a.strip() for _, a in pairs)):
+                # a header that does not parse, or only partly ("me@…, undisclosed-recipients:;"):
+                # say nothing, not "one" (#133)
                 return None
-            found += parsed
+            found += [a.strip().casefold() for _, a in pairs]
     return list(dict.fromkeys(found))
 
 
@@ -1494,7 +1499,11 @@ def asks_from_inbound(
                            "To or Cc, or a mailing list), not proposed; add it with ask-add if it is yours")  # fmt: skip
             continue
         if said_to != "one":  # nothing says it was to the operator alone (#133)
-            where = f"a {kind}" if kind else "a conversation"
+            where = (
+                (f"an {kind}" if str(kind)[:1].lower() in "aeiou" else f"a {kind}")
+                if kind
+                else "a conversation"
+            )
             why = (
                 "a shared space or a direct message: not told apart"
                 if kind in UNSURE_KINDS
