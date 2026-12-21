@@ -1250,3 +1250,50 @@ def test_open_threads_and_the_digest_follow_the_register(tmp_path, monkeypatch):
     data2, _ = _registered(tmp_path / "b", monkeypatch, "delivered")
     (line,) = tools.asks("ada-lovelace", ref=REF, data_dir=data2)["open_threads"]
     assert "waiting on me" in line
+
+
+# ------------------------------------------------------------------ #133, the lows of #143's review
+
+
+def test_the_status_column_shows_the_register_s_phase_or_unknown(tmp_path, monkeypatch):
+    import sys
+
+    data, _ = _registered(tmp_path, monkeypatch, "delivered")
+    [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
+    line = tools._ask_line(row)
+    assert " delivered " in line and "next: me" in line  # the register's, not the stored state
+
+    def unreadable(code):
+        raise OSError("the register is down")
+
+    monkeypatch.setattr(sys.modules["fake_register_133"], "phase", unreadable)
+    [row] = tools.asks("ada-lovelace", data_dir=data)["asks"]
+    line = tools._ask_line(row)
+    assert " unknown " in line and "next: unknown" in line  # never the stale stored phase
+
+
+def test_a_request_skipped_for_want_of_the_operator_s_address_says_so_in_good_english(tmp_path):
+    import json
+
+    from acquaint.records import dump_yaml
+
+    tools.new("person", "Ada Lovelace", data_dir=str(tmp_path))  # and no operator address recorded
+    identities = dump_yaml({"identities": [{"platform": "email", "value": "ada@example.org",
+                                            "source": "operator", "status": "active"}]})  # fmt: skip
+    (tmp_path / "people" / "ada-lovelace" / "identities.yaml").write_text(identities, encoding="utf-8")
+    item = _item("Could you send the slides?", mid="n1")
+    item["message"]["native"] = {"to": ["me@example.org"]}
+    item["message"]["conversation"] = {"ref": "email:example/INBOX/ada@example.org", "kind": "address",
+                                       "audience": "unknown", "parent": "email:example/INBOX"}
+    out = tools.asks_from_inbound(json.dumps([item]), data_dir=str(tmp_path))
+    [skipped] = out["skipped"]
+    assert "a request in an address" in skipped
+    assert "no email address of the operator is recorded" in skipped
+
+
+def test_a_recipient_list_that_parses_only_partly_says_nothing(tmp_path):
+    from acquaint.asks import _recipients
+
+    assert _recipients({"native": {"to": "me@example.org, undisclosed-recipients:;"}}) is None
+    assert _recipients({"native": {"to": ["Ada <ada@example.org>", "bo@example.org"]}}) == [
+        "ada@example.org", "bo@example.org"]

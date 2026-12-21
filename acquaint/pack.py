@@ -464,6 +464,7 @@ def compose_pack(
     on_them: list[dict] = []
     said: list[dict] = []
     seen: set[tuple[str, str]] = set()
+    registers = None  # read once for every entity, so its cache answers each code once (#133)
     for entity in entities:
         try:
             # a row never vouches for its own readers: a hand-written key is dropped
@@ -472,7 +473,8 @@ def compose_pack(
                 for r in read_asks(entity)
             ]
             # a row kept in a register waits on whom its register says (#133)
-            registers = registers_for(rows)
+            if registers is None:
+                registers = registers_for(rows)
             on_me += [{**r, "entity": entity.slug}
                       for r in list_asks(rows, on="me", registers=registers)]  # fmt: skip
             on_them += [{**r, "entity": entity.slug}
