@@ -1341,7 +1341,12 @@ def _recipients(message: Mapping) -> list[str] | None:
         if isinstance(value, str):
             value = [value]
         if isinstance(value, (list, tuple)):
-            given = [str(v) for v in value if str(v).strip()]
+            # a trailing separator ("me@example.org, ") names nobody more
+            given = [
+                str(v).strip().rstrip(",").strip()
+                for v in value
+                if str(v).strip().rstrip(",").strip()
+            ]
             pairs = getaddresses(given)
             if given and (not pairs or any(not a.strip() for _, a in pairs)):
                 # a header that does not parse, or only partly ("me@…, undisclosed-recipients:;"):
@@ -1494,7 +1499,11 @@ def asks_from_inbound(
                            "To or Cc, or a mailing list), not proposed; add it with ask-add if it is yours")  # fmt: skip
             continue
         if said_to != "one":  # nothing says it was to the operator alone (#133)
-            where = (f"an {kind}" if kind[:1].lower() in "aeiou" else f"a {kind}") if kind else "a conversation"
+            where = (
+                (f"an {kind}" if str(kind)[:1].lower() in "aeiou" else f"a {kind}")
+                if kind
+                else "a conversation"
+            )
             why = (
                 "a shared space or a direct message: not told apart"
                 if kind in UNSURE_KINDS

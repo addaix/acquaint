@@ -1295,5 +1295,7 @@ def test_a_recipient_list_that_parses_only_partly_says_nothing(tmp_path):
     from acquaint.asks import _recipients
 
     assert _recipients({"native": {"to": "me@example.org, undisclosed-recipients:;"}}) is None
+    assert _recipients({"native": {"to": "me@example.org, "}}) == ["me@example.org"]  # a trailing comma
+    assert _recipients({"native": {"to": ["me@example.org,", ""]}}) == ["me@example.org"]
     assert _recipients({"native": {"to": ["Ada <ada@example.org>", "bo@example.org"]}}) == [
         "ada@example.org", "bo@example.org"]
