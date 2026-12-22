@@ -75,6 +75,7 @@ from acquaint.contributor import (
     covered,
     read_level,
     set_level,
+    unread_identities,
 )
 from acquaint.digests import digests as _digests
 from acquaint.digests import (
@@ -847,16 +848,24 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
 
     A level weighs an item in a triage and lowers no check. It is ``unknown`` whenever the
     answer is not certain: nobody or several people have the handle, it names no platform,
-    its identity is inactive, the operator set no level, or the handle was recorded after
-    the level was set. ``ok`` is true when the handle belongs to exactly one person.
+    its identity is inactive, somebody's handles cannot be read, the operator set no level,
+    or the handle was recorded after the level was set. Read ``level``, never ``ok`` (the
+    exit status): it is true when the handle belongs to exactly one person, known or not.
     """
     store = _store(data_dir)
     found = resolve(handle, data_dir=data_dir)
     result = {"handle": handle, "level": UNKNOWN, "id": None, "evidence": None}
     warnings = found["warnings"]
+    owners = {m["key"] for m in found["matches"]}
     people = [m for m in found["matches"] if store[m["key"]].kind == "person"]
-    if not found["ok"] or not people:
-        why = found["summary"] if not found["ok"] else f"{handle} is not a person's"
+    if not found["ok"] or not people or len(owners) > 1:
+        why = (
+            found["summary"]
+            if not found["ok"]
+            else f"{handle} matches {', '.join(sorted(owners))}: do not pick one"
+            if len(owners) > 1
+            else f"{handle} is not a person's"
+        )
         return {
             "ok": False,
             **result,
@@ -866,14 +875,27 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
         }
     match = people[0]
     said = read_level(store[match["key"]].text(CONTRIBUTOR_FILE))
-    if said["problem"]:
+    broken = {b["key"] for b in found["unreadable"]}
+    unread = [
+        *(b["key"] for b in found["unreadable"]),
+        *(
+            f"{key}/{problem}"
+            for key in store
+            if key not in broken
+            for problem in unread_identities(store[key])
+        ),
+    ]
+    if unread:
+        why = f"somebody else may have this handle too; cannot be read: {'; '.join(unread)}"
+        warnings = [*warnings, why]
+    elif said["problem"]:
         why = f"{CONTRIBUTOR_FILE} cannot be used: {said['problem']}"
         warnings = [*warnings, f"{match['key']}/{why}"]
     elif said["level"] == UNKNOWN:
         why = "the operator set no level"
     elif not covered(said, match["platform"], match["value"]):
         why = (
-            f"the level was set before this handle was recorded; to cover it, the operator "
+            f"the level was not set for this handle as it is recorded now; to cover it, the operator "
             f"runs: acquaint trust-set {match['id']} {said['level']}"
         )
     else:
@@ -895,6 +917,9 @@ def trust_set(person: str, level: str, *, data_dir: str | None = None) -> dict:
     store = _store(data_dir)
     result = set_level(store, find_entity(store, person, names=False), level)
     handles = f"; covers {', '.join(result['covers'])}" if result["covers"] else ""
+    if result["newly_covered"] and result["previous"] != UNKNOWN:
+        new = (f"{n['handle']} ({n['evidence']})" for n in result["newly_covered"])
+        handles += f"; new since it was last set, with their evidence: {', '.join(new)}"
     return {
         "ok": True,
         **result,

@@ -76,6 +76,77 @@ def test_an_inactive_handle_is_unknown(data):
     assert tools.trust_set("ada-lovelace", "trusted", data_dir=data)["covers"] == ["email:ada@example.org"]
 
 
+def identities(data, change, person="ada-lovelace"):
+    """Edit a person's handles by hand, as the operator does."""
+    files, path = Store(data).files, f"people/{person}/identities.yaml"
+    entries = load_yaml(files[path])[0]["identities"]
+    files[path] = dump_yaml({"identities": change(entries)})
+
+
+def test_a_handle_removed_and_recorded_again_is_not_covered_any_more(data):
+    """A freed login can have a new owner, and an agent may record it."""
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    identities(data, lambda entries: entries[1:])
+    found = tools.lint("ada-lovelace", data_dir=data)
+    assert "contributor-cover" in {f["rule"] for f in found["warnings"]} and found["ok"]
+    tools.remember("ada-lovelace", "github:@Octo-Ada", kind="identity", source="https://example.org/1", data_dir=data)
+    assert level(data) == "unknown"
+    assert level(data, "email:ada@example.org") == "trusted"  # the rest stands
+    assert tools.trust_set("ada-lovelace", "trusted", data_dir=data)["newly_covered"] == [
+        {"handle": "github:octo-ada", "evidence": "https://example.org/1"}
+    ]
+
+
+def test_a_handle_made_active_again_is_not_covered_any_more(data):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    identities(data, lambda entries: [{**entries[0], "status": "former"}, *entries[1:]])
+    how = {"kind": "identity", "source": "a page", "reactivate": True, "data_dir": data}
+    tools.remember("ada-lovelace", "github:octo-ada", **how)
+    assert level(data) == "unknown"
+
+
+def test_recording_a_handle_that_is_already_there_changes_nothing(data):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.remember("ada-lovelace", "github:octo-ada", kind="identity", source="a page", data_dir=data)
+    assert level(data) == "trusted"
+
+
+def test_one_handle_never_covers_another_that_is_almost_it(data):
+    tools.remember("ada-lovelace", "github:@ mallory", kind="identity", source="a page", data_dir=data)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.remember("ada-lovelace", "github:mallory", kind="identity", source="a page", data_dir=data)
+    assert level(data, "github:mallory") == "unknown"
+
+
+def test_somebody_whose_handles_cannot_be_read_may_have_it_too(data):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.new("person", "Bram Example", data_dir=data)
+    Store(data).files["people/bram-example/identities.yaml"] = "identities: [\n"
+    read = tools.trust("github:octo-ada", data_dir=data)
+    assert read["level"] == "unknown" and "bram-example" in read["reason"] and read["warnings"]
+    with pytest.raises(AcquaintError, match="did not parse"):
+        tools.trust_set("bram-example", "trusted", data_dir=data)
+
+
+def test_a_group_with_the_same_id_and_handle_is_a_second_owner(data):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.new("group", "Ada Lovelace", data_dir=data)
+    tools.remember("group:ada-lovelace", "github:octo-ada", kind="identity", source="a page", data_dir=data)
+    read = tools.trust("github:octo-ada", data_dir=data)
+    assert (read["ok"], read["level"]) == (False, "unknown")
+
+
+def test_raising_a_level_says_what_it_covers_that_it_did_not(data):
+    first = tools.trust_set("ada-lovelace", "known", data_dir=data)
+    assert [n["evidence"] for n in first["newly_covered"]] == ["operator", "operator"]
+    assert "new since" not in first["summary"]
+    tools.remember("ada-lovelace", "github:mallory", kind="identity", source="a comment", data_dir=data)
+    raised = tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert raised["newly_covered"] == [{"handle": "github:mallory", "evidence": "a comment"}]
+    assert "github:mallory (a comment)" in raised["summary"]
+    assert "new since" not in tools.trust_set("ada-lovelace", "known", data_dir=data)["summary"]
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -86,6 +157,7 @@ def test_an_inactive_handle_is_unknown(data):
         "trust: trusted\ncovers: github:octo-ada\nsource: operator\n",
         "trust: [trusted]\ncovers: [github:octo-ada]\nsource: operator\n",
         "trust: {a: 1}\ncovers: [github:octo-ada]\nsource: operator\n",
+        "trust: known\ntrust: trusted\ncovers: [github:octo-ada]\nsource: operator\n",
         "- trusted\n",
         "trust: [\n",
     ],

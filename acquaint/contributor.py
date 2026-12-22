@@ -16,7 +16,10 @@ their *contributions* are weighed are set apart, and neither changes the other.
 
 ``covers`` is the guard. Handles are recorded by agents too, so one added after the
 operator set the level does not inherit it: it reads as unknown until the operator sets
-the level again and sees it in the list. Anything unreadable or unsourced is unknown.
+the level again and sees it in the list. That holds for a handle that was covered, was
+removed or made inactive, and is recorded again (a freed login can have a new owner):
+recording it takes it off the list (:func:`uncover`). Anything unreadable or unsourced is
+unknown.
 
 >>> text = "trust: trusted\\ncovers: [github:octocat]\\nsource: operator\\n"
 >>> read_level(text), read_level(text)["covers"]
@@ -31,7 +34,7 @@ from datetime import date
 from typing import Any
 
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
-from acquaint.records import dump_yaml, load_yaml, source_kind
+from acquaint.records import dump_yaml, load_yaml, load_yaml_audited, source_kind
 from acquaint.store import UNREADABLE, AcquaintError, Entity, Store
 
 __all__ = [
@@ -42,6 +45,7 @@ __all__ = [
     "handles_of",
     "read_level",
     "set_level",
+    "uncover",
 ]
 
 CONTRIBUTOR_FILE = "contributor.yaml"
@@ -61,9 +65,11 @@ def read_level(text: str) -> dict[str, Any]:
 
     if not text.strip():
         return unknown(None)
-    data, errors = load_yaml(text)
+    data, errors, odd_keys = load_yaml_audited(text)
     if errors or UNREADABLE in text:
         return unknown((errors or ["not valid UTF-8"])[0])
+    if twice := [key for kind, key in odd_keys if kind == "duplicate"]:
+        return unknown(f"it says {twice[0]!r} twice")
     if not isinstance(data, dict):
         return unknown("it should be a mapping with 'trust', 'covers' and 'source'")
     level, covers = data.get("trust"), data.get("covers")
@@ -102,10 +108,40 @@ def handles_of(entity: Entity) -> list[str]:
     )
 
 
+def evidence_of(entity: Entity, handle: str) -> str:
+    """What shows that a usable handle is the person's, as it was recorded."""
+    for identity in entity.identities:
+        if (
+            _handle(identity.get("platform"), identity.get("value")) == handle
+            and identity_status(identity) in USABLE_STATUSES
+        ):
+            return str(
+                identity.get("evidence") or identity.get("source") or "unrecorded"
+            )
+    return "unrecorded"
+
+
+def unread_identities(entity: Entity) -> list[str]:
+    """What of an entity's ``identities.yaml`` cannot be read: handles may be missing."""
+    return [e for e in entity.errors if e.startswith("identities.yaml")]
+
+
 def covered(found: dict[str, Any], platform: Any, value: Any) -> bool:
     """Whether the level ``found`` (:func:`read_level`) was set for this handle."""
-    wanted = _handle(platform, value)
-    return any(_handle(*h.partition(":")[::2]) == wanted for h in found["covers"])
+    return _handle(platform, value) in found["covers"]
+
+
+def uncover(entity: Entity, platform: Any, value: Any) -> None:
+    """Take a handle off the list the person's level was set for, as it is recorded (again).
+
+    It only ever lowers what a handle reads as, so whoever records a handle may do it."""
+    text = entity.text(CONTRIBUTOR_FILE)
+    found = read_level(text)
+    if covered(found, platform, value):
+        kept = [h for h in found["covers"] if h != _handle(platform, value)]
+        entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
+            {**load_yaml(text)[0], "covers": kept}
+        )
 
 
 def set_level(
@@ -120,7 +156,11 @@ def set_level(
         raise AcquaintError(
             f"the level is one of {', '.join((*LEVELS, UNKNOWN))}; got {level!r}"
         )
-    before = read_level(entity.text(CONTRIBUTOR_FILE))["level"]
+    said = read_level(entity.text(CONTRIBUTOR_FILE))
+    before = said["level"]
+    if problems := unread_identities(entity):
+        if level != UNKNOWN:
+            raise AcquaintError(f"{entity.key}/{problems[0]}; fix it first")
     handles = handles_of(entity)
     if level == UNKNOWN:
         handles = []
@@ -146,4 +186,9 @@ def set_level(
         "level": level,
         "previous": before,
         "covers": handles,
+        "newly_covered": [
+            {"handle": handle, "evidence": evidence_of(entity, handle)}
+            for handle in handles
+            if handle not in said["covers"]
+        ],
     }
