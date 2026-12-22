@@ -29,7 +29,9 @@ be read is left out, silently, since what a hook prints is read as context.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -63,7 +65,7 @@ MAX_WORDS = 4
 MIN_LETTERS = 3
 
 #: Ordinary words that are also given names. Alone, one counts only when it is written
-#: with a capital that does not merely start a sentence.
+#: with a capital that does not merely start a sentence, whoever it is recorded for.
 ORDINARY = frozenset(
     "ace amber angel april art august autumn bay bill bishop brook buck cash chance "
     "chase christian clay cliff cole crystal daisy dale dawn dean dollar drew earnest "
@@ -72,14 +74,42 @@ ORDINARY = frozenset(
     "lane lily mark mason max may melody mercy miles misty nick olive opal pat patience "
     "pearl penny piper pierce poppy ray reed rich rob robin rose ruby rusty sage sandy "
     "sky sterling stone storm sue summer sunny tiffany trinity van victor violet wade "
-    "ward warren will willow winter wren".split()
+    "ward warren will willow winter wren "
+    "abe art barb basil ben bob buddy can carol chip christmas chuck dev dick dot duke earl "
+    "ernst fay forest forrest gale gay herb jay ken kit laurel lee len link major marina "
+    "marine min myrtle norm nova patsy peg pierre pierrot precious ram ray rocky rod rosa "
+    "rosetta scout skip sonny star stella tab tad teddy tim val viola wolf zip "
+    "aimee blanche claire constant desire fleur franc juste marin noel olive parfait "
+    "reine rose christ ehre engel heide hell licht linde mai sonne wilde".split()
 )
+
+#: What stands before a name and is no part of it.
+TITLES = frozenset(
+    "dr mr mrs ms miss mx prof professor sir dame rev st herr frau mme mlle madame "
+    "monsieur maitre don dona".split()
+)
+
+#: The small words inside a name, which are written without a capital.
+PARTICLES = frozenset(
+    "the of and van von der den dem de du des del della di da das do dos la le les el al "
+    "bin bint ibn abu ben ter ten zu zum zur y e af av".split()
+)
+
+#: The most words of a name that is printed: more than that is a sentence.
+MAX_NAME_WORDS = 5
 
 _WORD = re.compile(r"[^\W_]+(?:['\u2019-][^\W_]+)*")
 _POSSESSIVE = re.compile(r"['\u2019]s\Z")
 _FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
 #: What may stand between the start of a sentence and its first word.
-_OPENERS = " \t\r\"'(\u201c\u2018*>-"
+_OPENERS = " \t\r\"'([\u201c\u2018\u201e\u00ab*>#\u2022\u2013\u2014-"
+#: The number of a list's item, before its first word.
+_NUMBERED = re.compile(r"(?:^|\n)[ \t]*\d{1,3}[.)][ \t]*\Z")
+#: Code is not about people. (A fence that is not closed ends with the prompt.)
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)
+#: The hyphens that are not the one of the keyboard.
+_HYPHENS = str.maketrans("\u2010\u2011", "--")
+_QUOTES = "\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb"
 #: What a note about somebody is written in, after their name.
 _NOTE = re.compile(r"\(.*?(?:\)|\Z)|\[.*?(?:\]|\Z)")
 #: A name that is printed: letters of any script, digits, and what names are joined with.
@@ -90,12 +120,15 @@ _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 @dataclass(frozen=True)
 class Named:
-    """A person's id, the name they go by, and everything they are called: ``forms``, and
-    ``parts``, the later words of the name, which count alone only with a capital."""
+    """A person's id, the name they go by, and what they are called: ``forms``, which
+    count as they are written, ``first``, the first word of the name, which needs a capital
+    when it stands alone, and ``parts``, its later words, whose capital must not be the one
+    that starts a sentence."""
 
     slug: str
     name: str
     forms: tuple[str, ...]
+    first: tuple[str, ...] = ()
     parts: tuple[str, ...] = ()
 
 
@@ -111,20 +144,55 @@ def names_in(files: Mapping[str, str]) -> Iterator[Named]:
         if not _SEGMENT_RE.fullmatch(parts[1]):
             continue  # no id of the store's, and it would be printed
         try:
-            meta = _frontmatter(files[path])
+            named = _named(parts[1], _frontmatter(files[path]))
         except Exception:  # noqa: BLE001 -- one record is never worth a prompt; lint reports it
             continue
-        name = _line(meta.get("name")) or parts[1]
-        aka = meta.get("aka") or ()
-        aka = aka if isinstance(aka, (list, tuple)) else [aka]
-        plain = _NOTE.sub(" ", name).split()
-        forms = [parts[1], name, " ".join(plain), *plain[:1], *(_line(a) for a in aka)]
-        yield Named(
-            parts[1],
-            name if _PLAIN_NAME.fullmatch(name) else "",
-            tuple(dict.fromkeys(f for f in forms if f)),
-            tuple(word for word in plain[1:] if word[0].isupper()),
-        )
+        yield named
+
+
+def _named(slug: str, meta: Mapping[str, Any]) -> Named:
+    """What a record's frontmatter says its person is called.
+
+    >>> _named("a-l", {"name": 'Dr. Ada "Countess" B. Lovelace', "aka": ["Ada", "Bram"]})
+    ... # doctest: +NORMALIZE_WHITESPACE
+    Named(slug='a-l', name='', forms=('a-l', 'Dr. Ada "Countess" B. Lovelace',
+        'Ada Countess B. Lovelace', 'Ada Lovelace', 'Countess', 'Bram'),
+        first=('Ada',), parts=('Lovelace',))
+    """
+    name = _line(meta.get("name")) or slug
+    aka = meta.get("aka") or ()
+    aka = [_line(a) for a in (aka if isinstance(aka, (list, tuple)) else [aka])]
+    written = _NOTE.sub(" ", name).split()
+    while len(written) > 1 and normalize(written[0]) in TITLES:
+        del written[0]
+    words = [word.strip(_QUOTES + ",") for word in written]
+    nicknames = [
+        bare for bare, word in zip(words, written) if word[0] in _QUOTES and bare
+    ]
+    # `acquaint new` puts every word of a name in the aka: those are not what somebody is
+    # called beside it
+    own = {normalize(word) for word in name.split()}
+    usual = [w for w in words if len(normalize(w)) > 1 and w not in nicknames]
+    alone = {normalize(word) for word in usual}
+    forms = [slug, name, " ".join(words), " ".join(usual), *nicknames]
+    forms += [a for a in aka if normalize(a) not in own]
+    return Named(
+        slug,
+        name if _is_plain(name) else "",
+        tuple(dict.fromkeys(f for f in forms if normalize(f) not in alone)),
+        tuple(usual[:1]),
+        tuple(word for word in usual[1:] if normalize(word) not in PARTICLES),
+    )
+
+
+def _is_plain(name: str) -> bool:
+    """Whether a name is only a name, so that it can be printed into a prompt."""
+    words = name.split()
+    return (
+        bool(_PLAIN_NAME.fullmatch(name))
+        and len(words) <= MAX_NAME_WORDS
+        and all(not w[0].islower() or normalize(w) in PARTICLES for w in words)
+    )
 
 
 def entry_files(root: Path) -> dict[str, str]:
@@ -169,18 +237,22 @@ def lines_for(
     several people have is given with all of them, to be asked about, never picked.
     """
     owners: dict[tuple[str, ...], dict[str, Named]] = {}
-    called: set[tuple[str, ...]] = set()  # by a name that needs no capital
+    needs: dict[tuple[str, ...], int] = {}  # which capital a name needs: the least asked
+    slugs = set()
     for person in people:
-        for forms, known in ((person.forms, called), (person.parts, set())):
+        slugs.add(person.slug)
+        for forms, capital in ((person.forms, 0), (person.first, 1), (person.parts, 2)):
             for key in map(_key, forms):
                 if len("".join(key)) >= MIN_LETTERS:
                     owners.setdefault(key, {})[person.slug] = person
-                    known.add(key)
+                    needs[key] = min(capital, needs.get(key, 2))
     for word in ignore:
         owners.pop(_key(word), None)
     said: dict[tuple[str, ...], str] = {}
-    for written, key, capital in _runs(prompt[:MAX_PROMPT], owners):
-        if len(key) == 1 and not capital and (key not in called or key[0] in ORDINARY):
+    prompt = unicodedata.normalize("NFC", prompt[:MAX_PROMPT]).translate(_HYPHENS)
+    for written, key, capital in _runs(_CODE.sub(" ` ", prompt), owners):
+        needed = 2 if key[0] in ORDINARY and written not in slugs else needs[key]
+        if capital < needed:
             continue
         found = list(owners[key].values())
         who = tuple(p.slug for p in found)
@@ -207,50 +279,73 @@ def _key(form: str) -> tuple[str, ...]:
     >>> _key("Ada-Lovelace") == _key("ada lovelace"), _key("is a") == _key("Isa")
     (True, False)
     """
-    words = [normalize(_POSSESSIVE.sub("", w)) for w in re.split(r"[\s-]+", form) if w]
+    words = [normalize(w) for w in re.split(r"[\s.-]+", _POSSESSIVE.sub("", form)) if w]
     return tuple(words) if all(words) else ()
 
 
 def _runs(
     prompt: str, known: Collection[tuple[str, ...]]
-) -> Iterator[tuple[str, tuple[str, ...], bool]]:
+) -> Iterator[tuple[str, tuple[str, ...], int]]:
     """The runs of words of the prompt that are in ``known``: as written, as compared, and
-    whether it has a capital that does not merely start a sentence. A run is words with
-    spaces between them, and no part of a path, an address or a handle."""
+    their capital: 0 for none, 1 for the one a sentence starts with, 2 for one that says it
+    is a name. A run is words with spaces between them (or the full stop of a title or an
+    initial), and no part of a path, an address or a handle."""
     words = list(_WORD.finditer(prompt))
-    longest = [1] * len(words)  # how many words from here on have only spaces between them
+    longest = [1] * len(words)  # how many words from here on may be one name
     for at in range(len(words) - 2, -1, -1):
         between = prompt[words[at].end() : words[at + 1].start()]
+        if _is_short(words[at].group()):
+            between = between.removeprefix(".")
         if not between.strip(" \t"):
             longest[at] = min(MAX_WORDS, longest[at + 1] + 1)
     at = 0
     while at < len(words):
         for count in range(longest[at], 0, -1):
-            first, last = words[at], words[at + count - 1]
-            written = _POSSESSIVE.sub("", prompt[first.start() : last.end()])
+            run = words[at : at + count]
+            written = _POSSESSIVE.sub("", prompt[run[0].start() : run[-1].end()])
             key = _key(written)
-            if key not in known or not _stands_alone(prompt, first.start(), last.end()):
+            if key not in known:  # "Ada B. Lovelace" is Ada Lovelace
+                middle = (word for word in key[1:-1] if len(word) > 1)
+                key = (*key[:1], *middle, *key[-1:])
+            if key not in known or not _stands_alone(
+                prompt, run[0].start(), run[-1].end()
+            ):
                 continue
-            yield written, key, written[0].isupper() and not _starts(prompt, first)
+            capitals = [word.group()[0].isupper() for word in run]
+            first = 1 if _starts(prompt, run[0]) else 2
+            yield written, key, 2 if any(capitals[1:]) else first * capitals[0]
             at += count - 1
             break
         at += 1
 
 
+def _is_short(word: str) -> bool:
+    """Whether a full stop after ``word`` belongs to it: a title, or an initial."""
+    return len(word) == 1 and word.isupper() or normalize(word) in TITLES
+
+
 def _stands_alone(prompt: str, start: int, end: int) -> bool:
     """Whether ``prompt[start:end]`` is no part of a path, an address, a handle or a call."""
     return not (
-        re.search(r"[\w/@.\\#$-]\Z", prompt[max(0, start - 1) : start])
+        re.search(r"[\w/@.\\#$<-]\Z", prompt[max(0, start - 1) : start])
         or re.match(r"[/@\\_=(]|\.\w", prompt[end : end + 2])
     )
 
 
 def _starts(prompt: str, word: re.Match) -> bool:
-    """Whether ``word`` is the first of a sentence, a line or a list item."""
+    """Whether ``word`` is the first of a sentence, a line, a table's cell or a list item."""
     at = word.start()
     while at and prompt[at - 1] in _OPENERS:
         at -= 1
-    return not at or prompt[at - 1] in ".!?:\n"
+    if not at or prompt[at - 1] in "!?:|\n\u2026":
+        return True
+    if prompt[at - 1] not in ".)":
+        return False
+    before = prompt[max(0, at - 12) : at]
+    if prompt[at - 1] == ")":
+        return bool(_NUMBERED.search(before))
+    last = re.search(r"[^\W_]+(?=\.\Z)", before)
+    return not (last and _is_short(last.group()))
 
 
 def settings(text: str | None = None) -> dict[str, Any]:
@@ -293,7 +388,8 @@ def main() -> None:
                     sys.stdout.buffer.write(text.encode("utf-8", "replace"))
                     sys.stdout.buffer.flush()  # here, where a closed pipe is caught
     except Exception:  # noqa: BLE001 -- a prompt is never held up, or filled, by this
-        pass
+        with contextlib.suppress(Exception):  # nor by what Python still writes as it ends
+            os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
 
 
 if __name__ == "__main__":
