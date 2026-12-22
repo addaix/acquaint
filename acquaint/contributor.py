@@ -116,9 +116,7 @@ def evidence_of(entity: Entity, handle: str) -> str:
             _handle(identity.get("platform"), identity.get("value")) == handle
             and identity_status(identity) in USABLE_STATUSES
         ):
-            return str(
-                identity.get("evidence") or identity.get("source") or "unrecorded"
-            )
+            return str(identity.get("evidence") or identity.get("source") or "unrecorded")
     return "unrecorded"
 
 

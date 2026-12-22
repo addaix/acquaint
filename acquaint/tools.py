@@ -886,7 +886,9 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
         ),
     ]
     if unread:
-        why = f"somebody else may have this handle too; cannot be read: {'; '.join(unread)}"
+        why = (
+            f"somebody else may have this handle too; cannot be read: {'; '.join(unread)}"
+        )
         warnings = [*warnings, why]
     elif said["problem"]:
         why = f"{CONTRIBUTOR_FILE} cannot be used: {said['problem']}"
