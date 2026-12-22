@@ -124,7 +124,8 @@ def test_a_name_ends_with_its_line_and_its_script(files):
         ("Anna Page", "so:\n```\nimport Page from x\n```", ""),
         # somebody else's name
         ("Anna Page", "add Anna Weber to the invite", ""), ("Martin Schmidt", "as Martin Fowler says, refactor", ""),
-        ("Anna Page", "I met Tom Page", ""), ("Anna Page", "I met Queen Anna", "Anna"), ("Anna Page", "ask Anna Page", "Anna Page"), ("Anna Page", "ask Anna, Tom", "Anna"),
+        ("Anna Page", "I met Tom Page", ""), ("Anna Page", "I met Queen Anna", "Anna"),
+        ("Anna Page", "open the GitHub Page", ""), ("Anna Page", "the FAQ Page is old", ""), ("Anna Page", "the Monday Page", ""), ("Anna Page", "ask Anna Page", "Anna Page"), ("Anna Page", "ask Anna, Tom", "Anna"),
         ("Anna Page", "read Anna's Report", "Anna"), ("Anna Page", "I asked Dr. Page", "Page"), ("Anna Page", "did Anna B. say", "Anna"),
         ("Anna Page", "Ask Page about it", "Page"), ("Ada Byron Lovelace", "mail Ada Lovelace", "Ada Lovelace"),
         ("Don Example", "ask Don about it", "Don"), ("Don Example", "Example of a page", ""), ("Don Juan Example", "ask Juan", "Juan"),
@@ -382,3 +383,11 @@ def test_what_is_linked_into_the_store_is_not_read(tmp_path):
         pytest.skip("links need a privilege here")
     (people / "README.md").write_text("not a record")
     assert list(entry_files(tmp_path / "data")) == ["people/ada-lovelace/PROFILE.md"]
+
+
+def test_many_names_said_many_times_take_no_time(files):
+    person(files, "anna-page", "Anna Page", [f"x{n}" for n in range(8000)])
+    people = list(names_in(files))
+    began = time.perf_counter()
+    lines_for("Anna Me " * 500, iter(people))
+    assert time.perf_counter() - began < 2

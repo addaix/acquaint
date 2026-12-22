@@ -311,6 +311,7 @@ def lines_for(
     for word in ignore:
         owners.pop(_key(word), None)
     said: dict[tuple[str, ...], str] = {}
+    own: dict[tuple[str, ...], set[str]] = {}  # the words of whoever has a name
     sure = set()  # who was named by a name nobody else has
     prompt = unicodedata.normalize("NFC", prompt[:MAX_PROMPT]).translate(_HYPHENS)
     for written, key, capital, beside in _runs(_CODE.sub(" ` ", prompt), owners):
@@ -321,12 +322,14 @@ def lines_for(
                 needed = 2
             # "Anna Weber" is not the Anna Page one knows, whose own words may follow
             rest = {*_key(" ".join(beside if needs[key] == 2 else beside[1:]))}
-            if rest and not rest & {
-                word
-                for person in owners[key].values()
-                for form in person.forms + person.first + person.parts
-                for word in _key(form)
-            }:
+            if rest and key not in own:
+                own[key] = {
+                    word
+                    for person in owners[key].values()
+                    for form in person.forms + person.first + person.parts
+                    for word in _key(form)
+                }
+            if rest and not rest & own[key]:
                 continue
         if capital < needed:
             continue
@@ -411,7 +414,9 @@ def _runs(
                 return written, key, capital, ("", "")
             before = ""
             if at and longest[at - 1] > 1 and not _starts(prompt, words[at - 1]):
-                before = surname(at - 1)
+                word = words[at - 1].group()  # any capital: "the GitHub Page" is nobody
+                if len(word) > 1 and word[0].isupper() and normalize(word) not in TITLES:
+                    before = word
             owns = _POSSESSIVE.search(run[0].group())
             return written, key, first, (before, "" if owns else after(at))
         return None
