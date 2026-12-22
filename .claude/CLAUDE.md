@@ -1,5 +1,5 @@
 Seams: (1) record store `Store(files=)` = dol TextFiles under the data root · (2) sync remote `sync_init(remote_url=)` = the private GitHub repo's SSH URL · (3) command runner `run=` in `acquaint.sync` = subprocess · (4) tells catalogue `catalog=` in `acquaint.deslop` = shipped YAML.
-Surfaces built: CLI (`cw` over `acquaint.tools`), shipped skills + agents (`acquaint/data/`), MCP over stdio (`py2mcp` string refs, `[mcp]` extra). Asked, not built: remote MCP / HTTP.
+Surfaces built: CLI (`cw` over `acquaint.tools`), shipped skills + agents (`acquaint/data/`), MCP over stdio (`py2mcp` string refs, `[mcp]` extra), a prompt hook (`acquaint.prompt_names`, `acquaint-prompt-names`: off by default, its budget is 0.25 s with 400 records, so it reads the entry files itself instead of importing `dol`). Asked, not built: remote MCP / HTTP.
 Rationale and the provisional defaults: the "v0.1 architecture: seams and surfaces" Discussion.
 
 # acquaint — dev map
