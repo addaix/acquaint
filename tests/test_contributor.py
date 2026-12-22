@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -126,6 +127,68 @@ def test_somebody_whose_handles_cannot_be_read_may_have_it_too(data):
     assert read["level"] == "unknown" and "bram-example" in read["reason"] and read["warnings"]
     with pytest.raises(AcquaintError, match="did not parse"):
         tools.trust_set("bram-example", "trusted", data_dir=data)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("identities:", "Identities:"), ("octo-ada", "octo-ad\ufffd"), ("  value: octo-ada\n", "  value: octo-ada\n  value: bram\n"),
+     ("identities:", "identities: 3\nother:"), ("identities:", "identities:\n- octo-ada")],
+)  # fmt: skip
+def test_somebody_whose_handles_are_read_wrong_may_have_it_too(data, old, new):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.new("person", "Bram Example", data_dir=data)
+    tools.remember("bram-example", "github:octo-ada", kind="identity", source="operator", data_dir=data)
+    files, path = Store(data).files, "people/bram-example/identities.yaml"
+    assert old in files[path]
+    files[path] = files[path].replace(old, new, 1)
+    assert level(data) == "unknown"
+    with pytest.raises(AcquaintError, match="identities.yaml"):
+        tools.trust_set("bram-example", "trusted", data_dir=data)
+    files[path] = "identities:\n- platform: github\n  value: bram\n  note: a\n  note: b\n"
+    assert level(data) == "trusted"  # what is there twice says nothing of whose it is
+
+
+def test_no_rename_adds_a_handle_to_a_level(data):
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.remember("ada-lovelace", "github:mallory", kind="identity", source="a comment", data_dir=data)
+    tools.new("github", "octo-ada", data_dir=data)
+    tools.rename("github:octo-ada", "mallory", data_dir=data)
+    assert (level(data, "github:mallory"), level(data)) == ("unknown", "trusted")
+
+
+def test_no_handle_is_recorded_while_the_level_cannot_be_read(data):
+    """Mended later, the level would cover a handle that was recorded again since."""
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    files, path = Store(data).files, f"people/ada-lovelace/{CONTRIBUTOR_FILE}"
+    good, had = files[path], files["people/ada-lovelace/identities.yaml"]
+    files[path] = "<<<<<<< HEAD\n" + good
+    with pytest.raises(AcquaintError, match="trust-set ada-lovelace unknown"):
+        tools.remember("ada-lovelace", "github:mallory", kind="identity", source="a page", data_dir=data)
+    assert files["people/ada-lovelace/identities.yaml"] == had
+    tools.trust_set("ada-lovelace", "unknown", data_dir=data)
+    tools.remember("ada-lovelace", "github:mallory", kind="identity", source="a page", data_dir=data)
+    assert level(data, "github:mallory") == "unknown"
+
+
+def test_a_level_taken_away_meanwhile_does_not_come_back(data, monkeypatch):
+    from acquaint import contributor
+
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    identities(data, lambda all_: all_[1:])
+    real, other = contributor.dump_yaml, []
+
+    def slow(found):
+        if not other:
+            args = ("ada-lovelace", "unknown")
+            other.append(threading.Thread(target=tools.trust_set, args=args, kwargs={"data_dir": data}))
+            other[0].start()
+            other[0].join(0.5)  # it waits its turn
+        return real(found)
+
+    monkeypatch.setattr(contributor, "dump_yaml", slow)
+    tools.remember("ada-lovelace", "github:octo-ada", kind="identity", source="a page", data_dir=data)
+    other[0].join(10)
+    assert level(data, "email:ada@example.org") == "unknown"
 
 
 def test_a_group_with_the_same_id_and_handle_is_a_second_owner(data):

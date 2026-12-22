@@ -33,6 +33,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from acquaint.asks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
 from acquaint.records import dump_yaml, load_yaml, load_yaml_audited, source_kind
 from acquaint.store import UNREADABLE, AcquaintError, Entity, Store
@@ -121,9 +122,34 @@ def evidence_of(entity: Entity, handle: str) -> str:
     return "unrecorded"
 
 
+_IDENTITIES = "identities.yaml"
+
+#: The keys that say whose handle one is: one that is there twice is read as its last.
+_DECISIVE = ("identities", "platform", "value", "status")
+
+
 def unread_identities(entity: Entity) -> list[str]:
     """What of an entity's ``identities.yaml`` cannot be read: handles may be missing."""
-    return [e for e in entity.errors if e.startswith("identities.yaml")]
+    text = entity.text(_IDENTITIES)
+    if not text.strip():
+        return []
+    data, errors, odd_keys = load_yaml_audited(text)
+    found = data.get("identities") if isinstance(data, dict) else data
+    if UNREADABLE in text:
+        errors = [*errors, "not valid UTF-8"]
+    elif not errors:
+        errors = [
+            f"it says {key!r} twice in one place"
+            for kind, key in odd_keys
+            if kind == "duplicate" and key in _DECISIVE
+        ]
+        if data and isinstance(data, dict) and "identities" not in data:
+            errors.append("it has no 'identities'")
+        elif found and not isinstance(found, list):
+            errors.append("'identities' should be a list")
+        elif found and not all(isinstance(item, dict) for item in found):
+            errors.append("an entry is not a mapping")
+    return [f"{_IDENTITIES}: {error}" for error in errors]
 
 
 def covered(found: dict[str, Any], platform: Any, value: Any) -> bool:
@@ -134,14 +160,24 @@ def covered(found: dict[str, Any], platform: Any, value: Any) -> bool:
 def uncover(entity: Entity, platform: Any, value: Any) -> None:
     """Take a handle off the list the person's level was set for, as it is recorded (again).
 
-    It only ever lowers what a handle reads as, so whoever records a handle may do it."""
-    text = entity.text(CONTRIBUTOR_FILE)
-    found = read_level(text)
-    if covered(found, platform, value):
-        kept = [h for h in found["covers"] if h != _handle(platform, value)]
-        entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
-            {**load_yaml(text)[0], "covers": kept}
-        )
+    It only ever lowers what a handle reads as, so whoever records a handle may do it. A
+    level that cannot be read is refused: mended later, it would cover the handle."""
+    if CONTRIBUTOR_FILE not in entity:
+        return
+    with ledger_lock(entity, CONTRIBUTOR_FILE):
+        text = entity.text(CONTRIBUTOR_FILE)
+        found = read_level(text)
+        if found["problem"]:
+            raise AcquaintError(
+                f"{entity.key}/{CONTRIBUTOR_FILE} cannot be read ({found['problem']}), so a "
+                f"handle cannot be taken off it; fix it, or remove it with "
+                f"acquaint trust-set {entity.slug} {UNKNOWN}"
+            )
+        if covered(found, platform, value):
+            kept = [h for h in found["covers"] if h != _handle(platform, value)]
+            entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
+                {**load_yaml(text)[0], "covers": kept}
+            )
 
 
 def set_level(
@@ -156,31 +192,32 @@ def set_level(
         raise AcquaintError(
             f"the level is one of {', '.join((*LEVELS, UNKNOWN))}; got {level!r}"
         )
-    said = read_level(entity.text(CONTRIBUTOR_FILE))
-    before = said["level"]
-    if problems := unread_identities(entity):
-        if level != UNKNOWN:
-            raise AcquaintError(f"{entity.key}/{problems[0]}; fix it first")
-    handles = handles_of(entity)
-    if level == UNKNOWN:
-        handles = []
-        if CONTRIBUTOR_FILE in entity:
-            del entity[CONTRIBUTOR_FILE]
-    elif not handles:
-        raise AcquaintError(
-            f"{entity.ref} has no usable handle, so no contribution could be told to be "
-            f"theirs; record one first (acquaint remember {entity.slug} "
-            "'github:<login>' --kind identity --source ...)"
-        )
-    else:
-        entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
-            {
-                "trust": level,
-                "covers": handles,
-                "recorded": today or date.today().isoformat(),
-                "source": "operator",
-            }
-        )
+    with ledger_lock(entity, CONTRIBUTOR_FILE):
+        said = read_level(entity.text(CONTRIBUTOR_FILE))
+        before = said["level"]
+        if problems := unread_identities(entity):
+            if level != UNKNOWN:
+                raise AcquaintError(f"{entity.key}/{problems[0]}; fix it first")
+        handles = handles_of(entity)
+        if level == UNKNOWN:
+            handles = []
+            if CONTRIBUTOR_FILE in entity:
+                del entity[CONTRIBUTOR_FILE]
+        elif not handles:
+            raise AcquaintError(
+                f"{entity.ref} has no usable handle, so no contribution could be told to be "
+                f"theirs; record one first (acquaint remember {entity.slug} "
+                "'github:<login>' --kind identity --source ...)"
+            )
+        else:
+            entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
+                {
+                    "trust": level,
+                    "covers": handles,
+                    "recorded": today or date.today().isoformat(),
+                    "source": "operator",
+                }
+            )
     return {
         "id": entity.slug,
         "level": level,
