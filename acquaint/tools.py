@@ -69,6 +69,13 @@ from acquaint.brief import audience_clearance, compose_brief
 from acquaint.factread import leaked_facts, read_fact
 from acquaint.deslop import link_findings, lint_text, normalize_via, recipient_card
 from acquaint.facts import fact_value
+from acquaint.contributor import (
+    CONTRIBUTOR_FILE,
+    UNKNOWN,
+    covered,
+    read_level,
+    set_level,
+)
 from acquaint.digests import digests as _digests
 from acquaint.digests import (
     append_batch,
@@ -139,6 +146,8 @@ __all__ = [
     "sync_push",
     "sync_status",
     "todo_preflight",
+    "trust",
+    "trust_set",
     "who",
 ]
 
@@ -831,6 +840,66 @@ def style_lint(
 
 
 # -------------------------------------------------------------------- write tools
+
+
+def trust(handle: str, *, data_dir: str | None = None) -> dict:
+    """How far the operator knows the contributions of whoever a handle (``github:octocat``) belongs to: ``trusted``, ``known`` or ``unknown``, with the person and the evidence.
+
+    A level weighs an item in a triage and lowers no check. It is ``unknown`` whenever the
+    answer is not certain: nobody or several people have the handle, it names no platform,
+    its identity is inactive, the operator set no level, or the handle was recorded after
+    the level was set. ``ok`` is true when the handle belongs to exactly one person.
+    """
+    store = _store(data_dir)
+    found = resolve(handle, data_dir=data_dir)
+    result = {"handle": handle, "level": UNKNOWN, "id": None, "evidence": None}
+    warnings = found["warnings"]
+    people = [m for m in found["matches"] if store[m["key"]].kind == "person"]
+    if not found["ok"] or not people:
+        why = found["summary"] if not found["ok"] else f"{handle} is not a person's"
+        return {
+            "ok": False,
+            **result,
+            "reason": why,
+            "summary": f"{handle}: {UNKNOWN} ({why})",
+            "warnings": warnings,
+        }
+    match = people[0]
+    said = read_level(store[match["key"]].text(CONTRIBUTOR_FILE))
+    if said["problem"]:
+        why = f"{CONTRIBUTOR_FILE} cannot be used: {said['problem']}"
+        warnings = [*warnings, f"{match['key']}/{why}"]
+    elif said["level"] == UNKNOWN:
+        why = "the operator set no level"
+    elif not covered(said, match["platform"], match["value"]):
+        why = (
+            f"the level was set before this handle was recorded; to cover it, the operator "
+            f"runs: acquaint trust-set {match['id']} {said['level']}"
+        )
+    else:
+        result["level"] = said["level"]
+        why = f"set by the operator on {said['recorded'] or 'an unrecorded date'}"
+    return {
+        "ok": True,
+        **result,
+        "id": match["id"],
+        "evidence": match["evidence"],
+        "reason": why,
+        "summary": f"{handle}: {result['level']} → {match['id']} ({why}; evidence for the handle: {match['evidence']})",
+        "warnings": warnings,
+    }
+
+
+def trust_set(person: str, level: str, *, data_dir: str | None = None) -> dict:
+    """Set how far a person's contributions are known: ``trusted``, ``known``, or ``unknown`` to take it away. The operator's command: never run it for them. Needs the exact id, and covers the usable handles the person has now; one recorded later is ``unknown`` until this is run again."""
+    store = _store(data_dir)
+    result = set_level(store, find_entity(store, person, names=False), level)
+    handles = f"; covers {', '.join(result['covers'])}" if result["covers"] else ""
+    return {
+        "ok": True,
+        **result,
+        "summary": f"{result['id']}: {result['previous']} → {result['level']}{handles}",
+    }
 
 
 def remember(
@@ -2383,6 +2452,8 @@ def install_skills(*, target: str | None = None, write: bool = False) -> dict:
 TOOLS = [
     who,
     resolve,
+    trust,
+    trust_set,
     check,
     fact,
     reach,
@@ -2433,6 +2504,8 @@ TOOLS = [
 SIDE_EFFECTS = {
     "who": "read",
     "resolve": "read",
+    "trust": "read",
+    "trust_set": "rewrite",  # the operator's word: CLI only, never offered to a model
     "check": "read",
     "reach": "read",
     "brief": "read",

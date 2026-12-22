@@ -1,0 +1,149 @@
+"""How far a person's contributions are known: one level the operator set, read by handle.
+
+A tool that triages issues and pull requests from outside asks this of an author's handle
+(``github:octocat``). The level says how a triage may weigh an item; it lowers no check: a
+screen for hostile input runs on a trusted person's contribution as on a stranger's.
+
+It is not a disclosure tier (:mod:`acquaint.trust`): what somebody may be *told* and how
+their *contributions* are weighed are set apart, and neither changes the other.
+
+``contributor.yaml`` beside a person's entry file, written by ``acquaint trust-set`` only::
+
+    trust: trusted            # or known; no file: unknown
+    covers: [github:octocat]  # their usable handles when it was set
+    recorded: '2026-01-31'
+    source: operator
+
+``covers`` is the guard. Handles are recorded by agents too, so one added after the
+operator set the level does not inherit it: it reads as unknown until the operator sets
+the level again and sees it in the list. Anything unreadable or unsourced is unknown.
+
+>>> text = "trust: trusted\\ncovers: [github:octocat]\\nsource: operator\\n"
+>>> read_level(text), read_level(text)["covers"]
+({'level': 'trusted', 'covers': ['github:octocat'], 'recorded': None, 'problem': None}, ['github:octocat'])
+>>> read_level("trust: admin\\nsource: operator\\n")["problem"]
+"trust is 'admin'; use one of trusted, known"
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
+from acquaint.records import dump_yaml, load_yaml, source_kind
+from acquaint.store import UNREADABLE, AcquaintError, Entity, Store
+
+__all__ = [
+    "CONTRIBUTOR_FILE",
+    "LEVELS",
+    "UNKNOWN",
+    "covered",
+    "handles_of",
+    "read_level",
+    "set_level",
+]
+
+CONTRIBUTOR_FILE = "contributor.yaml"
+#: What the operator can say, most known first.
+LEVELS = ("trusted", "known")
+#: The level of anyone else. Setting it takes the level away.
+UNKNOWN = "unknown"
+_HEADER = "# Set by the operator with `acquaint trust-set`. It lowers no check.\n"
+
+
+def read_level(text: str) -> dict[str, Any]:
+    """``{level, covers, recorded, problem}`` of a ``contributor.yaml``; :data:`UNKNOWN` with
+    the ``problem`` when it does not say a level the operator set."""
+
+    def unknown(problem: str | None) -> dict[str, Any]:
+        return {"level": UNKNOWN, "covers": [], "recorded": None, "problem": problem}
+
+    if not text.strip():
+        return unknown(None)
+    data, errors = load_yaml(text)
+    if errors or UNREADABLE in text:
+        return unknown((errors or ["not valid UTF-8"])[0])
+    if not isinstance(data, dict):
+        return unknown("it should be a mapping with 'trust', 'covers' and 'source'")
+    level, covers = data.get("trust"), data.get("covers")
+    if level not in LEVELS:
+        return unknown(f"trust is {level!r}; use one of {', '.join(LEVELS)}")
+    if source_kind(str(data.get("source") or "")) != "operator":
+        return unknown(
+            f"source is {data.get('source')!r}; only the operator sets a level"
+        )
+    if not isinstance(covers, list) or not all(isinstance(h, str) for h in covers):
+        return unknown("covers should list the handles it was set for")
+    recorded = data.get("recorded")
+    return {
+        "level": level,
+        "covers": covers,
+        "recorded": None if recorded is None else str(recorded),
+        "problem": None,
+    }
+
+
+def _handle(platform: Any, value: Any) -> str:
+    platform = str(platform or "").strip().lower()
+    return f"{platform}:{normalise_handle(platform, str(value or ''))}"
+
+
+def handles_of(entity: Entity) -> list[str]:
+    """The person's usable handles (``platform:value``, as they are compared), each once."""
+    return list(
+        dict.fromkeys(
+            _handle(i.get("platform"), i.get("value"))
+            for i in entity.identities
+            if i.get("platform")
+            and i.get("value")
+            and identity_status(i) in USABLE_STATUSES
+        )
+    )
+
+
+def covered(found: dict[str, Any], platform: Any, value: Any) -> bool:
+    """Whether the level ``found`` (:func:`read_level`) was set for this handle."""
+    wanted = _handle(platform, value)
+    return any(_handle(*h.partition(":")[::2]) == wanted for h in found["covers"])
+
+
+def set_level(
+    store: Store, key: str, level: str, *, today: str | None = None
+) -> dict[str, Any]:
+    """Write ``level`` for the person at ``key``, for the usable handles they have now;
+    :data:`UNKNOWN` removes it. The operator's act: nothing calls this on its own."""
+    entity = store[key]
+    if entity.kind != "person":
+        raise AcquaintError(f"{entity.ref} is not a person; only a person has a level")
+    if level not in (*LEVELS, UNKNOWN):
+        raise AcquaintError(
+            f"the level is one of {', '.join((*LEVELS, UNKNOWN))}; got {level!r}"
+        )
+    before = read_level(entity.text(CONTRIBUTOR_FILE))["level"]
+    handles = handles_of(entity)
+    if level == UNKNOWN:
+        handles = []
+        if CONTRIBUTOR_FILE in entity:
+            del entity[CONTRIBUTOR_FILE]
+    elif not handles:
+        raise AcquaintError(
+            f"{entity.ref} has no usable handle, so no contribution could be told to be "
+            f"theirs; record one first (acquaint remember {entity.slug} "
+            "'github:<login>' --kind identity --source ...)"
+        )
+    else:
+        entity[CONTRIBUTOR_FILE] = _HEADER + dump_yaml(
+            {
+                "trust": level,
+                "covers": handles,
+                "recorded": today or date.today().isoformat(),
+                "source": "operator",
+            }
+        )
+    return {
+        "id": entity.slug,
+        "level": level,
+        "previous": before,
+        "covers": handles,
+    }

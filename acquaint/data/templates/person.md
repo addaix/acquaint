@@ -30,6 +30,8 @@
      open, involved, need-to-know or reviewed, each entry with valid_from, valid_to,
      review_by, recorded and source; open and involved need review_by).
      Only the operator grants trust; a tier records a consequence, not a judgement.
+     contributor.yaml is another thing: how far their contributions are known, written
+     by the operator's `acquaint trust-set` only.
      When others must not hear about this person, the frontmatter may carry label (red,
      amber, green or clear; default green), sealed_from (ids), vocabulary and
      label_source: operator. One line may carry [label: amber] or [sealed-from: <id>]

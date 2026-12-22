@@ -72,6 +72,7 @@ from acquaint.assets import MANIFEST, asset_problems, binary_files
 from acquaint.facts import FACTS_FILE, facts_problems
 from acquaint.resources import data_yaml
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store, kind_dir
+from acquaint.contributor import CONTRIBUTOR_FILE, read_level
 from acquaint.trust import (
     CLEARANCE_KINDS,
     DEFAULT_TIER,
@@ -338,6 +339,20 @@ def _lint_disclosure(
                     "bad-date",
                     f"{where}: {field} is {entry[field]!r}; write YYYY-MM-DD",
                 )
+    if CONTRIBUTOR_FILE in entity:
+        problem = (
+            "it is read on people only"
+            if kind != "person"
+            else read_level(entity[CONTRIBUTOR_FILE])["problem"]
+        )
+        if problem:
+            add(
+                "error",
+                CONTRIBUTOR_FILE,
+                None,
+                "contributor-level",
+                f"{problem}; until the operator sets it again (acquaint trust-set) the level is unknown",
+            )
     in_force = tier_in_force(tiers, today=today)
     if (
         in_force
