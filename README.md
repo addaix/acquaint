@@ -130,6 +130,30 @@ pip install "acquaint[mcp]"
 
 The server exposes the tools that read locally, append or create (`who`, `resolve`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting and syncing stay at the terminal. `data_dir` is not exposed: the data root is the server's (set `ACQUAINT_DATA_DIR` in the client configuration), never the model's. Neither is `remember`'s `reactivate`: making an inactive identity active again is the operator's call. Nor is `disclosure`'s `today`, which could revive a lapsed tier.
 
+## Names in a prompt
+
+An agent asked "can Bram open the page?" may look for an account called Bram, although the record says that Bram is what Abraham Example is called. An agent host that runs a command on every prompt can be told first:
+
+```
+acquaint: "Bram" is person:abraham-example (Abraham Example)
+```
+
+It is off until you turn it on, in two places. In `~/.config/acquaint/config.toml`:
+
+```toml
+[prompt_names]
+enabled = true
+ignore = ["rose"]   # words that are not meant as a name here
+```
+
+and, for Claude Code, in `settings.json`:
+
+```json
+{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "acquaint-prompt-names", "timeout": 5}]}]}}
+```
+
+It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. A word that is also a name (`will`, `may`, `grace`) counts only with a capital that does not start a sentence. It looks at people's ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python starting; to turn it off, remove `enabled`.
+
 ## Private sync
 
 ```bash
