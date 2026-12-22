@@ -62,6 +62,8 @@ with a [`Store`](acquaint.store.html.md#acquaint.store.Store).
 | [`sync_push`](#acquaint.tools.sync_push)([ids, message, all, ...])                | Commit, rebase onto the remote and push the store, after re-checking the remote, the guard and the visibility.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`sync_status`](#acquaint.tools.sync_status)(\*[, check_visibility, data_dir])      | Whether the store is synced, to which repository, uncommitted changes, ahead/behind, the guard, and live visibility.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`todo_preflight`](#acquaint.tools.todo_preflight)(project, people, \*[, data_dir])    | Before filing a meeting's todos as GitHub issues: is the project unambiguous, is every participant (comma-separated) registered and linked to it, and does it declare a meta repository that is private now? Returns the repository, each person's GitHub login, and a fix for every problem.                                                                                                                                                                                                                                                                                                                                               |
+| [`trust`](#acquaint.tools.trust)(handle, \*[, data_dir])                      | How far the operator knows the contributions of whoever a handle (`github:octocat`) belongs to: `trusted`, `known` or `unknown`, with the person and the evidence.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [`trust_set`](#acquaint.tools.trust_set)(person, level, \*[, data_dir])           | Set how far a person's contributions are known: `trusted`, `known`, or `unknown` to take it away.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [`who`](#acquaint.tools.who)(name, \*[, field, brief, data_dir])            | Look up one person, project, org or group by exact id, name, alias, handle or email.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Exceptions
@@ -75,7 +77,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 An expected failure with a message meant for the person or agent that asked.
 
-### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_migrate': 'rewrite', 'ask_move': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'asks_from_inbound': 'append', 'asks_from_sent': 'append', 'asset_add': 'external', 'asset_gc': 'external', 'asset_get': 'external', 'asset_ls': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'install_skills': 'host', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
+### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_migrate': 'rewrite', 'ask_move': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'asks_from_inbound': 'append', 'asks_from_sent': 'append', 'asset_add': 'external', 'asset_gc': 'external', 'asset_get': 'external', 'asset_ls': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'install_skills': 'host', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'trust': 'read', 'trust_set': 'rewrite', 'who': 'read'}*
 
 What each tool changes, for surfaces that must decide what to expose or confirm.
 `read` changes nothing and stays local; `append` adds to a log; `create` adds a
@@ -83,7 +85,7 @@ record; `rewrite` changes existing records; `destructive` removes data;
 `external-read` queries a remote service; `external` acts on one; `host` changes the
 agent host’s own folders (`~/.claude`), never the record store.
 
-### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function asset_add>, <function asset_get>, <function asset_ls>, <function asset_gc>, <function ask_settle>, <function ask_move>, <function ask_confirm>, <function ask_migrate>, <function asks_from_sent>, <function asks_from_inbound>, <function said>, <function said_add>, <function said_correct>, <function pack>, <function install_skills>]*
+### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function trust>, <function trust_set>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function asset_add>, <function asset_get>, <function asset_ls>, <function asset_gc>, <function ask_settle>, <function ask_move>, <function ask_confirm>, <function ask_migrate>, <function asks_from_sent>, <function asks_from_inbound>, <function said>, <function said_add>, <function said_correct>, <function pack>, <function install_skills>]*
 
 Every tool, in the order surfaces list them.
 
@@ -362,6 +364,26 @@ Whether the store is synced, to which repository, uncommitted changes, ahead/beh
 ### acquaint.tools.todo_preflight(project, people, `*`, data_dir=None)
 
 Before filing a meeting’s todos as GitHub issues: is the project unambiguous, is every participant (comma-separated) registered and linked to it, and does it declare a meta repository that is private now? Returns the repository, each person’s GitHub login, and a fix for every problem.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.trust(handle, `*`, data_dir=None)
+
+How far the operator knows the contributions of whoever a handle (`github:octocat`) belongs to: `trusted`, `known` or `unknown`, with the person and the evidence.
+
+A level weighs an item in a triage and lowers no check. It is `unknown` whenever the
+answer is not certain: nobody or several people have the handle, it names no platform,
+its identity is inactive, somebody’s handles cannot be read, the operator set no level,
+or the handle was recorded after the level was set. Read `level`, never `ok` (the
+exit status): it is true when the handle belongs to exactly one person, known or not.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.trust_set(person, level, `*`, data_dir=None)
+
+Set how far a person’s contributions are known: `trusted`, `known`, or `unknown` to take it away. The operator’s command: never run it for them. Needs the exact id, and covers the usable handles the person has now; one recorded later is `unknown` until this is run again.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -1,4 +1,4 @@
-> built 2026-12-21 23:46 UTC from 2bb8312 (main) · acquaint 0.0.79. Details: build_info.json
+> built 2026-12-22 11:24 UTC from 8380c06 (main) · acquaint 0.0.80. Details: build_info.json
 
 # index.html.md
 
@@ -59,6 +59,8 @@ The same functions are the Python API (`acquaint.tools`), the CLI, and the MCP t
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `who NAME [-f FIELD] [-b]` (`self` names the one person marked `operator: true` in its PROFILE.md frontmatter, for commands that take a name; the ones that rewrite or remove a record need the exact id)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | one field (`email`, `aka`, `label`, `tier`, any frontmatter key, a dotted `clear` fact such as `name.full`), the identity block, or the whole entry file; lists candidates instead of guessing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `resolve HANDLE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `github:octocat`, `email:…` → the person, with the evidence; a handle without its platform, a match by name only, or an inactive identity is reported, never acted on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `trust HANDLE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | how far the operator knows the contributions of `github:octocat`: `trusted`, `known` or `unknown`, with the person, the reason and the evidence, for a tool that triages issues and pull requests from outside. It lowers no check; anything uncertain is `unknown`, a handle recorded after the level was set included. Read `level`, not the exit status: that only says whether the handle is somebody’s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `trust-set ID trusted|known|unknown`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | the operator sets it, for the usable handles the person has now (it lists them); run it again to cover a new handle. Not offered over MCP. Not a disclosure tier: what someone may be told is `trust.yaml`, and neither changes the other                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `check TEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | before publishing: one person written as two (“Ada or Lovelace”), shared names, unknown names, and the literal value of a fact a public reader may not have (`facts_leaked`: field and label, never the value)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `fact ENTITY FIELD [--purpose WHY --ref REF --audience JSON --caller WHO --confirmed-by-operator]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | one field of `facts.yaml` held to the audience: `clear` always, `green` for an audience cleared for it, `amber` with a purpose and an `open` audience (or the operator’s own confirmation), `red` never here; a seal refuses every label; a fact written with `pointer: secret:name` (or `op://vault/item`) instead of `value` is never stored here: the read hands over the reference (to a caller who may have the field), never a value; `--confirmed-by-operator` (the operator’s own word, and `--caller`, are not offered to an MCP client) stands in for the clearance, never for the purpose; no `--ref`/`--audience` means public. Refusals say what would unlock; `amber`/`red` reads are logged to `reads.jsonl` without the value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `asset-add ENTITY ID FILE --kind photo|logo|sound|document|template --label L --source S [--alt --usage --proposed --assets-dir]` · `asset-get ENTITY ID [--variant V --out PATH]` · `asset-ls ENTITY`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | pictures, logos, documents and templates: the manifest `assets/manifest.yaml` on the record names each by a stable id and a sha256; the bytes live in a blob store outside the git data root (`assets_dir` in the config, `$ACQUAINT_ASSETS_DIR`, else `~/.local/share/acquaint-assets`; any `MutableMapping[str, bytes]` swaps in). `lint` fails an unlabelled or unsourced entry and a binary committed in an entity folder; `forget` removes the entity’s bytes unless another record names them · `asset-gc [--dry-run --older-than-days 14]` deletes the sha256-keyed blobs that no file of the data names (a hash written anywhere counts, so a damaged manifest keeps its bytes) and that are older than the grace period (another clone may not have pushed the manifest yet), under a lock, and refuses while any manifest cannot be read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -131,7 +133,7 @@ pip install "acquaint[mcp]"
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
-The server exposes the tools that read locally, append or create (`who`, `resolve`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting and syncing stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier.
+The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier.
 
 ## Private sync
 
@@ -587,26 +589,27 @@ candidates and `ok: false`.
 
 ### Modules
 
-| [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)           | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
-|--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)       | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
-| [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)       | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
-| [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)     | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
-| [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)           | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
-| [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)   | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
-| [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)         | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
-| [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)       | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
-| [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)             | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
-| [`meta`](_autosummary/acquaint.meta.html.md#module-acquaint.meta)           | Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.                                                             |
-| [`pack`](_autosummary/acquaint.pack.html.md#module-acquaint.pack)           | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
-| [`records`](_autosummary/acquaint.records.html.md#module-acquaint.records)     | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
-| [`refresh`](_autosummary/acquaint.refresh.html.md#module-acquaint.refresh)     | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
-| [`render`](_autosummary/acquaint.render.html.md#module-acquaint.render)       | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
-| [`resources`](_autosummary/acquaint.resources.html.md#module-acquaint.resources) | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |
-| [`store`](_autosummary/acquaint.store.html.md#module-acquaint.store)         | Where records live and how code reaches them: the data root, [`Store`](_autosummary/acquaint.html.md#acquaint.Store) and [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity). |
-| [`sync`](_autosummary/acquaint.sync.html.md#module-acquaint.sync)           | Private-repository sync for the data root: create the repository private, refuse anything else, guard every push.                                                                |
-| [`tools`](_autosummary/acquaint.tools.html.md#module-acquaint.tools)         | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                                                                          |
-| [`trust`](_autosummary/acquaint.trust.html.md#module-acquaint.trust)         | The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier is in force.                                                                 |
+| [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)               | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
+|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)           | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
+| [`contributor`](_autosummary/acquaint.contributor.html.md#module-acquaint.contributor) | How far a person's contributions are known: one level the operator set, read by handle.                                                                                          |
+| [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)           | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
+| [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)         | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
+| [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)               | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
+| [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)       | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
+| [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)             | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
+| [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)           | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
+| [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)                 | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
+| [`meta`](_autosummary/acquaint.meta.html.md#module-acquaint.meta)               | Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.                                                             |
+| [`pack`](_autosummary/acquaint.pack.html.md#module-acquaint.pack)               | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
+| [`records`](_autosummary/acquaint.records.html.md#module-acquaint.records)         | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
+| [`refresh`](_autosummary/acquaint.refresh.html.md#module-acquaint.refresh)         | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
+| [`render`](_autosummary/acquaint.render.html.md#module-acquaint.render)           | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
+| [`resources`](_autosummary/acquaint.resources.html.md#module-acquaint.resources)     | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |
+| [`store`](_autosummary/acquaint.store.html.md#module-acquaint.store)             | Where records live and how code reaches them: the data root, [`Store`](_autosummary/acquaint.html.md#acquaint.Store) and [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity). |
+| [`sync`](_autosummary/acquaint.sync.html.md#module-acquaint.sync)               | Private-repository sync for the data root: create the repository private, refuse anything else, guard every push.                                                                |
+| [`tools`](_autosummary/acquaint.tools.html.md#module-acquaint.tools)             | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                                                                          |
+| [`trust`](_autosummary/acquaint.trust.html.md#module-acquaint.trust)             | The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier is in force.                                                                 |
 
 
 # _autosummary/acquaint.asks.html.md
@@ -1352,6 +1355,107 @@ Delete from `blobs` each of `hashes` that no other entity’s manifest names; re
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/acquaint.contributor.html.md
+
+# acquaint.contributor
+
+How far a person’s contributions are known: one level the operator set, read by handle.
+
+A tool that triages issues and pull requests from outside asks this of an author’s handle
+(`github:octocat`). The level says how a triage may weigh an item; it lowers no check: a
+screen for hostile input runs on a trusted person’s contribution as on a stranger’s.
+
+It is not a disclosure tier ([`acquaint.trust`](_autosummary/acquaint.trust.html.md#module-acquaint.trust)): what somebody may be *told* and how
+their *contributions* are weighed are set apart, and neither changes the other.
+
+`contributor.yaml` beside a person’s entry file, written by `acquaint trust-set` only:
+
+```default
+trust: trusted            # or known; no file: unknown
+covers: [github:octocat]  # their usable handles when it was set
+recorded: '2026-01-31'
+source: operator
+```
+
+`covers` is the guard. Handles are recorded by agents too, so one added after the
+operator set the level does not inherit it: it reads as unknown until the operator sets
+the level again and sees it in the list. That holds for a handle that was covered, was
+removed or made inactive, and is recorded again (a freed login can have a new owner):
+recording it takes it off the list ([`uncover()`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.uncover)). Anything unreadable or unsourced is
+unknown.
+
+```pycon
+>>> text = "trust: trusted\ncovers: [github:octocat]\nsource: operator\n"
+>>> read_level(text), read_level(text)["covers"]
+({'level': 'trusted', 'covers': ['github:octocat'], 'recorded': None, 'problem': None}, ['github:octocat'])
+>>> read_level("trust: admin\nsource: operator\n")["problem"]
+"trust is 'admin'; use one of trusted, known"
+```
+
+### Module Attributes
+
+| [`LEVELS`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.LEVELS)   | What the operator can say, most known first.   |
+|-----------------------------------------------------------|------------------------------------------------|
+| [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN)  | The level of anyone else.                      |
+
+### Functions
+
+| [`covered`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.covered)(found, platform, value)           | Whether the level `found` ([`read_level()`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)) was set for this handle.                                                                       |
+|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`handles_of`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.handles_of)(entity)                        | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
+| [`read_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)(text)                          | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
+| [`set_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.set_level)(store, key, level, \*[, today]) | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) removes it.                                        |
+| [`uncover`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.uncover)(entity, platform, value)          | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+
+### acquaint.contributor.LEVELS *= ('trusted', 'known')*
+
+What the operator can say, most known first.
+
+### acquaint.contributor.UNKNOWN *= 'unknown'*
+
+The level of anyone else. Setting it takes the level away.
+
+### acquaint.contributor.covered(found, platform, value)
+
+Whether the level `found` ([`read_level()`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)) was set for this handle.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### acquaint.contributor.handles_of(entity)
+
+The person’s usable handles (`platform:value`, as they are compared), each once.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.contributor.read_level(text)
+
+`{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) with
+the `problem` when it does not say a level the operator set.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### acquaint.contributor.set_level(store, key, level, `*`, today=None)
+
+Write `level` for the person at `key`, for the usable handles they have now;
+[`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) removes it. The operator’s act: nothing calls this on its own.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### acquaint.contributor.uncover(entity, platform, value)
+
+Take a handle off the list the person’s level was set for, as it is recorded (again).
+
+It only ever lowers what a handle reads as, so whoever records a handle may do it. A
+level that cannot be read is refused: mended later, it would cover the handle.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/acquaint.deslop.html.md
@@ -2984,6 +3088,7 @@ POLICY.md                    what may be recorded
 _tombstones.yaml             salted hashes of forgotten entities' identifiers
 people/<slug>/PROFILE.md     the entry file (required)
 people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
+              contributor.yaml,
               sources.md, log/YYYY-MM.md, digests/<conversation>.md,
               research/…   (each optional)
 projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -3551,6 +3656,8 @@ with a [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store).
 | [`sync_push`](_autosummary/acquaint.tools.html.md#acquaint.tools.sync_push)([ids, message, all, ...])                | Commit, rebase onto the remote and push the store, after re-checking the remote, the guard and the visibility.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`sync_status`](_autosummary/acquaint.tools.html.md#acquaint.tools.sync_status)(\*[, check_visibility, data_dir])      | Whether the store is synced, to which repository, uncommitted changes, ahead/behind, the guard, and live visibility.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`todo_preflight`](_autosummary/acquaint.tools.html.md#acquaint.tools.todo_preflight)(project, people, \*[, data_dir])    | Before filing a meeting's todos as GitHub issues: is the project unambiguous, is every participant (comma-separated) registered and linked to it, and does it declare a meta repository that is private now? Returns the repository, each person's GitHub login, and a fix for every problem.                                                                                                                                                                                                                                                                                                                                               |
+| [`trust`](_autosummary/acquaint.tools.html.md#acquaint.tools.trust)(handle, \*[, data_dir])                      | How far the operator knows the contributions of whoever a handle (`github:octocat`) belongs to: `trusted`, `known` or `unknown`, with the person and the evidence.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [`trust_set`](_autosummary/acquaint.tools.html.md#acquaint.tools.trust_set)(person, level, \*[, data_dir])           | Set how far a person's contributions are known: `trusted`, `known`, or `unknown` to take it away.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [`who`](_autosummary/acquaint.tools.html.md#acquaint.tools.who)(name, \*[, field, brief, data_dir])            | Look up one person, project, org or group by exact id, name, alias, handle or email.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Exceptions
@@ -3564,7 +3671,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 An expected failure with a message meant for the person or agent that asked.
 
-### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_migrate': 'rewrite', 'ask_move': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'asks_from_inbound': 'append', 'asks_from_sent': 'append', 'asset_add': 'external', 'asset_gc': 'external', 'asset_get': 'external', 'asset_ls': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'install_skills': 'host', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'who': 'read'}*
+### acquaint.tools.SIDE_EFFECTS *= {'ask_add': 'append', 'ask_confirm': 'rewrite', 'ask_migrate': 'rewrite', 'ask_move': 'rewrite', 'ask_settle': 'rewrite', 'asks': 'read', 'asks_from_inbound': 'append', 'asks_from_sent': 'append', 'asset_add': 'external', 'asset_gc': 'external', 'asset_get': 'external', 'asset_ls': 'read', 'brief': 'read', 'check': 'read', 'digest': 'read', 'digest_append': 'rewrite', 'digest_mark': 'rewrite', 'digest_new': 'create', 'digest_sweep': 'rewrite', 'disclosure': 'read', 'fact': 'append', 'forget': 'destructive', 'install_skills': 'host', 'lint': 'read', 'new': 'create', 'pack': 'external-read', 'reach': 'read', 'refresh_due': 'read', 'remember': 'append', 'rename': 'rewrite', 'resolve': 'read', 'review': 'read', 'said': 'read', 'said_add': 'append', 'said_correct': 'rewrite', 'style_lint': 'read', 'sync_init': 'external', 'sync_pull': 'rewrite', 'sync_push': 'external', 'sync_status': 'external-read', 'todo_preflight': 'external-read', 'trust': 'read', 'trust_set': 'rewrite', 'who': 'read'}*
 
 What each tool changes, for surfaces that must decide what to expose or confirm.
 `read` changes nothing and stays local; `append` adds to a log; `create` adds a
@@ -3572,7 +3679,7 @@ record; `rewrite` changes existing records; `destructive` removes data;
 `external-read` queries a remote service; `external` acts on one; `host` changes the
 agent host’s own folders (`~/.claude`), never the record store.
 
-### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function asset_add>, <function asset_get>, <function asset_ls>, <function asset_gc>, <function ask_settle>, <function ask_move>, <function ask_confirm>, <function ask_migrate>, <function asks_from_sent>, <function asks_from_inbound>, <function said>, <function said_add>, <function said_correct>, <function pack>, <function install_skills>]*
+### acquaint.tools.TOOLS *= [<function who>, <function resolve>, <function trust>, <function trust_set>, <function check>, <function fact>, <function reach>, <function brief>, <function remember>, <function lint>, <function new>, <function rename>, <function forget>, <function sync_init>, <function sync_push>, <function sync_pull>, <function sync_status>, <function style_lint>, <function disclosure>, <function review>, <function todo_preflight>, <function digest>, <function digest_new>, <function digest_append>, <function digest_mark>, <function digest_sweep>, <function refresh_due>, <function asks>, <function ask_add>, <function asset_add>, <function asset_get>, <function asset_ls>, <function asset_gc>, <function ask_settle>, <function ask_move>, <function ask_confirm>, <function ask_migrate>, <function asks_from_sent>, <function asks_from_inbound>, <function said>, <function said_add>, <function said_correct>, <function pack>, <function install_skills>]*
 
 Every tool, in the order surfaces list them.
 
@@ -3851,6 +3958,26 @@ Whether the store is synced, to which repository, uncommitted changes, ahead/beh
 ### acquaint.tools.todo_preflight(project, people, `*`, data_dir=None)
 
 Before filing a meeting’s todos as GitHub issues: is the project unambiguous, is every participant (comma-separated) registered and linked to it, and does it declare a meta repository that is private now? Returns the repository, each person’s GitHub login, and a fix for every problem.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.trust(handle, `*`, data_dir=None)
+
+How far the operator knows the contributions of whoever a handle (`github:octocat`) belongs to: `trusted`, `known` or `unknown`, with the person and the evidence.
+
+A level weighs an item in a triage and lowers no check. It is `unknown` whenever the
+answer is not certain: nobody or several people have the handle, it names no platform,
+its identity is inactive, somebody’s handles cannot be read, the operator set no level,
+or the handle was recorded after the level was set. Read `level`, never `ok` (the
+exit status): it is true when the handle belongs to exactly one person, known or not.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### acquaint.tools.trust_set(person, level, `*`, data_dir=None)
+
+Set how far a person’s contributions are known: `trusted`, `known`, or `unknown` to take it away. The operator’s command: never run it for them. Needs the exact id, and covers the usable handles the person has now; one recorded later is `unknown` until this is run again.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -4198,18 +4325,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 23:46 UTC** from commit 2bb8312 on branch main, for **acquaint 0.0.79** (from pyproject.toml).
+This documentation was built on **2026-12-22 11:24 UTC** from commit 8380c06 on branch main, for **acquaint 0.0.80** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.79) is behind the latest release on PyPI (0.0.80): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2bb831233f6b97c967d10c32df1f291436959131 |
+| Commit              | 8380c066a4df832d21ba5bb98da6cb5653b2c163 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4220,9 +4345,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 50927978484                                                                   |
+| Run          | 51044615254                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2bb831233f6b97c967d10c32df1f291436959131 (in the history of the built commit) |
+| Event commit | 8380c066a4df832d21ba5bb98da6cb5653b2c163 (in the history of the built commit) |
 
 ## Tools
 
@@ -4247,13 +4372,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.80, newer than the documented version (0.0.79).
+Latest release: 0.0.80, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 2bb831233f6b97c967d10c32df1f291436959131
+git checkout 8380c066a4df832d21ba5bb98da6cb5653b2c163
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

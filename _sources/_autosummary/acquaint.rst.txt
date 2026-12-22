@@ -48,6 +48,7 @@
 
    asks
    assets
+   contributor
    deslop
    digests
    edit

@@ -9,6 +9,7 @@ POLICY.md                    what may be recorded
 _tombstones.yaml             salted hashes of forgotten entities' identifiers
 people/<slug>/PROFILE.md     the entry file (required)
 people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
+              contributor.yaml,
               sources.md, log/YYYY-MM.md, digests/<conversation>.md,
               research/…   (each optional)
 projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)

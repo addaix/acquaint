@@ -1,0 +1,23 @@
+acquaint.contributor
+====================
+
+.. automodule:: acquaint.contributor
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LEVELS
+      UNKNOWN
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      covered
+      handles_of
+      read_level
+      set_level
+      uncover
+   

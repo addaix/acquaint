@@ -68,6 +68,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="_autosummary/acquaint.html">acquaint</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.asks.html">acquaint.asks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.assets.html">acquaint.assets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.contributor.html">acquaint.contributor</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.digests.html">acquaint.digests</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.edit.html">acquaint.edit</a></li>
@@ -195,6 +196,12 @@ data-aria-dark="Switch to auto color mode">
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resolve</span> <span class="pre">HANDLE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">github:octocat</span></code>, <code class="docutils literal notranslate"><span class="pre">email:…</span></code> → the person, with the evidence; a handle without its platform, a match by name only, or an inactive identity is reported, never acted on</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">trust</span> <span class="pre">HANDLE</span></code></p></td>
+<td><p>how far the operator knows the contributions of <code class="docutils literal notranslate"><span class="pre">github:octocat</span></code>: <code class="docutils literal notranslate"><span class="pre">trusted</span></code>, <code class="docutils literal notranslate"><span class="pre">known</span></code> or <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, with the person, the reason and the evidence, for a tool that triages issues and pull requests from outside. It lowers no check; anything uncertain is <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, a handle recorded after the level was set included. Read <code class="docutils literal notranslate"><span class="pre">level</span></code>, not the exit status: that only says whether the handle is somebody’s</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">trust-set</span> <span class="pre">ID</span> <span class="pre">trusted|known|unknown</span></code></p></td>
+<td><p>the operator sets it, for the usable handles the person has now (it lists them); run it again to cover a new handle. Not offered over MCP. Not a disclosure tier: what someone may be told is <code class="docutils literal notranslate"><span class="pre">trust.yaml</span></code>, and neither changes the other</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">TEXT</span></code></p></td>
 <td><p>before publishing: one person written as two (“Ada or Lovelace”), shared names, unknown names, and the literal value of a fact a public reader may not have (<code class="docutils literal notranslate"><span class="pre">facts_leaked</span></code>: field and label, never the value)</p></td>
@@ -331,7 +338,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"acquaint"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"acquaint-mcp"</span><span class="p">}}}</span>
 </span></pre></div>
 </div>
-<p>The server exposes the tools that read locally, append or create (<code class="docutils literal notranslate"><span class="pre">who</span></code>, <code class="docutils literal notranslate"><span class="pre">resolve</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">reach</span></code>, <code class="docutils literal notranslate"><span class="pre">brief</span></code>, <code class="docutils literal notranslate"><span class="pre">remember</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">style_lint</span></code>, <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>). Renaming, forgetting and syncing stay at the terminal. <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> is not exposed: the data root is the server’s (set <code class="docutils literal notranslate"><span class="pre">ACQUAINT_DATA_DIR</span></code> in the client configuration), never the model’s. Neither is <code class="docutils literal notranslate"><span class="pre">remember</span></code>’s <code class="docutils literal notranslate"><span class="pre">reactivate</span></code>: making an inactive identity active again is the operator’s call. Nor is <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>’s <code class="docutils literal notranslate"><span class="pre">today</span></code>, which could revive a lapsed tier.</p>
+<p>The server exposes the tools that read locally, append or create (<code class="docutils literal notranslate"><span class="pre">who</span></code>, <code class="docutils literal notranslate"><span class="pre">resolve</span></code>, <code class="docutils literal notranslate"><span class="pre">trust</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">reach</span></code>, <code class="docutils literal notranslate"><span class="pre">brief</span></code>, <code class="docutils literal notranslate"><span class="pre">remember</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">style_lint</span></code>, <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>). Renaming, forgetting, syncing and <code class="docutils literal notranslate"><span class="pre">trust-set</span></code> stay at the terminal. <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> is not exposed: the data root is the server’s (set <code class="docutils literal notranslate"><span class="pre">ACQUAINT_DATA_DIR</span></code> in the client configuration), never the model’s. Neither is <code class="docutils literal notranslate"><span class="pre">remember</span></code>’s <code class="docutils literal notranslate"><span class="pre">reactivate</span></code>: making an inactive identity active again is the operator’s call. Nor is <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>’s <code class="docutils literal notranslate"><span class="pre">today</span></code>, which could revive a lapsed tier.</p>
 </section>
 <section id="private-sync">
 <h2>Private sync<a class="headerlink" href="#private-sync" title="Link to this heading">#</a></h2>
@@ -368,7 +375,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-21 23:46 UTC from <a href="https://github.com/addaix/acquaint/commit/2bb831233f6b97c967d10c32df1f291436959131">2bb8312</a> (main) · acquaint 0.0.79 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 11:24 UTC from <a href="https://github.com/addaix/acquaint/commit/8380c066a4df832d21ba5bb98da6cb5653b2c163">8380c06</a> (main) · acquaint 0.0.80 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -403,7 +410,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=ae06b2e5"></script>
+      <script src="_static/documentation_options.js?v=5c6fbccc"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

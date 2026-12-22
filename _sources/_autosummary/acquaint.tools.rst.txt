@@ -52,6 +52,8 @@ acquaint.tools
       sync_push
       sync_status
       todo_preflight
+      trust
+      trust_set
       who
    
    .. rubric:: Exceptions
