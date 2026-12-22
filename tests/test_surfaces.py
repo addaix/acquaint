@@ -14,7 +14,7 @@ from acquaint.mcp import refs
 from acquaint.store import AcquaintError
 
 TOOL_NAMES = [
-    "who", "resolve", "check", "fact", "reach", "brief", "remember", "lint", "new", "rename",
+    "who", "resolve", "trust", "trust_set", "check", "fact", "reach", "brief", "remember", "lint", "new", "rename",
     "forget", "sync_init", "sync_push", "sync_pull", "sync_status", "style_lint", "disclosure", "review", "todo_preflight",
     "digest", "digest_new", "digest_append", "digest_mark", "digest_sweep", "refresh_due",
     "asks", "ask_add", "asset_add", "asset_get", "asset_ls", "asset_gc", "ask_settle", "ask_move", "ask_confirm", "ask_migrate", "asks_from_sent", "asks_from_inbound", "said", "said_add", "said_correct", "pack", "install_skills",

@@ -23,6 +23,7 @@ Before saying whether a named person has an account, an address, access or a rol
 | "Who is this?" | `acquaint who ada -b` | ~10 lines |
 | "Who is the operator, exactly?" (name, pronouns, role, time zone) | `acquaint brief self --purpose intro`: their own clear facts, under 1,000 characters | a card |
 | "Whose handle is this?" | `acquaint resolve github:octocat` | one line, with evidence |
+| "How far is this contributor known?" (it lowers no check; only the operator runs `trust-set`) | `acquaint trust github:octocat` | one line |
 | "How do I reach them for this?" | `acquaint reach ada --purpose ask --project engine` | a few lines |
 | "I am about to write to them" | `acquaint brief ada --purpose ask` → then **acquaint-write** | one record in context |
 | "Who should review this, and how do I frame it for each?" | a subagent, given the `brief` output for each person | an agent |
