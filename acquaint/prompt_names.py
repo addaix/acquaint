@@ -98,6 +98,14 @@ PARTICLES = frozenset(
     "bin bint ibn abu ben ter ten zu zum zur y e af av".split()
 )
 
+#: Words with a capital that follow a name and are no surname: "call Anna Friday".
+DAYS = frozenset(
+    "monday tuesday wednesday thursday friday saturday sunday montag dienstag mittwoch "
+    "donnerstag freitag samstag sonntag january february march april june july august "
+    "september october november december januar februar marz mai juni juli oktober "
+    "dezember".split()
+)
+
 #: The most words of a name that is printed: more than that is a sentence.
 MAX_NAME_WORDS = 5
 
@@ -112,9 +120,19 @@ _ENDS = ".!?:|\n\u2026"
 _NOTHING_YET = re.compile(r"[\W_]*(?:\[[xX]\][\W_]*)?(?:(?:\d{1,3}[.)]|[a-z]\))[\W_]*)?")
 #: The word French runs into the next one: "d'Anna", "qu'Anna".
 _ELIDED = re.compile(r"(?:[cdjlmnst]|qu)['\u2019](?=[^\W\d_])", re.I)
+#: What looks like a surname: "Weber", "Weber-Smith", "O'Brien", "McDonald"; not "OK", "PR"
+#: or "GitHub".
+_SURNAME = re.compile(
+    r"(?:[A-Z]['\u2019])?(?:Mc|Mac)?(?!\d)\w[^\W\d_A-Z]+(?:['\u2019-]\w[^\W\d_A-Z]+)*"
+)
+#: What joins a first name to such a surname.
+_JOINED = re.compile(
+    r"[ \t]+(?:(?:van|von|de|del|della|di|da|du|dos|bin|bint|ibn|ter|ten)[ \t]+)"
+    r"(?:(?:der|den|dem|la|las|los|l)[ \t]+)?(?=[^\W\d_a-z])"
+)
 #: The two entries of a frontmatter that are read. The rest of a record (every handle,
 #: every link) would take most of the time.
-_NAMES_ONLY = re.compile(r"^(?:name|aka)[ \t]*:.*(?:\n(?:[ \t-].*)?)*", re.M)
+_NAMES_ONLY = re.compile(r"^(?:name|aka)[ \t]*:.*(?:\n(?![\w\"'?{][^\n]*:).*)*", re.M)
 #: The longest id that is printed.
 MAX_SLUG = 80
 #: Code is not about people. (A fence that is not closed ends with the prompt.)
@@ -183,23 +201,28 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
     nicknames = [
         bare for bare, word in zip(words, written) if word[0] in _QUOTES and bare
     ]
+    usual = [w for w in words if len(normalize(w)) > 1 and w not in nicknames]
     # `acquaint new` puts every word of a name in the aka, and `rename` leaves those of the
-    # old name there: they are not what somebody is called beside it. One written in small
-    # letters, unlike the name, is.
+    # old name there, beside the old id: they are not what somebody is called beside it. A
+    # first name written in small letters, unlike the name's, is.
     own = {normalize(word) for word in name.split()}
-    old = [a.split() for a in aka if len(a.split()) > 1]
+    ids = {_key(a) for a in aka if a.islower() and "-" in a}
+    old = [a.split() for a in aka if len(a.split()) > 1 and _key(a) in ids]
     first = {normalize(former[0]) for former in old}
     later = {normalize(word) for former in old for word in former[1:]}
     called, once_first, once_later = [], [], []
     for a in aka:
         if normalize(a) in own:
-            if a[:1].islower() and a not in name.split():
+            if (
+                a.islower()
+                and a not in name.split()
+                and [_key(a)] == [_key(w) for w in usual[:1]]
+            ):
                 called.append(a)
         elif normalize(a) in first or normalize(a) in later:
             (once_first if normalize(a) in first else once_later).append(a)
         else:
             called.append(a)
-    usual = [w for w in words if len(normalize(w)) > 1 and w not in nicknames]
     alone = {normalize(word) for word in usual}
     forms = [slug, name, " ".join(words), " ".join(usual), *nicknames]
     if len(usual) > 2:
@@ -247,8 +270,14 @@ def entry_files(root: Path) -> dict[str, str]:
 def _frontmatter(text: str) -> dict:
     """The ``name`` and the ``aka`` of an entry file."""
     found = _FRONTMATTER.match(normalize_newlines(text))
-    names = "\n".join(_NAMES_ONLY.findall(found.group(1))) if found else ""
-    meta = yaml.load(names, Loader=_LOADER)  # a SafeLoader
+    if not found:
+        return {}
+    names = "\n".join(_NAMES_ONLY.findall(found.group(1)))
+    meta = None
+    with contextlib.suppress(yaml.YAMLError):
+        meta = yaml.load(names, Loader=_LOADER)  # a SafeLoader
+    if not isinstance(meta, dict) or not meta.get("name"):  # written in some other way
+        meta = yaml.load(found.group(1), Loader=_LOADER)
     return meta if isinstance(meta, dict) else {}
 
 
@@ -290,8 +319,15 @@ def lines_for(
             # "will" is a word and so is "will sample"; "Jean-Luc" is none
             if key[0] in ORDINARY and (" " in written or ORDINARY.issuperset(key)):
                 needed = 2
-            if beside[1] or (beside[0] and needs[key] == 2):
-                continue  # "Anna Weber" is not the Anna Page one knows
+            # "Anna Weber" is not the Anna Page one knows, whose own words may follow
+            rest = {*_key(" ".join(beside if needs[key] == 2 else beside[1:]))}
+            if rest and not rest & {
+                word
+                for person in owners[key].values()
+                for form in person.forms + person.first + person.parts
+                for word in _key(form)
+            }:
+                continue
         if capital < needed:
             continue
         found = list(owners[key].values())
@@ -328,11 +364,11 @@ def _key(form: str) -> tuple[str, ...]:
 
 def _runs(
     prompt: str, known: Collection[tuple[str, ...]]
-) -> Iterator[tuple[str, tuple[str, ...], int, tuple[bool, bool]]]:
+) -> Iterator[tuple[str, tuple[str, ...], int, tuple[str, str]]]:
     """The runs of words of the prompt that are in ``known``: as written, as compared,
     their capital (0 for none, 1 for the one a sentence starts with, 2 for one that says it
-    is a name) and, for a run of one word, whether the word before and the one after look
-    like the rest of a longer name. A run is words with spaces between them (or the full
+    is a name) and, for a run of one word, the words before and after it that look like the
+    rest of a longer name. A run is words with spaces between them (or the full
     stop of a title or an initial), and no part of a path, an address or a handle."""
     words = list(_WORD.finditer(prompt))
     longest = [1] * len(words)  # how many words from here on may be one name
@@ -343,9 +379,18 @@ def _runs(
         if not between.strip(" \t"):
             longest[at] = min(MAX_WORDS, longest[at + 1] + 1)
 
-    def a_name(at: int) -> bool:  # to one who knows only the word beside it
-        word = words[at].group()
-        return len(word) > 1 and word[0].isupper() and normalize(word) not in TITLES
+    def surname(at: int) -> str:  # the word there, when it looks like a part of a name
+        word = _POSSESSIVE.sub("", words[at].group())
+        looks = word[0].isupper() and _SURNAME.fullmatch(word)
+        return word if looks and normalize(word) not in TITLES | DAYS else ""
+
+    def after(at: int) -> str:  # "Weber" of "Anna Weber", "Vries" of "Anna de Vries"
+        joined = _JOINED.match(prompt, words[at].end())
+        if joined:
+            return surname(
+                next(n for n in range(at, len(words)) if words[n].start() >= joined.end())
+            )
+        return surname(at + 1) if longest[at] > 1 else ""
 
     def read(at: int, count: int):
         run = words[at : at + count]
@@ -363,16 +408,12 @@ def _runs(
             first = prompt[start].isupper() * (1 if _starts(prompt, run[0]) else 2)
             if count > 1:
                 capital = 2 if any(w.group()[0].isupper() for w in run[1:]) else first
-                return written, key, capital, (False, False)
-            before = at > 0 and longest[at - 1] > 1 and a_name(at - 1)
-            before = before and not _starts(prompt, words[at - 1])
+                return written, key, capital, ("", "")
+            before = ""
+            if at and longest[at - 1] > 1 and not _starts(prompt, words[at - 1]):
+                before = surname(at - 1)
             owns = _POSSESSIVE.search(run[0].group())
-            return (
-                written,
-                key,
-                first,
-                (before, longest[at] > 1 and not owns and a_name(at + 1)),
-            )
+            return written, key, first, (before, "" if owns else after(at))
         return None
 
     at = 0

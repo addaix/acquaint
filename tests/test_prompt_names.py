@@ -124,7 +124,7 @@ def test_a_name_ends_with_its_line_and_its_script(files):
         ("Anna Page", "so:\n```\nimport Page from x\n```", ""),
         # somebody else's name
         ("Anna Page", "add Anna Weber to the invite", ""), ("Martin Schmidt", "as Martin Fowler says, refactor", ""),
-        ("Anna Page", "I met Tom Page", ""), ("Anna Page", "ask Anna Page", "Anna Page"), ("Anna Page", "ask Anna, Tom", "Anna"),
+        ("Anna Page", "I met Tom Page", ""), ("Anna Page", "I met Queen Anna", "Anna"), ("Anna Page", "ask Anna Page", "Anna Page"), ("Anna Page", "ask Anna, Tom", "Anna"),
         ("Anna Page", "read Anna's Report", "Anna"), ("Anna Page", "I asked Dr. Page", "Page"), ("Anna Page", "did Anna B. say", "Anna"),
         ("Anna Page", "Ask Page about it", "Page"), ("Ada Byron Lovelace", "mail Ada Lovelace", "Ada Lovelace"),
         ("Don Example", "ask Don about it", "Don"), ("Don Example", "Example of a page", ""), ("Don Juan Example", "ask Juan", "Juan"),
@@ -151,10 +151,61 @@ def test_the_words_of_a_former_name_are_parts_of_it_too(tmp_path):
     assert says("ask Page") == ["Page"] and says("ask Anna Page") == ["Anna Page"]
 
 
+@pytest.mark.parametrize(
+    ("prompt", "found"),
+    [
+        ("ask Bram Example", True), ("Is Bram OK with this?", True), ("Ping Bram ASAP", True), ("give Bram GitHub access", True),
+        ("tell Bram PR 12 is in", True), ("call Bram Friday", True), ("Ruf Bram Montag an", True), ("ask Bram and Tom", True),
+        ("add Bram de Vries", False), ("add Bram van der Berg", False), ("add Bram O'Neil", False), ("add Bram McDonald", False), ("add Bram Weber's file", False),
+    ],
+)  # fmt: skip
+def test_what_follows_a_name_is_only_sometimes_a_surname(files, prompt, found):
+    assert said(files, prompt) == (["abraham-example"] if found else [])
+
+
+def test_part_of_a_longer_name_is_found(files):
+    person(files, "maria-garcia-lopez", "Maria Garcia Lopez")
+    person(files, "sam-tester-jr", "Sam Tester Jr.")
+    assert said(files, "mail Maria Garcia") == ["maria-garcia-lopez"]
+    assert said(files, "ask Sam Tester") == ["sam-tester-jr"]
+
+
+def test_a_longer_aka_is_no_former_name(files):
+    person(files, "matilda-x", "Matilda X", ["Tilly", "Aunt Tilly", "Tilly X"])
+    assert said(files, "can tilly open the page?") == ["matilda-x"]
+
+
+def test_the_id_a_rename_leaves_is_not_how_somebody_is_called(tmp_path):
+    root = str(tmp_path)
+    tools.new("person", "Page", data_dir=root)
+    tools.rename("person:page", "Anna Page", data_dir=root)
+    assert lines_for("open the page", names_in(entry_files(tmp_path))) == []
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "name: Bram Tester\naka: [\n  Abe,\n]",
+        "name: Bram Tester\naka: [\nAbe\n]",
+        "name: Bram Tester\naka:\n# friends\n- Abe",
+        "aka:\n- Bo\n# and\n- Abe\nname: Bram Tester",
+        "'name': Bram Tester\n\"aka\": [Abe]",
+        "'name': Bram Tester\naka: [Abe]",
+        "{name: Bram Tester, aka: [Abe]}",
+        "  name: Bram Tester\n  aka: [Abe]",
+        "x: &them [Abe]\nname: Bram Tester\naka: *them",
+        "kind: person\nname: >-\n  Bram\n  Tester\naka:\n  - Abe  # as a child\nlinks:\n- to: x",
+    ],
+)
+def test_a_record_written_by_hand_is_read_as_yaml_reads_it(head):
+    meta = _frontmatter(f"---\n{head}\n---\n")
+    assert meta["name"] == "Bram Tester" and "Abe" in meta["aka"]
+
+
 def test_an_aka_in_small_letters_counts_as_it_is_written():
     files = {}
-    person(files, "bram-tester", "Bram Tester", ["Bram", "Tester", "tester"])
-    assert said(files, "ask tester") == ["bram-tester"]
+    person(files, "bram-tester", "Bram Tester", ["Bram", "Tester", "bram", "tester"])
+    assert said(files, "ask bram") == ["bram-tester"] and said(files, "a tester") == []
     person(files, "low", "zed zulu", ["zed", "zulu"])  # as `new` makes it
     assert said(files, "the zulu time") == []
 
@@ -170,7 +221,7 @@ def test_who_was_named_in_full_is_not_asked_about():
 def test_only_the_names_of_a_record_are_parsed():
     head = "---\nschema: person\nname: Ada\n  Lovelace\naka:\n- Countess\n\n- Bram\nidentities:\n  - name: Zoe\nx: &a [*a]\nbad: [\n---\n"
     assert _frontmatter(head) == {"name": "Ada Lovelace", "aka": ["Countess", "Bram"]}
-    assert _frontmatter("---\nkind: person\n---\n") == {} == _frontmatter("none")
+    assert _frontmatter("none") == {}
 
 
 def test_an_id_too_long_to_print_is_left_out():
