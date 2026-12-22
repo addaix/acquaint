@@ -28,6 +28,9 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   vocabulary, and a person's link that ended while a permissive tier recorded before
   that end is still in force ("affiliation ended; permissive tier still in force") are
   **warnings**;
+- a contributor level (``contributor.yaml``, :mod:`acquaint.contributor`) that cannot be
+  used, or that sits on anything but a person (**error**); one that covers a handle the
+  person no longer uses is a **warning**;
 - a digest (``digests/*.md``, :mod:`acquaint.digests`) whose frontmatter has no
   conversation ``ref`` or a ``through`` watermark that is not an ISO time per known scope,
   or an item under Takeaways, Themes, Index or Open threads without an ``[at: …]`` or
@@ -72,6 +75,7 @@ from acquaint.assets import MANIFEST, asset_problems, binary_files
 from acquaint.facts import FACTS_FILE, facts_problems
 from acquaint.resources import data_yaml
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store, kind_dir
+from acquaint.contributor import CONTRIBUTOR_FILE, handles_of, read_level
 from acquaint.trust import (
     CLEARANCE_KINDS,
     DEFAULT_TIER,
@@ -338,6 +342,25 @@ def _lint_disclosure(
                     "bad-date",
                     f"{where}: {field} is {entry[field]!r}; write YYYY-MM-DD",
                 )
+    if CONTRIBUTOR_FILE in entity:
+        said = read_level(entity[CONTRIBUTOR_FILE])
+        problem = "it is read on people only" if kind != "person" else said["problem"]
+        if problem:
+            add(
+                "error",
+                CONTRIBUTOR_FILE,
+                None,
+                "contributor-level",
+                f"{problem}; until the operator sets it again (acquaint trust-set) the level is unknown",
+            )
+        elif gone := [h for h in said["covers"] if h not in handles_of(entity)]:
+            add(
+                "warning",
+                CONTRIBUTOR_FILE,
+                None,
+                "contributor-cover",
+                f"it covers {', '.join(gone)}, not a usable handle of theirs now; the operator can set the level again (acquaint trust-set)",
+            )
     in_force = tier_in_force(tiers, today=today)
     if (
         in_force

@@ -24,6 +24,7 @@ from datetime import date, timedelta
 from string import Template
 from typing import Any
 
+from acquaint.contributor import CONTRIBUTOR_FILE, uncover
 from acquaint.lint import policy_hits
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
 from acquaint.records import (
@@ -438,6 +439,7 @@ def _append_identity(
             }
         )
         previous, change = None, "added"
+    uncover(entity, platform, value)  # first: a level never covers a handle by accident
     entity["identities.yaml"] = dump_yaml({**data, "identities": identities})
     return {"handle": handle, "change": change, "previous_status": previous}
 
@@ -492,6 +494,8 @@ def _relink(
     for path in list(store.files):
         if "/log/" in path or "/research/" in path:
             continue
+        if path.endswith(f"/{CONTRIBUTOR_FILE}"):
+            continue  # its handles look like references, and only the operator adds one
         text = store.files[path]
         if UNREADABLE in text:
             continue
