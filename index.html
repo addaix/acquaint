@@ -78,6 +78,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.meta.html">acquaint.meta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.pack.html">acquaint.pack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.prompt_names.html">acquaint.prompt_names</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.records.html">acquaint.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/acquaint.render.html">acquaint.render</a></li>
@@ -109,6 +110,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#sources">Sources</a></li>
 <li><a class="reference internal" href="#agent-skills">Agent skills</a></li>
 <li><a class="reference internal" href="#mcp">MCP</a></li>
+<li><a class="reference internal" href="#names-in-a-prompt">Names in a prompt</a></li>
 <li><a class="reference internal" href="#private-sync">Private sync</a></li>
 <li><a class="reference internal" href="#python">Python</a></li>
 <li><a class="reference internal" href="#design">Design</a></li>
@@ -340,6 +342,24 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>The server exposes the tools that read locally, append or create (<code class="docutils literal notranslate"><span class="pre">who</span></code>, <code class="docutils literal notranslate"><span class="pre">resolve</span></code>, <code class="docutils literal notranslate"><span class="pre">trust</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">reach</span></code>, <code class="docutils literal notranslate"><span class="pre">brief</span></code>, <code class="docutils literal notranslate"><span class="pre">remember</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">style_lint</span></code>, <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>). Renaming, forgetting, syncing and <code class="docutils literal notranslate"><span class="pre">trust-set</span></code> stay at the terminal. <code class="docutils literal notranslate"><span class="pre">data_dir</span></code> is not exposed: the data root is the server’s (set <code class="docutils literal notranslate"><span class="pre">ACQUAINT_DATA_DIR</span></code> in the client configuration), never the model’s. Neither is <code class="docutils literal notranslate"><span class="pre">remember</span></code>’s <code class="docutils literal notranslate"><span class="pre">reactivate</span></code>: making an inactive identity active again is the operator’s call. Nor is <code class="docutils literal notranslate"><span class="pre">disclosure</span></code>’s <code class="docutils literal notranslate"><span class="pre">today</span></code>, which could revive a lapsed tier.</p>
 </section>
+<section id="names-in-a-prompt">
+<h2>Names in a prompt<a class="headerlink" href="#names-in-a-prompt" title="Link to this heading">#</a></h2>
+<p>An agent asked “can Bram open the page?” may look for an account called Bram, although the record says that Bram is what Abraham Example is called. An agent host that runs a command on every prompt can be told first:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">acquaint</span><span class="p">:</span> <span class="s2">"Bram"</span> <span class="ow">is</span> <span class="n">person</span><span class="p">:</span><span class="n">abraham</span><span class="o">-</span><span class="n">example</span> <span class="p">(</span><span class="n">Abraham</span> <span class="n">Example</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>It is off until you turn it on, in two places. In <code class="docutils literal notranslate"><span class="pre">~/.config/acquaint/config.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[prompt_names]</span>
+</span><span data-line="2"><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span data-line="3"><span class="n">ignore</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"rose"</span><span class="p">]</span><span class="w">   </span><span class="c1"># words that are not meant as a name here</span>
+</span></pre></div>
+</div>
+<p>and, for Claude Code, in <code class="docutils literal notranslate"><span class="pre">settings.json</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">"hooks"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"UserPromptSubmit"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"hooks"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"command"</span><span class="p">,</span><span class="w"> </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"acquaint-prompt-names"</span><span class="p">,</span><span class="w"> </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}]}]}}</span>
+</span></pre></div>
+</div>
+<p>It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. An <code class="docutils literal notranslate"><span class="pre">aka</span></code> that is no part of the name, or the whole name, counts as it is written. A first name alone needs a capital; a surname alone, or a word that is also a name (<code class="docutils literal notranslate"><span class="pre">will</span></code>, <code class="docutils literal notranslate"><span class="pre">may</span></code>, <code class="docutils literal notranslate"><span class="pre">grace</span></code>), needs one that does not start a sentence. The first name in small letters in the <code class="docutils literal notranslate"><span class="pre">aka</span></code> (<code class="docutils literal notranslate"><span class="pre">bram</span></code>) makes that spelling count too. A first name with somebody else’s surname after it (<code class="docutils literal notranslate"><span class="pre">Anna</span> <span class="pre">Weber</span></code>, when you know Anna Page) says nothing, unless that name opens the sentence (<code class="docutils literal notranslate"><span class="pre">Tom</span> <span class="pre">Page</span> <span class="pre">joined</span></code> still finds Anna Page); the rule also hides <code class="docutils literal notranslate"><span class="pre">Anna</span></code> before another word that looks like a surname (<code class="docutils literal notranslate"><span class="pre">gib</span> <span class="pre">Anna</span> <span class="pre">Zugriff</span></code>), or before <code class="docutils literal notranslate"><span class="pre">von</span></code>, <code class="docutils literal notranslate"><span class="pre">de</span></code> or <code class="docutils literal notranslate"><span class="pre">van</span></code> and a capital (<code class="docutils literal notranslate"><span class="pre">Anna</span> <span class="pre">von</span> <span class="pre">Google</span></code>). A surname in capitals (<code class="docutils literal notranslate"><span class="pre">Anna</span> <span class="pre">DUPONT</span></code>) is not seen as one. What stands in backticks is left alone. Other words with a capital can still be taken for a surname (<code class="docutils literal notranslate"><span class="pre">Home</span> <span class="pre">Page</span></code>, a month, a German noun): put those in <code class="docutils literal notranslate"><span class="pre">ignore</span></code>. It looks at people’s ids, names and <code class="docutils literal notranslate"><span class="pre">aka</span></code>, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove <code class="docutils literal notranslate"><span class="pre">enabled</span></code>.</p>
+</section>
 <section id="private-sync">
 <h2>Private sync<a class="headerlink" href="#private-sync" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">acquaint<span class="w"> </span>sync<span class="w"> </span>init<span class="w"> </span>--repo<span class="w"> </span>&lt;owner&gt;/&lt;name&gt;<span class="w"> </span>--dry-run
@@ -375,7 +395,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 11:24 UTC from <a href="https://github.com/addaix/acquaint/commit/8380c066a4df832d21ba5bb98da6cb5653b2c163">8380c06</a> (main) · acquaint 0.0.80 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 14:33 UTC from <a href="https://github.com/addaix/acquaint/commit/6d49825839845a2225f515177a0a841a9dfd72ab">6d49825</a> (main) · acquaint 0.0.81 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -410,7 +430,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=5c6fbccc"></script>
+      <script src="_static/documentation_options.js?v=f81738d5"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

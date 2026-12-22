@@ -1,0 +1,22 @@
+acquaint.prompt\_names
+======================
+
+.. automodule:: acquaint.prompt_names
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      entry_files
+      lines_for
+      main
+      names_in
+      settings
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Named
+   

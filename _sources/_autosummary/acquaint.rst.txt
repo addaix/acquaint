@@ -58,6 +58,7 @@
    mcp
    meta
    pack
+   prompt_names
    records
    refresh
    render

@@ -1,4 +1,4 @@
-> built 2026-12-22 11:24 UTC from 8380c06 (main) · acquaint 0.0.80. Details: build_info.json
+> built 2026-12-22 14:33 UTC from 6d49825 (main) · acquaint 0.0.81. Details: build_info.json
 
 # index.html.md
 
@@ -134,6 +134,30 @@ pip install "acquaint[mcp]"
 ```
 
 The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier.
+
+## Names in a prompt
+
+An agent asked “can Bram open the page?” may look for an account called Bram, although the record says that Bram is what Abraham Example is called. An agent host that runs a command on every prompt can be told first:
+
+```default
+acquaint: "Bram" is person:abraham-example (Abraham Example)
+```
+
+It is off until you turn it on, in two places. In `~/.config/acquaint/config.toml`:
+
+```toml
+[prompt_names]
+enabled = true
+ignore = ["rose"]   # words that are not meant as a name here
+```
+
+and, for Claude Code, in `settings.json`:
+
+```json
+{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "acquaint-prompt-names", "timeout": 5}]}]}}
+```
+
+It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. An `aka` that is no part of the name, or the whole name, counts as it is written. A first name alone needs a capital; a surname alone, or a word that is also a name (`will`, `may`, `grace`), needs one that does not start a sentence. The first name in small letters in the `aka` (`bram`) makes that spelling count too. A first name with somebody else’s surname after it (`Anna Weber`, when you know Anna Page) says nothing, unless that name opens the sentence (`Tom Page joined` still finds Anna Page); the rule also hides `Anna` before another word that looks like a surname (`gib Anna Zugriff`), or before `von`, `de` or `van` and a capital (`Anna von Google`). A surname in capitals (`Anna DUPONT`) is not seen as one. What stands in backticks is left alone. Other words with a capital can still be taken for a surname (`Home Page`, a month, a German noun): put those in `ignore`. It looks at people’s ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove `enabled`.
 
 ## Private sync
 
@@ -589,27 +613,28 @@ candidates and `ok: false`.
 
 ### Modules
 
-| [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)               | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
-|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)           | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
-| [`contributor`](_autosummary/acquaint.contributor.html.md#module-acquaint.contributor) | How far a person's contributions are known: one level the operator set, read by handle.                                                                                          |
-| [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)           | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
-| [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)         | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
-| [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)               | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
-| [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)       | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
-| [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)             | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
-| [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)           | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
-| [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)                 | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
-| [`meta`](_autosummary/acquaint.meta.html.md#module-acquaint.meta)               | Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.                                                             |
-| [`pack`](_autosummary/acquaint.pack.html.md#module-acquaint.pack)               | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
-| [`records`](_autosummary/acquaint.records.html.md#module-acquaint.records)         | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
-| [`refresh`](_autosummary/acquaint.refresh.html.md#module-acquaint.refresh)         | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
-| [`render`](_autosummary/acquaint.render.html.md#module-acquaint.render)           | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
-| [`resources`](_autosummary/acquaint.resources.html.md#module-acquaint.resources)     | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |
-| [`store`](_autosummary/acquaint.store.html.md#module-acquaint.store)             | Where records live and how code reaches them: the data root, [`Store`](_autosummary/acquaint.html.md#acquaint.Store) and [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity). |
-| [`sync`](_autosummary/acquaint.sync.html.md#module-acquaint.sync)               | Private-repository sync for the data root: create the repository private, refuse anything else, guard every push.                                                                |
-| [`tools`](_autosummary/acquaint.tools.html.md#module-acquaint.tools)             | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                                                                          |
-| [`trust`](_autosummary/acquaint.trust.html.md#module-acquaint.trust)             | The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier is in force.                                                                 |
+| [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)                 | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
+|--------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)             | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
+| [`contributor`](_autosummary/acquaint.contributor.html.md#module-acquaint.contributor)   | How far a person's contributions are known: one level the operator set, read by handle.                                                                                          |
+| [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)             | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
+| [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)           | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
+| [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)                 | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
+| [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)         | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
+| [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)               | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
+| [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)             | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
+| [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)                   | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
+| [`meta`](_autosummary/acquaint.meta.html.md#module-acquaint.meta)                 | Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.                                                             |
+| [`pack`](_autosummary/acquaint.pack.html.md#module-acquaint.pack)                 | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
+| [`prompt_names`](_autosummary/acquaint.prompt_names.html.md#module-acquaint.prompt_names) | Names in a prompt, resolved before an agent answers it: the `acquaint-prompt-names` hook.                                                                                        |
+| [`records`](_autosummary/acquaint.records.html.md#module-acquaint.records)           | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
+| [`refresh`](_autosummary/acquaint.refresh.html.md#module-acquaint.refresh)           | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
+| [`render`](_autosummary/acquaint.render.html.md#module-acquaint.render)             | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
+| [`resources`](_autosummary/acquaint.resources.html.md#module-acquaint.resources)       | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |
+| [`store`](_autosummary/acquaint.store.html.md#module-acquaint.store)               | Where records live and how code reaches them: the data root, [`Store`](_autosummary/acquaint.html.md#acquaint.Store) and [`Entity`](_autosummary/acquaint.html.md#acquaint.Entity). |
+| [`sync`](_autosummary/acquaint.sync.html.md#module-acquaint.sync)                 | Private-repository sync for the data root: create the repository private, refuse anything else, guard every push.                                                                |
+| [`tools`](_autosummary/acquaint.tools.html.md#module-acquaint.tools)               | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                                                                          |
+| [`trust`](_autosummary/acquaint.trust.html.md#module-acquaint.trust)               | The disclosure vocabulary: tiers on people; labels, seals and clearances on records; and which tier is in force.                                                                 |
 
 
 # _autosummary/acquaint.asks.html.md
@@ -2414,6 +2439,118 @@ mailbox and a GitHub issue’s is the repository, neither of which is “around�
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/acquaint.prompt_names.html.md
+
+# acquaint.prompt_names
+
+Names in a prompt, resolved before an agent answers it: the `acquaint-prompt-names` hook.
+
+A question such as “can Bram open the page?” does not read as being about people, so an
+agent may look for an account called Bram and find none, when the record has said all
+along that Bram is what someone else is called. This command, run by an agent host each
+time a prompt is sent (Claude Code’s `UserPromptSubmit`), prints one line per person the
+prompt names:
+
+```default
+acquaint: "Bram" is person:abraham-example (Abraham Example)
+```
+
+and nothing at all when it names nobody. It is off until `config.toml` says so:
+
+```default
+[prompt_names]
+enabled = true
+ignore = ["rose"]     # words that are not meant as a name here
+```
+
+It reads each person’s names in one pass and keeps no copy of them, so a record that is
+forgotten is forgotten here too. It never fails a prompt: a store or a record that cannot
+be read is left out, silently, since what a hook prints is read as context.
+
+```pycon
+>>> from acquaint.store import Store
+>>> store = Store(files={"people/abraham-example/PROFILE.md":
+...     "---\nname: Abraham Example\naka: [Bram]\n---\n"})
+>>> lines_for("Can Bram open the page?", names_in(store.files))
+['acquaint: "Bram" is person:abraham-example (Abraham Example)']
+>>> lines_for("Can we open the page?", names_in(store.files))
+[]
+```
+
+### Functions
+
+| [`entry_files`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.entry_files)(root)                       | The people's entry files under a data root, by their path in the store.                                                                                             |
+|------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`lines_for`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.lines_for)(prompt, people, \*[, ignore]) | One line for each name of the prompt that is somebody's, in the order they come.                                                                                    |
+| [`main`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.main)()                                  | The hook: reads the host's JSON (`{"prompt": …}`) on stdin, prints what [`lines_for()`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.lines_for) finds, and always ends with 0. |
+| [`names_in`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.names_in)(files)                         | Every person's names, from the store's `files`: the id, the name and its parts, and the `aka` of the entry file.                                                    |
+| [`settings`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.settings)([text])                        | `[prompt_names]` of `config.toml`: `{enabled, ignore}`, off unless it says `enabled = true` and nothing about it is wrong.                                          |
+
+### Classes
+
+| [`Named`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.Named)(slug, name, forms[, first, parts])   | A person's id, the name they go by, and what they are called: `forms`, which count as they are written, `first`, the first word of the name, which needs a capital when it stands alone, and `parts`, its later words, whose capital must not be the one that starts a sentence.   |
+|---------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### *class* acquaint.prompt_names.Named(slug, name, forms, first=(), parts=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A person’s id, the name they go by, and what they are called: `forms`, which
+count as they are written, `first`, the first word of the name, which needs a capital
+when it stands alone, and `parts`, its later words, whose capital must not be the one
+that starts a sentence.
+
+### acquaint.prompt_names.entry_files(root)
+
+The people’s entry files under a data root, by their path in the store. Read
+directly: opening the store takes longer than all of this, and a prompt waits.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.prompt_names.lines_for(prompt, people, `*`, ignore=())
+
+One line for each name of the prompt that is somebody’s, in the order they come.
+
+The longest run of words wins (“Ada Lovelace” is one name, not two), and a name that
+several people have is given with all of them, to be asked about, never picked.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.prompt_names.main()
+
+The hook: reads the host’s JSON (`{"prompt": …}`) on stdin, prints what
+[`lines_for()`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.lines_for) finds, and always ends with 0.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### acquaint.prompt_names.names_in(files)
+
+Every person’s names, from the store’s `files`: the id, the name and its parts,
+and the `aka` of the entry file. Handles are left out: they are not what a prompt
+calls somebody, and many are ordinary words.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Named`](_autosummary/acquaint.prompt_names.html.md#acquaint.prompt_names.Named)]
+
+### acquaint.prompt_names.settings(text=None)
+
+`[prompt_names]` of `config.toml`: `{enabled, ignore}`, off unless it says
+`enabled = true` and nothing about it is wrong.
+
+```pycon
+>>> settings('[prompt_names]\nenabled = true\nignore = ["rose"]')
+{'enabled': True, 'ignore': ['rose']}
+>>> settings("")["enabled"], settings("[prompt_names]\nenabled = 1")["enabled"]
+(False, False)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 
 # _autosummary/acquaint.records.html.md
@@ -4325,7 +4462,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 11:24 UTC** from commit 8380c06 on branch main, for **acquaint 0.0.80** (from pyproject.toml).
+This documentation was built on **2026-12-22 14:33 UTC** from commit 6d49825 on branch main, for **acquaint 0.0.81** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4334,7 +4471,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8380c066a4df832d21ba5bb98da6cb5653b2c163 |
+| Commit              | 6d49825839845a2225f515177a0a841a9dfd72ab |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4345,9 +4482,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51044615254                                                                   |
+| Run          | 51082804134                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8380c066a4df832d21ba5bb98da6cb5653b2c163 (in the history of the built commit) |
+| Event commit | 6d49825839845a2225f515177a0a841a9dfd72ab (in the history of the built commit) |
 
 ## Tools
 
@@ -4372,13 +4509,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.80, the same as the documented version.
+Latest release: 0.0.81, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 8380c066a4df832d21ba5bb98da6cb5653b2c163
+git checkout 6d49825839845a2225f515177a0a841a9dfd72ab
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

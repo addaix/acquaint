@@ -131,6 +131,30 @@ pip install "acquaint[mcp]"
 
 The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier.
 
+## Names in a prompt
+
+An agent asked “can Bram open the page?” may look for an account called Bram, although the record says that Bram is what Abraham Example is called. An agent host that runs a command on every prompt can be told first:
+
+```default
+acquaint: "Bram" is person:abraham-example (Abraham Example)
+```
+
+It is off until you turn it on, in two places. In `~/.config/acquaint/config.toml`:
+
+```toml
+[prompt_names]
+enabled = true
+ignore = ["rose"]   # words that are not meant as a name here
+```
+
+and, for Claude Code, in `settings.json`:
+
+```json
+{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "acquaint-prompt-names", "timeout": 5}]}]}}
+```
+
+It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. An `aka` that is no part of the name, or the whole name, counts as it is written. A first name alone needs a capital; a surname alone, or a word that is also a name (`will`, `may`, `grace`), needs one that does not start a sentence. The first name in small letters in the `aka` (`bram`) makes that spelling count too. A first name with somebody else’s surname after it (`Anna Weber`, when you know Anna Page) says nothing, unless that name opens the sentence (`Tom Page joined` still finds Anna Page); the rule also hides `Anna` before another word that looks like a surname (`gib Anna Zugriff`), or before `von`, `de` or `van` and a capital (`Anna von Google`). A surname in capitals (`Anna DUPONT`) is not seen as one. What stands in backticks is left alone. Other words with a capital can still be taken for a surname (`Home Page`, a month, a German noun): put those in `ignore`. It looks at people’s ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove `enabled`.
+
 ## Private sync
 
 ```bash

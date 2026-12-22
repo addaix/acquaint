@@ -75,6 +75,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.meta.html">acquaint.meta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.pack.html">acquaint.pack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.prompt_names.html">acquaint.prompt_names</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.records.html">acquaint.records</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/acquaint.render.html">acquaint.render</a></li>
@@ -257,127 +258,125 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="116">            <span class="n">_handle</span><span class="p">(</span><span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform"</span><span class="p">),</span> <span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">))</span> <span class="o">==</span> <span class="n">handle</span>
 </span><span data-line="117">            <span class="ow">and</span> <span class="n">identity_status</span><span class="p">(</span><span class="n">identity</span><span class="p">)</span> <span class="ow">in</span> <span class="n">USABLE_STATUSES</span>
 </span><span data-line="118">        <span class="p">):</span>
-</span><span data-line="119">            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span>
-</span><span data-line="120">                <span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"evidence"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unrecorded"</span>
-</span><span data-line="121">            <span class="p">)</span>
-</span><span data-line="122">    <span class="k">return</span> <span class="s2">"unrecorded"</span>
-</span><span data-line="123">
+</span><span data-line="119">            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"evidence"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">identity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unrecorded"</span><span class="p">)</span>
+</span><span data-line="120">    <span class="k">return</span> <span class="s2">"unrecorded"</span>
+</span><span data-line="121">
+</span><span data-line="122">
+</span><span data-line="123"><span class="n">_IDENTITIES</span> <span class="o">=</span> <span class="s2">"identities.yaml"</span>
 </span><span data-line="124">
-</span><span data-line="125"><span class="n">_IDENTITIES</span> <span class="o">=</span> <span class="s2">"identities.yaml"</span>
-</span><span data-line="126">
-</span><span data-line="127"><span class="c1">#: The keys that say whose handle one is: one that is there twice is read as its last.</span>
-</span><span data-line="128"><span class="n">_DECISIVE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"identities"</span><span class="p">,</span> <span class="s2">"platform"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)</span>
-</span><span data-line="129">
-</span><span data-line="130">
-</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">unread_identities</span><span class="p">(</span><span class="n">entity</span><span class="p">:</span> <span class="n">Entity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="132"><span class="w">    </span><span class="sd">"""What of an entity's ``identities.yaml`` cannot be read: handles may be missing."""</span>
-</span><span data-line="133">    <span class="n">text</span> <span class="o">=</span> <span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">_IDENTITIES</span><span class="p">)</span>
-</span><span data-line="134">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="135">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="136">    <span class="n">data</span><span class="p">,</span> <span class="n">errors</span><span class="p">,</span> <span class="n">odd_keys</span> <span class="o">=</span> <span class="n">load_yaml_audited</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="137">    <span class="n">found</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"identities"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
-</span><span data-line="138">    <span class="k">if</span> <span class="n">UNREADABLE</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
-</span><span data-line="139">        <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">errors</span><span class="p">,</span> <span class="s2">"not valid UTF-8"</span><span class="p">]</span>
-</span><span data-line="140">    <span class="k">elif</span> <span class="ow">not</span> <span class="n">errors</span><span class="p">:</span>
-</span><span data-line="141">        <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="142">            <span class="sa">f</span><span class="s2">"it says </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> twice in one place"</span>
-</span><span data-line="143">            <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">odd_keys</span>
-</span><span data-line="144">            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"duplicate"</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_DECISIVE</span>
-</span><span data-line="145">        <span class="p">]</span>
-</span><span data-line="146">        <span class="k">if</span> <span class="n">data</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"identities"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-</span><span data-line="147">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it has no 'identities'"</span><span class="p">)</span>
-</span><span data-line="148">        <span class="k">elif</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span data-line="149">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"'identities' should be a list"</span><span class="p">)</span>
-</span><span data-line="150">        <span class="k">elif</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">found</span><span class="p">):</span>
-</span><span data-line="151">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"an entry is not a mapping"</span><span class="p">)</span>
-</span><span data-line="152">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_IDENTITIES</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">errors</span><span class="p">]</span>
-</span><span data-line="153">
-</span><span data-line="154">
+</span><span data-line="125"><span class="c1">#: The keys that say whose handle one is: one that is there twice is read as its last.</span>
+</span><span data-line="126"><span class="n">_DECISIVE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"identities"</span><span class="p">,</span> <span class="s2">"platform"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)</span>
+</span><span data-line="127">
+</span><span data-line="128">
+</span><span data-line="129"><span class="k">def</span><span class="w"> </span><span class="nf">unread_identities</span><span class="p">(</span><span class="n">entity</span><span class="p">:</span> <span class="n">Entity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="130"><span class="w">    </span><span class="sd">"""What of an entity's ``identities.yaml`` cannot be read: handles may be missing."""</span>
+</span><span data-line="131">    <span class="n">text</span> <span class="o">=</span> <span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">_IDENTITIES</span><span class="p">)</span>
+</span><span data-line="132">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="133">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="134">    <span class="n">data</span><span class="p">,</span> <span class="n">errors</span><span class="p">,</span> <span class="n">odd_keys</span> <span class="o">=</span> <span class="n">load_yaml_audited</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="135">    <span class="n">found</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"identities"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
+</span><span data-line="136">    <span class="k">if</span> <span class="n">UNREADABLE</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+</span><span data-line="137">        <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">errors</span><span class="p">,</span> <span class="s2">"not valid UTF-8"</span><span class="p">]</span>
+</span><span data-line="138">    <span class="k">elif</span> <span class="ow">not</span> <span class="n">errors</span><span class="p">:</span>
+</span><span data-line="139">        <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="140">            <span class="sa">f</span><span class="s2">"it says </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> twice in one place"</span>
+</span><span data-line="141">            <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">odd_keys</span>
+</span><span data-line="142">            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"duplicate"</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_DECISIVE</span>
+</span><span data-line="143">        <span class="p">]</span>
+</span><span data-line="144">        <span class="k">if</span> <span class="n">data</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"identities"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+</span><span data-line="145">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it has no 'identities'"</span><span class="p">)</span>
+</span><span data-line="146">        <span class="k">elif</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span data-line="147">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"'identities' should be a list"</span><span class="p">)</span>
+</span><span data-line="148">        <span class="k">elif</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">found</span><span class="p">):</span>
+</span><span data-line="149">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"an entry is not a mapping"</span><span class="p">)</span>
+</span><span data-line="150">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_IDENTITIES</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">errors</span><span class="p">]</span>
+</span><span data-line="151">
+</span><span data-line="152">
 <div class="viewcode-block" id="covered">
 <a class="viewcode-back" href="../../_autosummary/acquaint.contributor.html#acquaint.contributor.covered">[docs]</a>
-</span><span data-line="155"><span class="k">def</span><span class="w"> </span><span class="nf">covered</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">platform</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="156"><span class="w">    </span><span class="sd">"""Whether the level ``found`` (:func:`read_level`) was set for this handle."""</span>
-</span><span data-line="157">    <span class="k">return</span> <span class="n">_handle</span><span class="p">(</span><span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span></div>
+</span><span data-line="153"><span class="k">def</span><span class="w"> </span><span class="nf">covered</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">platform</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="154"><span class="w">    </span><span class="sd">"""Whether the level ``found`` (:func:`read_level`) was set for this handle."""</span>
+</span><span data-line="155">    <span class="k">return</span> <span class="n">_handle</span><span class="p">(</span><span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span></div>
 
-</span><span data-line="158">
-</span><span data-line="159">
+</span><span data-line="156">
+</span><span data-line="157">
 <div class="viewcode-block" id="uncover">
 <a class="viewcode-back" href="../../_autosummary/acquaint.contributor.html#acquaint.contributor.uncover">[docs]</a>
-</span><span data-line="160"><span class="k">def</span><span class="w"> </span><span class="nf">uncover</span><span class="p">(</span><span class="n">entity</span><span class="p">:</span> <span class="n">Entity</span><span class="p">,</span> <span class="n">platform</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="161"><span class="w">    </span><span class="sd">"""Take a handle off the list the person's level was set for, as it is recorded (again).</span>
-</span><span data-line="162">
-</span><span data-line="163"><span class="sd">    It only ever lowers what a handle reads as, so whoever records a handle may do it. A</span>
-</span><span data-line="164"><span class="sd">    level that cannot be read is refused: mended later, it would cover the handle."""</span>
-</span><span data-line="165">    <span class="k">if</span> <span class="n">CONTRIBUTOR_FILE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">entity</span><span class="p">:</span>
-</span><span data-line="166">        <span class="k">return</span>
-</span><span data-line="167">    <span class="k">with</span> <span class="n">ledger_lock</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">CONTRIBUTOR_FILE</span><span class="p">):</span>
-</span><span data-line="168">        <span class="n">text</span> <span class="o">=</span> <span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">)</span>
-</span><span data-line="169">        <span class="n">found</span> <span class="o">=</span> <span class="n">read_level</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="170">        <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problem"</span><span class="p">]:</span>
-</span><span data-line="171">            <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
-</span><span data-line="172">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">CONTRIBUTOR_FILE</span><span class="si">}</span><span class="s2"> cannot be read (</span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'problem'</span><span class="p">]</span><span class="si">}</span><span class="s2">), so a "</span>
-</span><span data-line="173">                <span class="sa">f</span><span class="s2">"handle cannot be taken off it; fix it, or remove it with "</span>
-</span><span data-line="174">                <span class="sa">f</span><span class="s2">"acquaint trust-set </span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">UNKNOWN</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="175">            <span class="p">)</span>
-</span><span data-line="176">        <span class="k">if</span> <span class="n">covered</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
-</span><span data-line="177">            <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span> <span class="k">if</span> <span class="n">h</span> <span class="o">!=</span> <span class="n">_handle</span><span class="p">(</span><span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">)]</span>
-</span><span data-line="178">            <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span> <span class="o">=</span> <span class="n">_HEADER</span> <span class="o">+</span> <span class="n">dump_yaml</span><span class="p">(</span>
-</span><span data-line="179">                <span class="p">{</span><span class="o">**</span><span class="n">load_yaml</span><span class="p">(</span><span class="n">text</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"covers"</span><span class="p">:</span> <span class="n">kept</span><span class="p">}</span>
-</span><span data-line="180">            <span class="p">)</span></div>
+</span><span data-line="158"><span class="k">def</span><span class="w"> </span><span class="nf">uncover</span><span class="p">(</span><span class="n">entity</span><span class="p">:</span> <span class="n">Entity</span><span class="p">,</span> <span class="n">platform</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="159"><span class="w">    </span><span class="sd">"""Take a handle off the list the person's level was set for, as it is recorded (again).</span>
+</span><span data-line="160">
+</span><span data-line="161"><span class="sd">    It only ever lowers what a handle reads as, so whoever records a handle may do it. A</span>
+</span><span data-line="162"><span class="sd">    level that cannot be read is refused: mended later, it would cover the handle."""</span>
+</span><span data-line="163">    <span class="k">if</span> <span class="n">CONTRIBUTOR_FILE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">entity</span><span class="p">:</span>
+</span><span data-line="164">        <span class="k">return</span>
+</span><span data-line="165">    <span class="k">with</span> <span class="n">ledger_lock</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">CONTRIBUTOR_FILE</span><span class="p">):</span>
+</span><span data-line="166">        <span class="n">text</span> <span class="o">=</span> <span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">)</span>
+</span><span data-line="167">        <span class="n">found</span> <span class="o">=</span> <span class="n">read_level</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="168">        <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"problem"</span><span class="p">]:</span>
+</span><span data-line="169">            <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
+</span><span data-line="170">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">CONTRIBUTOR_FILE</span><span class="si">}</span><span class="s2"> cannot be read (</span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'problem'</span><span class="p">]</span><span class="si">}</span><span class="s2">), so a "</span>
+</span><span data-line="171">                <span class="sa">f</span><span class="s2">"handle cannot be taken off it; fix it, or remove it with "</span>
+</span><span data-line="172">                <span class="sa">f</span><span class="s2">"acquaint trust-set </span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">UNKNOWN</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="173">            <span class="p">)</span>
+</span><span data-line="174">        <span class="k">if</span> <span class="n">covered</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+</span><span data-line="175">            <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span> <span class="k">if</span> <span class="n">h</span> <span class="o">!=</span> <span class="n">_handle</span><span class="p">(</span><span class="n">platform</span><span class="p">,</span> <span class="n">value</span><span class="p">)]</span>
+</span><span data-line="176">            <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span> <span class="o">=</span> <span class="n">_HEADER</span> <span class="o">+</span> <span class="n">dump_yaml</span><span class="p">(</span>
+</span><span data-line="177">                <span class="p">{</span><span class="o">**</span><span class="n">load_yaml</span><span class="p">(</span><span class="n">text</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"covers"</span><span class="p">:</span> <span class="n">kept</span><span class="p">}</span>
+</span><span data-line="178">            <span class="p">)</span></div>
 
-</span><span data-line="181">
-</span><span data-line="182">
+</span><span data-line="179">
+</span><span data-line="180">
 <div class="viewcode-block" id="set_level">
 <a class="viewcode-back" href="../../_autosummary/acquaint.contributor.html#acquaint.contributor.set_level">[docs]</a>
-</span><span data-line="183"><span class="k">def</span><span class="w"> </span><span class="nf">set_level</span><span class="p">(</span>
-</span><span data-line="184">    <span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">today</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="185"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="186"><span class="w">    </span><span class="sd">"""Write ``level`` for the person at ``key``, for the usable handles they have now;</span>
-</span><span data-line="187"><span class="sd">    :data:`UNKNOWN` removes it. The operator's act: nothing calls this on its own."""</span>
-</span><span data-line="188">    <span class="n">entity</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-</span><span data-line="189">    <span class="k">if</span> <span class="n">entity</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"person"</span><span class="p">:</span>
-</span><span data-line="190">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">ref</span><span class="si">}</span><span class="s2"> is not a person; only a person has a level"</span><span class="p">)</span>
-</span><span data-line="191">    <span class="k">if</span> <span class="n">level</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">LEVELS</span><span class="p">,</span> <span class="n">UNKNOWN</span><span class="p">):</span>
-</span><span data-line="192">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
-</span><span data-line="193">            <span class="sa">f</span><span class="s2">"the level is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="o">*</span><span class="n">LEVELS</span><span class="p">,</span><span class="w"> </span><span class="n">UNKNOWN</span><span class="p">))</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">level</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="194">        <span class="p">)</span>
-</span><span data-line="195">    <span class="k">with</span> <span class="n">ledger_lock</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">CONTRIBUTOR_FILE</span><span class="p">):</span>
-</span><span data-line="196">        <span class="n">said</span> <span class="o">=</span> <span class="n">read_level</span><span class="p">(</span><span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">))</span>
-</span><span data-line="197">        <span class="n">before</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span>
-</span><span data-line="198">        <span class="k">if</span> <span class="n">problems</span> <span class="o">:=</span> <span class="n">unread_identities</span><span class="p">(</span><span class="n">entity</span><span class="p">):</span>
-</span><span data-line="199">            <span class="k">if</span> <span class="n">level</span> <span class="o">!=</span> <span class="n">UNKNOWN</span><span class="p">:</span>
-</span><span data-line="200">                <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">problems</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">; fix it first"</span><span class="p">)</span>
-</span><span data-line="201">        <span class="n">handles</span> <span class="o">=</span> <span class="n">handles_of</span><span class="p">(</span><span class="n">entity</span><span class="p">)</span>
-</span><span data-line="202">        <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="n">UNKNOWN</span><span class="p">:</span>
-</span><span data-line="203">            <span class="n">handles</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="204">            <span class="k">if</span> <span class="n">CONTRIBUTOR_FILE</span> <span class="ow">in</span> <span class="n">entity</span><span class="p">:</span>
-</span><span data-line="205">                <span class="k">del</span> <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span>
-</span><span data-line="206">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">handles</span><span class="p">:</span>
-</span><span data-line="207">            <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
-</span><span data-line="208">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">ref</span><span class="si">}</span><span class="s2"> has no usable handle, so no contribution could be told to be "</span>
-</span><span data-line="209">                <span class="sa">f</span><span class="s2">"theirs; record one first (acquaint remember </span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="si">}</span><span class="s2"> "</span>
-</span><span data-line="210">                <span class="s2">"'github:&lt;login&gt;' --kind identity --source ...)"</span>
-</span><span data-line="211">            <span class="p">)</span>
-</span><span data-line="212">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="213">            <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span> <span class="o">=</span> <span class="n">_HEADER</span> <span class="o">+</span> <span class="n">dump_yaml</span><span class="p">(</span>
-</span><span data-line="214">                <span class="p">{</span>
-</span><span data-line="215">                    <span class="s2">"trust"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
-</span><span data-line="216">                    <span class="s2">"covers"</span><span class="p">:</span> <span class="n">handles</span><span class="p">,</span>
-</span><span data-line="217">                    <span class="s2">"recorded"</span><span class="p">:</span> <span class="n">today</span> <span class="ow">or</span> <span class="n">date</span><span class="o">.</span><span class="n">today</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
-</span><span data-line="218">                    <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"operator"</span><span class="p">,</span>
-</span><span data-line="219">                <span class="p">}</span>
-</span><span data-line="220">            <span class="p">)</span>
-</span><span data-line="221">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="222">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
-</span><span data-line="223">        <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
-</span><span data-line="224">        <span class="s2">"previous"</span><span class="p">:</span> <span class="n">before</span><span class="p">,</span>
-</span><span data-line="225">        <span class="s2">"covers"</span><span class="p">:</span> <span class="n">handles</span><span class="p">,</span>
-</span><span data-line="226">        <span class="s2">"newly_covered"</span><span class="p">:</span> <span class="p">[</span>
-</span><span data-line="227">            <span class="p">{</span><span class="s2">"handle"</span><span class="p">:</span> <span class="n">handle</span><span class="p">,</span> <span class="s2">"evidence"</span><span class="p">:</span> <span class="n">evidence_of</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">handle</span><span class="p">)}</span>
-</span><span data-line="228">            <span class="k">for</span> <span class="n">handle</span> <span class="ow">in</span> <span class="n">handles</span>
-</span><span data-line="229">            <span class="k">if</span> <span class="n">handle</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">said</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span>
-</span><span data-line="230">        <span class="p">],</span>
-</span><span data-line="231">    <span class="p">}</span></div>
+</span><span data-line="181"><span class="k">def</span><span class="w"> </span><span class="nf">set_level</span><span class="p">(</span>
+</span><span data-line="182">    <span class="n">store</span><span class="p">:</span> <span class="n">Store</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">today</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="183"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="184"><span class="w">    </span><span class="sd">"""Write ``level`` for the person at ``key``, for the usable handles they have now;</span>
+</span><span data-line="185"><span class="sd">    :data:`UNKNOWN` removes it. The operator's act: nothing calls this on its own."""</span>
+</span><span data-line="186">    <span class="n">entity</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+</span><span data-line="187">    <span class="k">if</span> <span class="n">entity</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"person"</span><span class="p">:</span>
+</span><span data-line="188">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">ref</span><span class="si">}</span><span class="s2"> is not a person; only a person has a level"</span><span class="p">)</span>
+</span><span data-line="189">    <span class="k">if</span> <span class="n">level</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">LEVELS</span><span class="p">,</span> <span class="n">UNKNOWN</span><span class="p">):</span>
+</span><span data-line="190">        <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
+</span><span data-line="191">            <span class="sa">f</span><span class="s2">"the level is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="o">*</span><span class="n">LEVELS</span><span class="p">,</span><span class="w"> </span><span class="n">UNKNOWN</span><span class="p">))</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">level</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="192">        <span class="p">)</span>
+</span><span data-line="193">    <span class="k">with</span> <span class="n">ledger_lock</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">CONTRIBUTOR_FILE</span><span class="p">):</span>
+</span><span data-line="194">        <span class="n">said</span> <span class="o">=</span> <span class="n">read_level</span><span class="p">(</span><span class="n">entity</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">))</span>
+</span><span data-line="195">        <span class="n">before</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span>
+</span><span data-line="196">        <span class="k">if</span> <span class="n">problems</span> <span class="o">:=</span> <span class="n">unread_identities</span><span class="p">(</span><span class="n">entity</span><span class="p">):</span>
+</span><span data-line="197">            <span class="k">if</span> <span class="n">level</span> <span class="o">!=</span> <span class="n">UNKNOWN</span><span class="p">:</span>
+</span><span data-line="198">                <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">problems</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">; fix it first"</span><span class="p">)</span>
+</span><span data-line="199">        <span class="n">handles</span> <span class="o">=</span> <span class="n">handles_of</span><span class="p">(</span><span class="n">entity</span><span class="p">)</span>
+</span><span data-line="200">        <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="n">UNKNOWN</span><span class="p">:</span>
+</span><span data-line="201">            <span class="n">handles</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="202">            <span class="k">if</span> <span class="n">CONTRIBUTOR_FILE</span> <span class="ow">in</span> <span class="n">entity</span><span class="p">:</span>
+</span><span data-line="203">                <span class="k">del</span> <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span>
+</span><span data-line="204">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">handles</span><span class="p">:</span>
+</span><span data-line="205">            <span class="k">raise</span> <span class="n">AcquaintError</span><span class="p">(</span>
+</span><span data-line="206">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">ref</span><span class="si">}</span><span class="s2"> has no usable handle, so no contribution could be told to be "</span>
+</span><span data-line="207">                <span class="sa">f</span><span class="s2">"theirs; record one first (acquaint remember </span><span class="si">{</span><span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="si">}</span><span class="s2"> "</span>
+</span><span data-line="208">                <span class="s2">"'github:&lt;login&gt;' --kind identity --source ...)"</span>
+</span><span data-line="209">            <span class="p">)</span>
+</span><span data-line="210">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="211">            <span class="n">entity</span><span class="p">[</span><span class="n">CONTRIBUTOR_FILE</span><span class="p">]</span> <span class="o">=</span> <span class="n">_HEADER</span> <span class="o">+</span> <span class="n">dump_yaml</span><span class="p">(</span>
+</span><span data-line="212">                <span class="p">{</span>
+</span><span data-line="213">                    <span class="s2">"trust"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
+</span><span data-line="214">                    <span class="s2">"covers"</span><span class="p">:</span> <span class="n">handles</span><span class="p">,</span>
+</span><span data-line="215">                    <span class="s2">"recorded"</span><span class="p">:</span> <span class="n">today</span> <span class="ow">or</span> <span class="n">date</span><span class="o">.</span><span class="n">today</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+</span><span data-line="216">                    <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"operator"</span><span class="p">,</span>
+</span><span data-line="217">                <span class="p">}</span>
+</span><span data-line="218">            <span class="p">)</span>
+</span><span data-line="219">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="220">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">entity</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
+</span><span data-line="221">        <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
+</span><span data-line="222">        <span class="s2">"previous"</span><span class="p">:</span> <span class="n">before</span><span class="p">,</span>
+</span><span data-line="223">        <span class="s2">"covers"</span><span class="p">:</span> <span class="n">handles</span><span class="p">,</span>
+</span><span data-line="224">        <span class="s2">"newly_covered"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="225">            <span class="p">{</span><span class="s2">"handle"</span><span class="p">:</span> <span class="n">handle</span><span class="p">,</span> <span class="s2">"evidence"</span><span class="p">:</span> <span class="n">evidence_of</span><span class="p">(</span><span class="n">entity</span><span class="p">,</span> <span class="n">handle</span><span class="p">)}</span>
+</span><span data-line="226">            <span class="k">for</span> <span class="n">handle</span> <span class="ow">in</span> <span class="n">handles</span>
+</span><span data-line="227">            <span class="k">if</span> <span class="n">handle</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">said</span><span class="p">[</span><span class="s2">"covers"</span><span class="p">]</span>
+</span><span data-line="228">        <span class="p">],</span>
+</span><span data-line="229">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -406,7 +405,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5c6fbccc"></script>
+      <script src="../../_static/documentation_options.js?v=f81738d5"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
