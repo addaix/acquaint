@@ -154,7 +154,7 @@ and, for Claude Code, in `settings.json`:
 {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "acquaint-prompt-names", "timeout": 5}]}]}}
 ```
 
-It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. An `aka` that is no part of the name, or the whole name, counts as it is written. A first name alone needs a capital; a surname alone, or a word that is also a name (`will`, `may`, `grace`), needs one that does not start a sentence. What stands in backticks is left alone. It looks at people's ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove `enabled`.
+It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. An `aka` that is no part of the name, or the whole name, counts as it is written. A first name alone needs a capital; a surname alone, or a word that is also a name (`will`, `may`, `grace`), needs one that does not start a sentence. An `aka` in small letters (`bram`) makes that spelling count too. A first or last name inside somebody else's (`Anna Weber`, when you know Anna Page) says nothing, and what stands in backticks is left alone. Other words with a capital can still be taken for a surname (`Home Page`, a month, a German noun): put those in `ignore`. It looks at people's ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove `enabled`.
 
 ## Private sync
 

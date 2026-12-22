@@ -89,6 +89,9 @@ TITLES = frozenset(
     "monsieur maitre don dona".split()
 )
 
+#: The titles that are also first names: one only when two more words follow.
+NAMES_TOO = frozenset("dame dona don".split())
+
 #: The small words inside a name, which are written without a capital.
 PARTICLES = frozenset(
     "the of and van von der den dem de du des del della di da das do dos la le les el al "
@@ -103,8 +106,17 @@ _POSSESSIVE = re.compile(r"['\u2019]s\Z")
 _FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
 #: What may stand between the start of a sentence and its first word.
 _OPENERS = " \t\r\"'([\u201c\u2018\u201e\u00ab*>#\u2022\u2013\u2014-"
-#: The number of a list's item, before its first word.
-_NUMBERED = re.compile(r"(?:^|\n)[ \t]*\d{1,3}[.)][ \t]*\Z")
+#: What a sentence, a cell or a clause ends with.
+_ENDS = ".!?:|\n\u2026"
+#: A line before its first word: marks, a check box, the number or letter of an item.
+_NOTHING_YET = re.compile(r"[\W_]*(?:\[[xX]\][\W_]*)?(?:(?:\d{1,3}[.)]|[a-z]\))[\W_]*)?")
+#: The word French runs into the next one: "d'Anna", "qu'Anna".
+_ELIDED = re.compile(r"(?:[cdjlmnst]|qu)['\u2019](?=[^\W\d_])", re.I)
+#: The two entries of a frontmatter that are read. The rest of a record (every handle,
+#: every link) would take most of the time.
+_NAMES_ONLY = re.compile(r"^(?:name|aka)[ \t]*:.*(?:\n(?:[ \t-].*)?)*", re.M)
+#: The longest id that is printed.
+MAX_SLUG = 80
 #: Code is not about people. (A fence that is not closed ends with the prompt.)
 _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)
 #: The hyphens that are not the one of the keyboard.
@@ -141,7 +153,7 @@ def names_in(files: Mapping[str, str]) -> Iterator[Named]:
         parts = path.split("/")
         if len(parts) != 3 or parts[0] != folder or parts[2] != ENTRY_FILE:
             continue
-        if not _SEGMENT_RE.fullmatch(parts[1]):
+        if not _SEGMENT_RE.fullmatch(parts[1]) or len(parts[1]) > MAX_SLUG:
             continue  # no id of the store's, and it would be printed
         try:
             named = _named(parts[1], _frontmatter(files[path]))
@@ -163,25 +175,43 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
     aka = meta.get("aka") or ()
     aka = [_line(a) for a in (aka if isinstance(aka, (list, tuple)) else [aka])]
     written = _NOTE.sub(" ", name).split()
-    while len(written) > 1 and normalize(written[0]) in TITLES:
+    while len(written) > 1 and (title := normalize(written[0])) in TITLES:
+        if title in NAMES_TOO and len(written) < 3:
+            break
         del written[0]
     words = [word.strip(_QUOTES + ",") for word in written]
     nicknames = [
         bare for bare, word in zip(words, written) if word[0] in _QUOTES and bare
     ]
-    # `acquaint new` puts every word of a name in the aka: those are not what somebody is
-    # called beside it
+    # `acquaint new` puts every word of a name in the aka, and `rename` leaves those of the
+    # old name there: they are not what somebody is called beside it. One written in small
+    # letters, unlike the name, is.
     own = {normalize(word) for word in name.split()}
+    old = [a.split() for a in aka if len(a.split()) > 1]
+    first = {normalize(former[0]) for former in old}
+    later = {normalize(word) for former in old for word in former[1:]}
+    called, once_first, once_later = [], [], []
+    for a in aka:
+        if normalize(a) in own:
+            if a[:1].islower() and a not in name.split():
+                called.append(a)
+        elif normalize(a) in first or normalize(a) in later:
+            (once_first if normalize(a) in first else once_later).append(a)
+        else:
+            called.append(a)
     usual = [w for w in words if len(normalize(w)) > 1 and w not in nicknames]
     alone = {normalize(word) for word in usual}
     forms = [slug, name, " ".join(words), " ".join(usual), *nicknames]
-    forms += [a for a in aka if normalize(a) not in own]
+    if len(usual) > 2:
+        forms.append(f"{usual[0]} {usual[-1]}")
+    forms = [f for f in forms if normalize(f) not in alone] + called
+    parts = [w for w in usual[1:] + once_later if normalize(w) not in PARTICLES]
     return Named(
         slug,
         name if _is_plain(name) else "",
-        tuple(dict.fromkeys(f for f in forms if normalize(f) not in alone)),
-        tuple(usual[:1]),
-        tuple(word for word in usual[1:] if normalize(word) not in PARTICLES),
+        tuple(dict.fromkeys(forms)),
+        tuple(usual[:1] + once_first),
+        tuple(parts),
     )
 
 
@@ -191,6 +221,7 @@ def _is_plain(name: str) -> bool:
     return (
         bool(_PLAIN_NAME.fullmatch(name))
         and len(words) <= MAX_NAME_WORDS
+        and not any(w.endswith(".") and len(w) > 5 for w in words)  # a sentence's
         and all(not w[0].islower() or normalize(w) in PARTICLES for w in words)
     )
 
@@ -214,8 +245,10 @@ def entry_files(root: Path) -> dict[str, str]:
 
 
 def _frontmatter(text: str) -> dict:
+    """The ``name`` and the ``aka`` of an entry file."""
     found = _FRONTMATTER.match(normalize_newlines(text))
-    meta = yaml.load(found.group(1), Loader=_LOADER) if found else None  # a SafeLoader
+    names = "\n".join(_NAMES_ONLY.findall(found.group(1))) if found else ""
+    meta = yaml.load(names, Loader=_LOADER)  # a SafeLoader
     return meta if isinstance(meta, dict) else {}
 
 
@@ -249,13 +282,22 @@ def lines_for(
     for word in ignore:
         owners.pop(_key(word), None)
     said: dict[tuple[str, ...], str] = {}
+    sure = set()  # who was named by a name nobody else has
     prompt = unicodedata.normalize("NFC", prompt[:MAX_PROMPT]).translate(_HYPHENS)
-    for written, key, capital in _runs(_CODE.sub(" ` ", prompt), owners):
-        needed = 2 if key[0] in ORDINARY and written not in slugs else needs[key]
+    for written, key, capital, beside in _runs(_CODE.sub(" ` ", prompt), owners):
+        needed = needs[key]
+        if written not in slugs:
+            # "will" is a word and so is "will sample"; "Jean-Luc" is none
+            if key[0] in ORDINARY and (" " in written or ORDINARY.issuperset(key)):
+                needed = 2
+            if beside[1] or (beside[0] and needs[key] == 2):
+                continue  # "Anna Weber" is not the Anna Page one knows
         if capital < needed:
             continue
         found = list(owners[key].values())
         who = tuple(p.slug for p in found)
+        if len(who) == 1:
+            sure.add(who[0])
         if who in said:
             continue
         refs = [
@@ -269,7 +311,8 @@ def lines_for(
             if len(refs) == 1
             else f'acquaint: "{written}" may be {" or ".join(refs)}: ask which'
         )
-    return list(said.values()) if len(said) <= MAX_LINES else []
+    lines = [line for who, line in said.items() if len(who) == 1 or not sure & {*who}]
+    return lines if len(lines) <= MAX_LINES else []
 
 
 def _key(form: str) -> tuple[str, ...]:
@@ -285,11 +328,12 @@ def _key(form: str) -> tuple[str, ...]:
 
 def _runs(
     prompt: str, known: Collection[tuple[str, ...]]
-) -> Iterator[tuple[str, tuple[str, ...], int]]:
-    """The runs of words of the prompt that are in ``known``: as written, as compared, and
-    their capital: 0 for none, 1 for the one a sentence starts with, 2 for one that says it
-    is a name. A run is words with spaces between them (or the full stop of a title or an
-    initial), and no part of a path, an address or a handle."""
+) -> Iterator[tuple[str, tuple[str, ...], int, tuple[bool, bool]]]:
+    """The runs of words of the prompt that are in ``known``: as written, as compared,
+    their capital (0 for none, 1 for the one a sentence starts with, 2 for one that says it
+    is a name) and, for a run of one word, whether the word before and the one after look
+    like the rest of a longer name. A run is words with spaces between them (or the full
+    stop of a title or an initial), and no part of a path, an address or a handle."""
     words = list(_WORD.finditer(prompt))
     longest = [1] * len(words)  # how many words from here on may be one name
     for at in range(len(words) - 2, -1, -1):
@@ -298,24 +342,47 @@ def _runs(
             between = between.removeprefix(".")
         if not between.strip(" \t"):
             longest[at] = min(MAX_WORDS, longest[at + 1] + 1)
-    at = 0
-    while at < len(words):
-        for count in range(longest[at], 0, -1):
-            run = words[at : at + count]
-            written = _POSSESSIVE.sub("", prompt[run[0].start() : run[-1].end()])
+
+    def a_name(at: int) -> bool:  # to one who knows only the word beside it
+        word = words[at].group()
+        return len(word) > 1 and word[0].isupper() and normalize(word) not in TITLES
+
+    def read(at: int, count: int):
+        run = words[at : at + count]
+        elided = _ELIDED.match(run[0].group())
+        for start in (run[0].start(), elided and run[0].start() + elided.end()):
+            if start is None:
+                continue
+            written = _POSSESSIVE.sub("", prompt[start : run[-1].end()])
             key = _key(written)
             if key not in known:  # "Ada B. Lovelace" is Ada Lovelace
                 middle = (word for word in key[1:-1] if len(word) > 1)
                 key = (*key[:1], *middle, *key[-1:])
-            if key not in known or not _stands_alone(
-                prompt, run[0].start(), run[-1].end()
-            ):
+            if key not in known or not _stands_alone(prompt, start, run[-1].end()):
                 continue
-            capitals = [word.group()[0].isupper() for word in run]
-            first = 1 if _starts(prompt, run[0]) else 2
-            yield written, key, 2 if any(capitals[1:]) else first * capitals[0]
-            at += count - 1
-            break
+            first = prompt[start].isupper() * (1 if _starts(prompt, run[0]) else 2)
+            if count > 1:
+                capital = 2 if any(w.group()[0].isupper() for w in run[1:]) else first
+                return written, key, capital, (False, False)
+            before = at > 0 and longest[at - 1] > 1 and a_name(at - 1)
+            before = before and not _starts(prompt, words[at - 1])
+            owns = _POSSESSIVE.search(run[0].group())
+            return (
+                written,
+                key,
+                first,
+                (before, longest[at] > 1 and not owns and a_name(at + 1)),
+            )
+        return None
+
+    at = 0
+    while at < len(words):
+        for count in range(longest[at], 0, -1):
+            found = read(at, count)
+            if found:
+                yield found
+                at += count - 1
+                break
         at += 1
 
 
@@ -334,17 +401,17 @@ def _stands_alone(prompt: str, start: int, end: int) -> bool:
 
 def _starts(prompt: str, word: re.Match) -> bool:
     """Whether ``word`` is the first of a sentence, a line, a table's cell or a list item."""
+    line = prompt[max(0, word.start() - 60) : word.start()].rpartition("\n")
+    if (line[1] or word.start() <= 60) and _NOTHING_YET.fullmatch(line[2]):
+        return True
     at = word.start()
     while at and prompt[at - 1] in _OPENERS:
         at -= 1
-    if not at or prompt[at - 1] in "!?:|\n\u2026":
-        return True
-    if prompt[at - 1] not in ".)":
-        return False
-    before = prompt[max(0, at - 12) : at]
-    if prompt[at - 1] == ")":
-        return bool(_NUMBERED.search(before))
-    last = re.search(r"[^\W_]+(?=\.\Z)", before)
+    if prompt[max(0, at - 1) : at] == ")" and prompt[max(0, at - 2) : at - 1] in _ENDS:
+        return True  # "(see above.) Then"
+    if prompt[max(0, at - 1) : at] != ".":
+        return prompt[max(0, at - 1) : at] in _ENDS
+    last = re.search(r"[^\W_]+(?=\.\Z)", prompt[max(0, at - 12) : at])
     return not (last and _is_short(last.group()))
 
 
