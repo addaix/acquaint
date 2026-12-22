@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,7 +42,7 @@ import yaml
 
 from acquaint.lookup import normalize
 from acquaint.records import normalize_newlines
-from acquaint.store import ENTRY_FILE, KIND_DIRS, config_path, data_dir
+from acquaint.store import _SEGMENT_RE, ENTRY_FILE, KIND_DIRS, config_path, data_dir
 
 __all__ = ["Named", "entry_files", "lines_for", "main", "names_in", "settings"]
 
@@ -77,19 +78,25 @@ ORDINARY = frozenset(
 _WORD = re.compile(r"[^\W_]+(?:['\u2019-][^\W_]+)*")
 _POSSESSIVE = re.compile(r"['\u2019]s\Z")
 _FRONTMATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
-#: What comes before a word that starts a sentence.
-_STARTS = re.compile(r"(?:\A|[.!?:\n])[\s\"'(\u201c\u2018*>-]*\Z")
+#: What may stand between the start of a sentence and its first word.
+_OPENERS = " \t\r\"'(\u201c\u2018*>-"
+#: What a note about somebody is written in, after their name.
+_NOTE = re.compile(r"\(.*?(?:\)|\Z)|\[.*?(?:\]|\Z)")
+#: A name that is printed: letters of any script, digits, and what names are joined with.
+_PLAIN_NAME = re.compile(r"[^\W_][\w .,'\u2019-]*")
 #: PyYAML's C parser reads the same YAML ten times faster, where it was built.
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 @dataclass(frozen=True)
 class Named:
-    """A person's id, the name they go by, and everything they are called."""
+    """A person's id, the name they go by, and everything they are called: ``forms``, and
+    ``parts``, the later words of the name, which count alone only with a capital."""
 
     slug: str
     name: str
     forms: tuple[str, ...]
+    parts: tuple[str, ...] = ()
 
 
 def names_in(files: Mapping[str, str]) -> Iterator[Named]:
@@ -101,6 +108,8 @@ def names_in(files: Mapping[str, str]) -> Iterator[Named]:
         parts = path.split("/")
         if len(parts) != 3 or parts[0] != folder or parts[2] != ENTRY_FILE:
             continue
+        if not _SEGMENT_RE.fullmatch(parts[1]):
+            continue  # no id of the store's, and it would be printed
         try:
             meta = _frontmatter(files[path])
         except Exception:  # noqa: BLE001 -- one record is never worth a prompt; lint reports it
@@ -108,8 +117,14 @@ def names_in(files: Mapping[str, str]) -> Iterator[Named]:
         name = _line(meta.get("name")) or parts[1]
         aka = meta.get("aka") or ()
         aka = aka if isinstance(aka, (list, tuple)) else [aka]
-        forms = [parts[1], name, *name.split(), *(_line(a) for a in aka)]
-        yield Named(parts[1], name, tuple(dict.fromkeys(f for f in forms if f)))
+        plain = _NOTE.sub(" ", name).split()
+        forms = [parts[1], name, " ".join(plain), *plain[:1], *(_line(a) for a in aka)]
+        yield Named(
+            parts[1],
+            name if _PLAIN_NAME.fullmatch(name) else "",
+            tuple(dict.fromkeys(f for f in forms if f)),
+            tuple(word for word in plain[1:] if word[0].isupper()),
+        )
 
 
 def entry_files(root: Path) -> dict[str, str]:
@@ -119,9 +134,13 @@ def entry_files(root: Path) -> dict[str, str]:
     found = {}
     for person in sorted((root / folder).iterdir()):
         entry = person / ENTRY_FILE
-        if person.is_symlink() or entry.is_symlink() or not entry.is_file():
+        try:
+            if person.is_symlink() or entry.is_symlink() or not entry.is_file():
+                continue
+            with entry.open("rb") as stream:
+                text = stream.read(MAX_ENTRY).decode("utf-8", "replace")
+        except OSError:  # it may not be read, or was removed since it was listed
             continue
-        text = entry.read_bytes()[:MAX_ENTRY].decode("utf-8", "replace")
         found[f"{folder}/{person.name}/{ENTRY_FILE}"] = text
     return found
 
@@ -133,8 +152,11 @@ def _frontmatter(text: str) -> dict:
 
 
 def _line(value: Any) -> str:
-    """``value`` on one line, of the characters that print: it goes into a prompt."""
-    text = " ".join(str(value if value is not None else "").split())
+    """``value`` on one line, of the characters that print; ``""`` for what is no word (a
+    list may hold itself many times over)."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return ""
+    text = unicodedata.normalize("NFC", " ".join(str(value).split()))
     return "".join(c for c in text if c.isprintable())[:80]
 
 
@@ -146,19 +168,30 @@ def lines_for(
     The longest run of words wins ("Ada Lovelace" is one name, not two), and a name that
     several people have is given with all of them, to be asked about, never picked.
     """
-    owners: dict[str, list[Named]] = {}
+    owners: dict[tuple[str, ...], dict[str, Named]] = {}
+    called: set[tuple[str, ...]] = set()  # by a name that needs no capital
     for person in people:
-        for key in dict.fromkeys(normalize(form) for form in person.forms):
-            if len(key) >= MIN_LETTERS:
-                owners.setdefault(key, []).append(person)
-    left_out = {normalize(word) for word in ignore}
+        for forms, known in ((person.forms, called), (person.parts, set())):
+            for key in map(_key, forms):
+                if len("".join(key)) >= MIN_LETTERS:
+                    owners.setdefault(key, {})[person.slug] = person
+                    known.add(key)
+    for word in ignore:
+        owners.pop(_key(word), None)
     said: dict[tuple[str, ...], str] = {}
-    for written, key in _runs(prompt[:MAX_PROMPT], owners, left_out):
-        found = owners[key]
+    for written, key, capital in _runs(prompt[:MAX_PROMPT], owners):
+        if len(key) == 1 and not capital and (key not in called or key[0] in ORDINARY):
+            continue
+        found = list(owners[key].values())
         who = tuple(p.slug for p in found)
         if who in said:
             continue
-        refs = [f"person:{p.slug} ({p.name})" for p in found[:MAX_LINES]]
+        refs = [
+            f"person:{p.slug} ({p.name})" if p.name else f"person:{p.slug}"
+            for p in found[:MAX_LINES]
+        ]
+        if len(found) > MAX_LINES:
+            refs.append(f"{len(found) - MAX_LINES} more")
         said[who] = (
             f'acquaint: "{written}" is {refs[0]}'
             if len(refs) == 1
@@ -167,38 +200,57 @@ def lines_for(
     return list(said.values()) if len(said) <= MAX_LINES else []
 
 
+def _key(form: str) -> tuple[str, ...]:
+    """A name as it is compared: word by word, so "is a" is not "Isa"; ``()`` when a word
+    of it holds no letter that can be compared.
+
+    >>> _key("Ada-Lovelace") == _key("ada lovelace"), _key("is a") == _key("Isa")
+    (True, False)
+    """
+    words = [normalize(_POSSESSIVE.sub("", w)) for w in re.split(r"[\s-]+", form) if w]
+    return tuple(words) if all(words) else ()
+
+
 def _runs(
-    prompt: str, known: Collection[str], left_out: Collection[str]
-) -> Iterator[tuple[str, str]]:
-    """The runs of words of the prompt that are in ``known``: as written, and as compared."""
+    prompt: str, known: Collection[tuple[str, ...]]
+) -> Iterator[tuple[str, tuple[str, ...], bool]]:
+    """The runs of words of the prompt that are in ``known``: as written, as compared, and
+    whether it has a capital that does not merely start a sentence. A run is words with
+    spaces between them, and no part of a path, an address or a handle."""
     words = list(_WORD.finditer(prompt))
+    longest = [1] * len(words)  # how many words from here on have only spaces between them
+    for at in range(len(words) - 2, -1, -1):
+        between = prompt[words[at].end() : words[at + 1].start()]
+        if not between.strip(" \t"):
+            longest[at] = min(MAX_WORDS, longest[at + 1] + 1)
     at = 0
     while at < len(words):
-        for count in range(min(MAX_WORDS, len(words) - at), 0, -1):
+        for count in range(longest[at], 0, -1):
             first, last = words[at], words[at + count - 1]
             written = _POSSESSIVE.sub("", prompt[first.start() : last.end()])
-            key = normalize(written)
-            if "\n" in written or key in left_out or key not in known:
+            key = _key(written)
+            if key not in known or not _stands_alone(prompt, first.start(), last.end()):
                 continue
-            if count == 1 and not _is_a_name(prompt, first, key):
-                continue
-            yield written, key
+            yield written, key, written[0].isupper() and not _starts(prompt, first)
             at += count - 1
             break
         at += 1
 
 
-def _is_a_name(prompt: str, word: re.Match, key: str) -> bool:
-    """Whether a word alone is meant as a name: an ordinary word only when its capital is
-    not the one a sentence starts with, and never a part of a path, address or handle."""
-    before, after = prompt[: word.start()], prompt[word.end() :]
-    if re.search(r"[\w/@.\\#$-]\Z", before):
-        return False
-    if re.match(r"[/@\\_=(]|\.\w", after):
-        return False
-    if key not in ORDINARY:
-        return True
-    return word.group(0)[0].isupper() and not _STARTS.search(before)
+def _stands_alone(prompt: str, start: int, end: int) -> bool:
+    """Whether ``prompt[start:end]`` is no part of a path, an address, a handle or a call."""
+    return not (
+        re.search(r"[\w/@.\\#$-]\Z", prompt[max(0, start - 1) : start])
+        or re.match(r"[/@\\_=(]|\.\w", prompt[end : end + 2])
+    )
+
+
+def _starts(prompt: str, word: re.Match) -> bool:
+    """Whether ``word`` is the first of a sentence, a line or a list item."""
+    at = word.start()
+    while at and prompt[at - 1] in _OPENERS:
+        at -= 1
+    return not at or prompt[at - 1] in ".!?:\n"
 
 
 def settings(text: str | None = None) -> dict[str, Any]:
@@ -239,6 +291,7 @@ def main() -> None:
                 if lines:
                     text = "\n".join(lines) + "\n"
                     sys.stdout.buffer.write(text.encode("utf-8", "replace"))
+                    sys.stdout.buffer.flush()  # here, where a closed pipe is caught
     except Exception:  # noqa: BLE001 -- a prompt is never held up, or filled, by this
         pass
 

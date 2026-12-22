@@ -152,7 +152,7 @@ and, for Claude Code, in `settings.json`:
 {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "acquaint-prompt-names", "timeout": 5}]}]}}
 ```
 
-It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. A word that is also a name (`will`, `may`, `grace`) counts only with a capital that does not start a sentence. It looks at people's ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python starting; to turn it off, remove `enabled`.
+It says nothing when a prompt names nobody, or more than five people (a pasted text). A name that two people have is given with both, to be asked about. A first name or an `aka` counts as it is written. A surname alone, or a word that is also a name (`will`, `may`, `grace`), counts only with a capital that does not start a sentence. It looks at people's ids, names and `aka`, never at handles, reads each time and keeps no copy. With 400 people it takes about 0.2 s, 0.13 s of which is Python and acquaint starting; to turn it off, remove `enabled`.
 
 ## Private sync
 
