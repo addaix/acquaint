@@ -510,7 +510,7 @@ def _ceiling(
         row["terms"].append(term["term"])
     if answer["gaps"]["unreadable"] or answer["gaps"]["unresolved_seals"]:
         warnings.append(
-            "some records could not be read, or a seal names nobody; ask the operator before relying on this ceiling"
+            "some records could not be read, or a seal reaches nobody; ask the operator before relying on this ceiling"
         )
     words = words or _words(record)
     return {
