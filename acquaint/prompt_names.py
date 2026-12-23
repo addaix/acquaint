@@ -35,7 +35,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -43,7 +43,7 @@ from typing import Any
 import yaml
 
 from acquaint.lookup import normalize
-from acquaint.records import normalize_newlines
+from acquaint.records import normalize_newlines, slugify
 from acquaint.store import (
     _SEGMENT_RE,
     CALLER_ENVVAR,
@@ -113,6 +113,9 @@ DAYS = frozenset(
     "dezember".split()
 )
 
+#: What says that a name is meant for somebody else than the one just named.
+OTHERS = frozenset("other another autre andere anderen anderer".split())
+
 #: The most words of a name that is printed: more than that is a sentence.
 MAX_NAME_WORDS = 5
 
@@ -127,10 +130,19 @@ _ENDS = ".!?:|\n\u2026"
 _NOTHING_YET = re.compile(r"[\W_]*(?:\[[xX]\][\W_]*)?(?:(?:\d{1,3}[.)]|[a-z]\))[\W_]*)?")
 #: The word French runs into the next one: "d'Anna", "qu'Anna".
 _ELIDED = re.compile(r"(?:[cdjlmnst]|qu)['\u2019](?=[^\W\d_])", re.I)
-#: What looks like a surname: "Weber", "Weber-Smith", "O'Brien", "McDonald"; not "OK", "PR"
-#: or "GitHub".
+#: One part of a surname, which may have a capital inside, after a prefix: "LeBlanc",
+#: "DeLaCruz". A prefix is one only before a capital: with two ways to read "Data", a long
+#: compound would take for ever.
+_SURNAME_PART = (
+    r"(?:(?:Mc|Mac|Fitz|St|Le|La|De|Del|Della|Den|Der|Des|Di|Da|Dos|Du|Van|Von)"
+    r"(?=[A-Z])){0,2}"
+    r"(?!\d)\w[^\W\d_A-Z]+"
+)
+#: What looks like a surname: "Weber", "Weber-Smith", "O'Brien", "McDonald", "DeVries"; not
+#: "OK", "PR" or "GitHub".
 _SURNAME = re.compile(
-    r"(?:[A-Z]['\u2019])?(?:Mc|Mac)?(?!\d)\w[^\W\d_A-Z]+(?:['\u2019-]\w[^\W\d_A-Z]+)*"
+    rf"(?:[A-Z]['\u2019])?{_SURNAME_PART}"
+    rf"(?:['\u2019-](?:[A-Z]['\u2019])?{_SURNAME_PART})*"
 )
 #: What joins a first name to such a surname.
 _JOINED = re.compile(
@@ -138,8 +150,15 @@ _JOINED = re.compile(
     r"(?:(?:der|den|dem|la|las|los|l)[ \t]+)?(?=[^\W\d_a-z])"
 )
 #: The two entries of a frontmatter that are read. The rest of a record (every handle,
-#: every link) would take most of the time.
-_NAMES_ONLY = re.compile(r"^(?:name|aka)[ \t]*:.*(?:\n(?![\w\"'?{][^\n]*:).*)*", re.M)
+#: every link) would take most of the time. An entry ends before the next key, and before a
+#: line that starts with what no YAML value may start with.
+_NAMES_ONLY = re.compile(
+    r"^(?:name|aka)[ \t]*:.*(?:\n(?![\w\"'?{][^\n]*:|[@`%]).*)*", re.M
+)
+#: How many of these entries are read, and how many lines are left out of them in all, to
+#: find what can be read of a broken record: it is not worth more time.
+MAX_ENTRIES = 20
+MAX_LEFT_OUT = 10
 #: The longest id that is printed.
 MAX_SLUG = 80
 #: Code is not about people. (A fence that is not closed ends with the prompt.)
@@ -196,7 +215,8 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
         'Ada Countess B. Lovelace', 'Ada Lovelace', 'Countess', 'Bram'),
         first=('Ada',), parts=('Lovelace',))
     """
-    name = _line(meta.get("name")) or slug
+    said = _line(meta.get("name"))
+    name = said or slug
     aka = meta.get("aka") or ()
     aka = [_line(a) for a in (aka if isinstance(aka, (list, tuple)) else [aka])]
     written = _NOTE.sub(" ", name).split()
@@ -213,8 +233,8 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
     # old name there, beside the old id: they are not what somebody is called beside it. A
     # first name written in small letters, unlike the name's, is.
     own = {normalize(word) for word in name.split()}
-    ids = {_key(a) for a in aka if a.islower() and "-" in a}
-    old = [a.split() for a in aka if len(a.split()) > 1 and _key(a) in ids]
+    starts = _id_starts(a for a in aka if a.islower() and "-" in a)
+    old = [a.split() for a in aka if len(a.split()) > 1 and _is_former(a, starts)]
     first = {normalize(former[0]) for former in old}
     later = {normalize(word) for former in old for word in former[1:]}
     called, once_first, once_later = [], [], []
@@ -230,6 +250,9 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
             (once_first if normalize(a) in first else once_later).append(a)
         else:
             called.append(a)
+    if not said:  # nothing tells which of these words are only a part of the name
+        once_later += [a for a in called if len(a.split()) == 1]
+        called = [a for a in called if len(a.split()) > 1]
     alone = {normalize(word) for word in usual}
     forms = [slug, name, " ".join(words), " ".join(usual), *nicknames]
     if len(usual) > 2:
@@ -243,6 +266,34 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
         tuple(usual[:1] + once_first),
         tuple(parts),
     )
+
+
+def _id_starts(ids: Iterable[str]) -> set[str]:
+    """What each of the ``ids`` starts with, word by word.
+
+    >>> sorted(_id_starts(["anna-page--acme"]))
+    ['anna', 'anna-page', 'anna-page-', 'anna-page--acme']
+    """
+    return {
+        "-".join(words[:n])
+        for words in (id_.split("-") for id_ in ids)
+        for n in range(1, len(words) + 1)
+    }
+
+
+def _is_former(name: str, starts: Collection[str]) -> bool:
+    """Whether an old id was made from ``name``: it is its words, or starts with them (a
+    qualifier or a number may follow). ``starts`` is what the ids start with.
+
+    >>> starts = _id_starts(["anna-page--acme"])
+    >>> _is_former("Anna Page", starts), _is_former("Anna P", starts)
+    (True, False)
+    """
+    try:
+        slug = slugify(name)
+    except ValueError:  # no letter an id is made of
+        return False
+    return "-" in slug and slug in starts  # one word of several says too little
 
 
 def _is_plain(name: str) -> bool:
@@ -279,13 +330,30 @@ def _frontmatter(text: str) -> dict:
     found = _FRONTMATTER.match(normalize_newlines(text))
     if not found:
         return {}
-    names = "\n".join(_NAMES_ONLY.findall(found.group(1)))
-    meta = None
-    with contextlib.suppress(yaml.YAMLError):
-        meta = yaml.load(names, Loader=_LOADER)  # a SafeLoader
-    if not isinstance(meta, dict) or not meta.get("name"):  # written in some other way
-        meta = yaml.load(found.group(1), Loader=_LOADER)
-    return meta if isinstance(meta, dict) else {}
+    entries = _NAMES_ONLY.findall(found.group(1))[:MAX_ENTRIES]
+    meta = _mapping("\n".join(entries))
+    if not meta.get("name"):  # written in some other way, or not at all
+        meta = _mapping(found.group(1))
+    if not meta:  # what is wrong with one line is no reason to lose the others
+        left_out = 0
+        for entry in entries:
+            lines = entry.split("\n")
+            # a line that is no YAML was taken for a part of the entry above it
+            while not (read := _mapping("\n".join(lines))) and len(lines) > 1:
+                if (left_out := left_out + 1) > MAX_LEFT_OUT:
+                    break
+                del lines[-1]
+            meta |= read
+    return meta
+
+
+def _mapping(text: str) -> dict:
+    """The mapping ``text`` holds as YAML; an empty one when it cannot be read."""
+    with contextlib.suppress(yaml.YAMLError, ValueError):  # a date such as 2026-02-31
+        read = yaml.load(text, Loader=_LOADER)  # a SafeLoader
+        if isinstance(read, dict):
+            return read
+    return {}
 
 
 def _line(value: Any) -> str:
@@ -317,11 +385,13 @@ def lines_for(
                     needs[key] = min(capital, needs.get(key, 2))
     for word in ignore:
         owners.pop(_key(word), None)
-    said: dict[tuple[str, ...], str] = {}
+    said: dict[tuple[str, ...], str] = {}  # what was written, by whose name it is
     own: dict[tuple[str, ...], set[str]] = {}  # the words of whoever has a name
     sure = set()  # who was named by a name nobody else has
+    others = set()  # whose name is said to be somebody else's: "the other Ada"
+    known = {}
     prompt = unicodedata.normalize("NFC", prompt[:MAX_PROMPT]).translate(_HYPHENS)
-    for written, key, capital, beside in _runs(_CODE.sub(" ` ", prompt), owners):
+    for written, key, capital, beside, other in _runs(_CODE.sub(" ` ", prompt), owners):
         needed = needs[key]
         if written not in slugs:
             # "will" is a word and so is "will sample"; "Jean-Luc" is none
@@ -340,24 +410,33 @@ def lines_for(
                 continue
         if capital < needed:
             continue
-        found = list(owners[key].values())
-        who = tuple(p.slug for p in found)
+        who = tuple(owners[key])
+        if other and len(who) == len(key) == 1:
+            continue  # not the one who is known
+        known |= owners[key]
         if len(who) == 1:
             sure.add(who[0])
-        if who in said:
-            continue
+        if other:
+            others.add(who)
+        said.setdefault(who, written)
+    lines = []
+    for who, written in said.items():
+        if len(who) > 1 and who in others:  # none of those who were named in full
+            left = [slug for slug in who if slug not in sure]
+        else:
+            left = who if len(who) == 1 or not sure & {*who} else ()
         refs = [
-            f"person:{p.slug} ({p.name})" if p.name else f"person:{p.slug}"
-            for p in found[:MAX_LINES]
+            f"person:{slug} ({known[slug].name})"
+            if known[slug].name
+            else f"person:{slug}"
+            for slug in left[:MAX_LINES]
         ]
-        if len(found) > MAX_LINES:
-            refs.append(f"{len(found) - MAX_LINES} more")
-        said[who] = (
-            f'acquaint: "{written}" is {refs[0]}'
-            if len(refs) == 1
-            else f'acquaint: "{written}" may be {" or ".join(refs)}: ask which'
-        )
-    lines = [line for who, line in said.items() if len(who) == 1 or not sure & {*who}]
+        if len(left) > MAX_LINES:
+            refs.append(f"{len(left) - MAX_LINES} more")
+        if len(who) == 1:
+            lines.append(f'acquaint: "{written}" is {refs[0]}')
+        elif refs:
+            lines.append(f'acquaint: "{written}" may be {" or ".join(refs)}: ask which')
     return lines if len(lines) <= MAX_LINES else []
 
 
@@ -374,11 +453,11 @@ def _key(form: str) -> tuple[str, ...]:
 
 def _runs(
     prompt: str, known: Collection[tuple[str, ...]]
-) -> Iterator[tuple[str, tuple[str, ...], int, tuple[str, str]]]:
+) -> Iterator[tuple[str, tuple[str, ...], int, tuple[str, str], bool]]:
     """The runs of words of the prompt that are in ``known``: as written, as compared,
     their capital (0 for none, 1 for the one a sentence starts with, 2 for one that says it
-    is a name) and, for a run of one word, the words before and after it that look like the
-    rest of a longer name. A run is words with spaces between them (or the full
+    is a name), for a run of one word the words before and after it that look like the rest
+    of a longer name, and whether it follows one of :data:`OTHERS`. A run is words with spaces between them (or the full
     stop of a title or an initial), and no part of a path, an address or a handle."""
     words = list(_WORD.finditer(prompt))
     longest = [1] * len(words)  # how many words from here on may be one name
@@ -416,16 +495,20 @@ def _runs(
             if key not in known or not _stands_alone(prompt, start, run[-1].end()):
                 continue
             first = prompt[start].isupper() * (1 if _starts(prompt, run[0]) else 2)
+            previous = words[at - 1].group() if at and longest[at - 1] > 1 else ""
+            other = normalize(_ELIDED.sub("", previous)) in OTHERS and not (
+                at > 1 and normalize(words[at - 2].group()) == "each"  # "each other"
+            )
             if count > 1:
                 capital = 2 if any(w.group()[0].isupper() for w in run[1:]) else first
-                return written, key, capital, ("", "")
+                return written, key, capital, ("", ""), other
             before = ""
-            if at and longest[at - 1] > 1 and not _starts(prompt, words[at - 1]):
-                word = words[at - 1].group()  # any capital: "the GitHub Page" is nobody
+            if previous and not _starts(prompt, words[at - 1]):
+                word = previous  # any capital: "the GitHub Page" is nobody
                 if len(word) > 1 and word[0].isupper() and normalize(word) not in TITLES:
                     before = word
             owns = _POSSESSIVE.search(run[0].group())
-            return written, key, first, (before, "" if owns else after(at))
+            return written, key, first, (before, "" if owns else after(at)), other
         return None
 
     at = 0
