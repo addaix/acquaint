@@ -70,7 +70,7 @@ DOUBTS = {
     "a value read as false": "identities:\n- {platform: github, value: no}\n",
     "Status": f"identities:\n{ENTRY}  Status: retracted\n",
     "a status read as false": f"identities:\n{ENTRY}  status: off\n",
-    "a value twice": f"identities:\n{ENTRY}  value: octo-ada\n",
+    "a value twice": "identities:\n- platform: github\n  value: octo-ada\n  value: bram\n",
     "the list twice": f"identities:\n- {{platform: github, value: octo-ada}}\nidentities:\n{ENTRY}",
     "no list": "identities: github:bram\n",
     "no entry in the list": "identities: [octo-ada]\n",
