@@ -26,7 +26,7 @@ from string import Template
 from typing import Any
 
 from acquaint.asks import DFLT_LOCK_TIMEOUT, ledger_lock
-from acquaint.contributor import CONTRIBUTOR_FILE, uncover
+from acquaint.contributor import CONTRIBUTOR_FILE, uncover, unread_identities
 from acquaint.lint import policy_hits
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
 from acquaint.records import (
@@ -453,6 +453,9 @@ def _append_identity(
     ]
     if any(status_of(i) in USABLE_STATUSES for i in same):
         return {"handle": handle, "change": "already_usable", "previous_status": None}
+    if problems := unread_identities(entity):
+        # written back from what was read, the file would lose the handle, and the doubt with it
+        raise AcquaintError(f"{entity.key}/{problems[0]}; fix it before adding to it")
     if same and not reactivate:
         entry = same[0]
         # Ends with --source so that pasting it without a source is a usage error, never a shell redirection.
@@ -561,6 +564,9 @@ def _relink(
             data, errors = load_yaml(text)
             if errors or in_yaml(data) == data:
                 continue
+            folder_of, _, name = path.rpartition("/")
+            if name == "identities.yaml" and unread_identities(Entity(store, folder_of)):
+                continue  # written back, it would lose what could not be read
             updated = (_TOMBSTONE_HEADER if path == TOMBSTONES else "") + dump_yaml(
                 in_yaml(data)
             )

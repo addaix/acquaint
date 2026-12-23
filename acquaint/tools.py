@@ -77,6 +77,7 @@ from acquaint.contributor import (
     read_level,
     set_level,
     unread_identities,
+    unseen_identities,
 )
 from acquaint.digests import digests as _digests
 from acquaint.digests import (
@@ -906,6 +907,7 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
             if key not in broken
             for problem in unread_identities(store[key])
         ),
+        *unseen_identities(store),
     ]
     if unread:
         why = (

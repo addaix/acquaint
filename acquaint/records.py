@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
@@ -47,6 +48,7 @@ __all__ = [
     "visible_lines",
     "items",
     "join_frontmatter",
+    "keys_written_twice",
     "load_yaml",
     "load_yaml_audited",
     "log_place",
@@ -236,6 +238,39 @@ def load_yaml_audited(text: str) -> tuple[Any, list[str], list[tuple[str, str]]]
     except yaml.YAMLError as error:
         return None, [f"YAML did not parse: {' '.join(str(error).split())}"], []
     return _plain(data), [], loader.key_problems
+
+
+def keys_written_twice(text: str, rows: str) -> list[str]:
+    """The keys written twice at the top of a YAML file of ``rows``, or twice in one row (plain parsing keeps the last, silently).
+
+    Deeper ones are left out, and so is a merge (``<<``) that a row overrides: that is what
+    it is for. The text must parse.
+
+    >>> keys_written_twice("rows:\\n- {a: 1, a: 2}\\n- {b: {c: 1, c: 2}}\\nrows: []\\n", "rows")
+    ['rows']
+    >>> keys_written_twice("x: &x {a: 1}\\nrows:\\n- {<<: *x, a: 2}\\n- {b: 1, b: 2}\\n", "rows")
+    ['b']
+    """
+    root = yaml.compose(normalize_newlines(text), Loader=_Loader)
+
+    def pairs(node: Any) -> list[tuple[str, Any]]:
+        if not isinstance(node, yaml.MappingNode):
+            return []
+        return [(k.value, v) for k, v in node.value if isinstance(k, yaml.ScalarNode)]
+
+    lists = [value for key, value in pairs(root) if key == rows] or [root]
+    mappings = [root] + [
+        row
+        for node in lists[-1:]
+        if isinstance(node, yaml.SequenceNode)
+        for row in node.value
+    ]
+    return [
+        key
+        for mapping in mappings
+        for key, times in Counter(key for key, _ in pairs(mapping)).items()
+        if times > 1
+    ]
 
 
 def load_yaml(text: str) -> tuple[Any, list[str]]:

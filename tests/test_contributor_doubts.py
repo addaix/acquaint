@@ -1,0 +1,213 @@
+"""When a contributor level is in doubt, and when it is not: what counts as a handle that cannot be read, and who may add to a file that holds one.
+
+Everybody here is invented.
+"""
+
+import pytest
+
+from acquaint import tools
+from acquaint.contributor import CONTRIBUTOR_FILE, handles_of, unread_identities, unseen_identities
+from acquaint.records import dump_yaml, load_yaml
+from acquaint.store import AcquaintError, Store
+
+BRAM = "people/bram-example/identities.yaml"
+ADA_LEVEL = f"people/ada-lovelace/{CONTRIBUTOR_FILE}"
+
+
+@pytest.fixture
+def data(tmp_path):
+    """Ada is trusted by one handle; Bram has a record and no handle."""
+    root = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=root)
+    tools.new("person", "Bram Example", data_dir=root)
+    record(root, "ada-lovelace", "github:octo-ada")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=root)
+    return root
+
+
+def record(data, who, handle, **how):
+    return tools.remember(who, handle, kind="identity", source="a page", data_dir=data, **how)
+
+
+def level(data, handle="github:octo-ada"):
+    return tools.trust(handle, data_dir=data)["level"]
+
+
+def files(data):
+    return Store(data).files
+
+
+def identity_errors(data, who="bram-example"):
+    found = tools.lint(who, data_dir=data)["errors"]
+    return {f["rule"] for f in found if f["file"] == "identities.yaml"}
+
+
+# ------------------------------------------------------------ what is a doubt
+
+
+ENTRY = "- platform: github\n  value: bram\n"
+HARMLESS = {
+    "nothing": "",
+    "no entry": "identities: []\n",
+    "a schema only": "schema: acquaint/identities/v1\n",
+    "a comment only": "# none yet\n",
+    "a number": "identities:\n- platform: telegram\n  value: 12345\n",
+    "a list of entries": ENTRY,
+    "a note twice": f"identities:\n{ENTRY}  note: a\n  note: b\n",
+    "a key twice deeper": f"identities:\n{ENTRY}  seen: {{value: 1, value: 2}}\n",
+    "a merge that is overridden": f"base: &b {{platform: github, value: x}}\nidentities:\n- <<: *b\n  value: bram\n",
+}
+DOUBTS = {
+    "a capital": f"Identities:\n{ENTRY}",
+    "a capital beside the right one": f"identities: []\nIdentities:\n{ENTRY}",
+    "another name": f"handles:\n{ENTRY}",
+    "a scalar under another name": "github: bram\n",
+    "Value": "identities:\n- platform: github\n  Value: octo-ada\n",
+    "no value": "identities:\n- platform: github\n",
+    "an empty value": "identities:\n- {platform: github, value: ' '}\n",
+    "no platform": "identities:\n- value: octo-ada\n",
+    "a list as the value": "identities:\n- {platform: github, value: [bram, octo-ada]}\n",
+    "a value read as false": "identities:\n- {platform: github, value: no}\n",
+    "Status": f"identities:\n{ENTRY}  Status: retracted\n",
+    "a status read as false": f"identities:\n{ENTRY}  status: off\n",
+    "a value twice": f"identities:\n{ENTRY}  value: octo-ada\n",
+    "the list twice": f"identities:\n- {{platform: github, value: octo-ada}}\nidentities:\n{ENTRY}",
+    "no list": "identities: github:bram\n",
+    "no entry in the list": "identities: [octo-ada]\n",
+    "no yaml": "identities: [\n",
+}
+
+
+@pytest.mark.parametrize("name", HARMLESS)
+def test_an_oddity_that_hides_no_handle_is_no_doubt(data, name):
+    files(data)[BRAM] = HARMLESS[name]
+    assert unread_identities(Store(data)["people/bram-example"]) == []
+    assert level(data) == "trusted"
+    assert "unread-identity" not in identity_errors(data)
+
+
+@pytest.mark.parametrize("name", DOUBTS)
+def test_what_may_hide_a_handle_is_a_doubt_for_everybody_and_lint_says_so(data, name):
+    files(data)[BRAM] = DOUBTS[name]
+    read = tools.trust("github:octo-ada", data_dir=data)
+    assert read["level"] == "unknown" and "people/bram-example/identities.yaml" in read["reason"]
+    assert identity_errors(data), "lint reports whatever trust counts"
+
+
+def test_lost_bytes_count_in_what_says_whose_handle_it_is(data):
+    path = Store(data).root / BRAM
+    good = b"identities:\n- platform: github\n  value: bram\n  note: seen\n  status: active\n"
+    for old, new, expected in (
+        (b"seen", b"se\xffn", "trusted"),
+        (b"identities:\n", b"# caf\xe9\nidentities:\n", "trusted"),
+        (b"bram", b"br\xffm", "unknown"),
+        (b"github", b"gith\xffb", "unknown"),
+        (b"active", b"acti\xffe", "unknown"),
+        (b"status", b"stat\xffs", "unknown"),
+        (b"identities", b"identit\xffes", "unknown"),
+    ):
+        path.write_bytes(good.replace(old, new, 1))
+        assert level(data) == expected, new
+        assert identity_errors(data), "every one of them is a lint error"
+
+
+def test_lint_says_a_key_nobody_reads_once(data):
+    files(data)[BRAM] = DOUBTS["a capital"]
+    found = [f for f in tools.lint("bram-example", data_dir=data)["errors"] if f["file"] == "identities.yaml"]
+    assert {f["rule"] for f in found} == {"unread-identity"}
+    files(data)[BRAM] = DOUBTS["no value"]
+    assert identity_errors(data) == {"identity-incomplete"}, "what has a rule already is not said again"
+
+
+# ------------------------------------------------- folders that are no record
+
+
+@pytest.mark.parametrize("folder", ["people/Bram Other", "people/bram_other", "people/no-entry-file"])
+def test_a_folder_that_is_no_record_may_have_the_handle(data, folder):
+    path = f"{folder}/identities.yaml"
+    if folder != "people/no-entry-file":
+        files(data)[f"{folder}/PROFILE.md"] = "---\nname: Bram Other\n---\n"
+    files(data)[path] = dump_yaml({"identities": [{"platform": "github", "value": "octo-ada"}]})
+    read = tools.trust("github:octo-ada", data_dir=data)
+    assert read["level"] == "unknown" and path in read["reason"]
+    assert any(f["file"].startswith(folder) for f in tools.lint(data_dir=data)["errors"])
+    files(data)[path] = "identities: []\n"
+    assert level(data) == "trusted", "a folder without a handle hides none"
+    files(data)[path] = "identities: [\n"
+    assert level(data) == "unknown"
+
+
+def test_the_same_in_memory():
+    store = Store(files={"people/Bram Other/identities.yaml": "identities: [{platform: github, value: x}]\n"})
+    assert len(unseen_identities(store)) == 1
+    store.files["notes/drafts/identities.yaml"] = "identities: [{platform: github, value: x}]\n"
+    assert len(unseen_identities(store)) == 1, "a folder of no kind holds no record"
+
+
+# ------------------------------------------------ who may write to such a file
+
+
+@pytest.mark.parametrize("name", ["a capital", "a value twice", "the list twice", "Value"])
+def test_nothing_is_added_to_a_file_that_is_read_wrong(data, name):
+    files(data)[BRAM] = DOUBTS[name]
+    log = [p for p in files(data) if p.startswith("people/bram-example/log/")]
+    with pytest.raises(AcquaintError, match="identities.yaml.*fix it before adding"):
+        record(data, "bram-example", "email:bram@example.org")
+    assert files(data)[BRAM] == DOUBTS[name] and level(data) == "unknown"
+    assert [p for p in files(data) if p.startswith("people/bram-example/log/")] == log
+
+
+def test_a_harmless_oddity_does_not_stop_it(data):
+    files(data)[BRAM] = HARMLESS["a note twice"]
+    record(data, "bram-example", "email:bram@example.org")
+    assert handles_of(Store(data)["people/bram-example"]) == ["github:bram", "email:bram@example.org"]
+
+
+def test_a_rename_leaves_a_file_that_is_read_wrong_alone(data):
+    tools.new("project", "Heron", data_dir=data)
+    linked = "  project: heron\n"
+    wrong, right = DOUBTS["a value twice"] + linked, HARMLESS["a list of entries"] + linked
+    files(data)[BRAM] = wrong
+    files(data)["people/ada-lovelace/identities.yaml"] = right
+    renamed = tools.rename("project:heron", "osprey", data_dir=data)
+    assert files(data)[BRAM] == wrong and level(data) == "unknown"
+    assert renamed["relinked"] == ["people/ada-lovelace/identities.yaml"]
+    assert "osprey" in files(data)["people/ada-lovelace/identities.yaml"]
+
+
+# ---------------------------------------------------- whose level, and which
+
+
+def test_a_stray_level_beside_a_project_does_not_stop_a_handle(data):
+    tools.new("project", "Heron", data_dir=data)
+    stray = f"projects/heron/{CONTRIBUTOR_FILE}"
+    files(data)[stray] = "<<<<<<< HEAD\n"
+    record(data, "project:heron", "github:heron-app")
+    assert files(data)[stray] == "<<<<<<< HEAD\n"
+    assert "contributor-level" in {f["rule"] for f in tools.lint("heron", data_dir=data)["errors"]}
+
+
+@pytest.mark.parametrize("text", ["trust: unknown\n", "trust: unknown\nsource: me\ncovers:\n", "trust: unknown\ncovers: []\n"])
+def test_unknown_written_by_hand_is_no_level_and_blocks_nothing(data, text):
+    files(data)[ADA_LEVEL] = text
+    read = tools.trust("github:octo-ada", data_dir=data)
+    assert read["level"] == "unknown" and read["reason"] == "the operator set no level" and not read["warnings"]
+    record(data, "ada-lovelace", "github:mallory")
+    assert files(data)[ADA_LEVEL] == text
+    rules = {f["rule"] for f in sum((tools.lint("ada-lovelace", data_dir=data)[k] for k in ("errors", "warnings")), [])}
+    assert not rules & {"contributor-level", "contributor-cover"}
+
+
+def test_unknown_written_by_hand_still_loses_a_handle_that_is_recorded_again(data):
+    """Turned back into a level by hand, it must not cover a login that has a new owner since."""
+    files(data)[ADA_LEVEL] = files(data)[ADA_LEVEL].replace("trusted", "unknown")
+    files(data)["people/ada-lovelace/identities.yaml"] = "identities: []\n"
+    record(data, "ada-lovelace", "github:octo-ada")
+    files(data)[ADA_LEVEL] = files(data)[ADA_LEVEL].replace("unknown", "trusted")
+    assert load_yaml(files(data)[ADA_LEVEL])[0]["trust"] == "trusted" and level(data) == "unknown"
+
+
+def test_raising_from_a_hand_written_unknown_lists_every_handle_as_new(data):
+    files(data)[ADA_LEVEL] = files(data)[ADA_LEVEL].replace("trusted", "unknown")
+    got = tools.trust_set("ada-lovelace", "known", data_dir=data)
+    assert got["previous"] == "unknown" and [n["handle"] for n in got["newly_covered"]] == ["github:octo-ada"]

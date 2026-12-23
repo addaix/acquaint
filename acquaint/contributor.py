@@ -35,8 +35,14 @@ from typing import Any
 
 from acquaint.asks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
-from acquaint.records import dump_yaml, load_yaml, load_yaml_audited, source_kind
-from acquaint.store import UNREADABLE, AcquaintError, Entity, Store
+from acquaint.records import (
+    dump_yaml,
+    keys_written_twice,
+    load_yaml,
+    load_yaml_audited,
+    source_kind,
+)
+from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store
 
 __all__ = [
     "CONTRIBUTOR_FILE",
@@ -47,6 +53,8 @@ __all__ = [
     "read_level",
     "set_level",
     "uncover",
+    "unread_identities",
+    "unseen_identities",
 ]
 
 CONTRIBUTOR_FILE = "contributor.yaml"
@@ -54,12 +62,14 @@ CONTRIBUTOR_FILE = "contributor.yaml"
 LEVELS = ("trusted", "known")
 #: The level of anyone else. Setting it takes the level away.
 UNKNOWN = "unknown"
+_PERSON = "person"
 _HEADER = "# Set by the operator with `acquaint trust-set`. It lowers no check.\n"
 
 
 def read_level(text: str) -> dict[str, Any]:
     """``{level, covers, recorded, problem}`` of a ``contributor.yaml``; :data:`UNKNOWN` with
-    the ``problem`` when it does not say a level the operator set."""
+    the ``problem`` when it does not say a level the operator set. ``trust: unknown`` is no
+    problem: it reads as no level, with the handles it may still list."""
 
     def unknown(problem: str | None) -> dict[str, Any]:
         return {"level": UNKNOWN, "covers": [], "recorded": None, "problem": problem}
@@ -74,9 +84,11 @@ def read_level(text: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         return unknown("it should be a mapping with 'trust', 'covers' and 'source'")
     level, covers = data.get("trust"), data.get("covers")
-    if level not in LEVELS:
+    if level == UNKNOWN and covers is None:
+        return unknown(None)  # written by hand: no level, and no handle to take off it
+    if level not in (*LEVELS, UNKNOWN):
         return unknown(f"trust is {level!r}; use one of {', '.join(LEVELS)}")
-    if source_kind(str(data.get("source") or "")) != "operator":
+    if level != UNKNOWN and source_kind(str(data.get("source") or "")) != "operator":
         return unknown(
             f"source is {data.get('source')!r}; only the operator sets a level"
         )
@@ -121,33 +133,93 @@ def evidence_of(entity: Entity, handle: str) -> str:
 
 
 _IDENTITIES = "identities.yaml"
+_ROWS = "identities"
+#: The keys of an entry that say whose handle it is; nothing else in it can hide one.
+_DECISIVE = ("platform", "value", "status")
+#: The one key a file without entries may have and still hold no handle.
+_SCHEMA = "schema"
 
-#: The keys that say whose handle one is: one that is there twice is read as its last.
-_DECISIVE = ("identities", "platform", "value", "status")
+
+def _misread(entry: Any) -> list[str]:
+    """Why an entry of ``identities.yaml`` may not say the handle that was written there.
+
+    >>> _misread({"platform": "github", "value": 7, "note": "a \ufffd"})
+    []
+    >>> _misread({"platform": "github", "Value": "octocat"})
+    ["'Value' is not a key that is read", "an entry has no 'value'"]
+    """
+    if not isinstance(entry, dict):
+        return ["an entry is not a mapping"]
+    found = _misspelt(entry, _DECISIVE)
+    platform, value, status = (entry.get(key) for key in _DECISIVE)
+    for key, given in (("platform", platform), ("value", value)):
+        if given is None or not str(given).strip():
+            found.append(f"an entry has no {key!r}")
+    # bool is an int: `value: no` is read as False
+    if any(isinstance(v, (bool, float, list, dict)) for v in (platform, value, status)):
+        found.append("the platform, value or status of an entry is not text; quote it")
+    elif any(UNREADABLE in str(v) for v in (platform, value, status)):
+        found.append("the platform, value or status of an entry is not valid UTF-8")
+    return found
+
+
+def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[str]:
+    """The keys nobody reads that stand for one of ``names``: another case, spaces, a byte that was lost."""
+    return [
+        f"{key!r} is not a key that is read"
+        for key in mapping
+        if key not in names and (key.strip().lower() in names or UNREADABLE in key)
+    ]
 
 
 def unread_identities(entity: Entity) -> list[str]:
-    """What of an entity's ``identities.yaml`` cannot be read: handles may be missing."""
-    text = entity.text(_IDENTITIES)
-    if not text.strip():
-        return []
+    """What of an entity's ``identities.yaml`` cannot be read: handles may be missing, or read wrong.
+
+    Only what says whose handle one is counts: a note that is damaged, or there twice,
+    hides nobody.
+    """
+    return [f"{_IDENTITIES}: {error}" for error in _unread(entity.text(_IDENTITIES))]
+
+
+def _unread(text: str) -> list[str]:
     data, errors, odd_keys = load_yaml_audited(text)
-    found = data.get("identities") if isinstance(data, dict) else data
-    if UNREADABLE in text:
-        errors = [*errors, "not valid UTF-8"]
-    elif not errors:
-        errors = [
-            f"it says {key!r} twice in one place"
-            for kind, key in odd_keys
-            if kind == "duplicate" and key in _DECISIVE
-        ]
-        if data and isinstance(data, dict) and "identities" not in data:
-            errors.append("it has no 'identities'")
-        elif found and not isinstance(found, list):
-            errors.append("'identities' should be a list")
-        elif found and not all(isinstance(item, dict) for item in found):
-            errors.append("an entry is not a mapping")
-    return [f"{_IDENTITIES}: {error}" for error in errors]
+    if errors or not data:
+        return errors
+    twice = keys_written_twice(text, _ROWS) if odd_keys else []
+    found = [
+        f"it says {key!r} twice in one place"
+        for key in twice
+        if key in (_ROWS, *_DECISIVE)
+    ]
+    entries = data
+    if isinstance(data, dict):
+        found += _misspelt(data, (_ROWS,))
+        if _ROWS not in data and set(data) - {_SCHEMA}:
+            found.append(f"it has no {_ROWS!r}")
+        entries = data.get(_ROWS) or []
+    if not isinstance(entries, list):
+        return [*found, f"{_ROWS!r} should be a list"]
+    found += [problem for entry in entries for problem in _misread(entry)]
+    return list(dict.fromkeys(found))
+
+
+def unseen_identities(store: Store) -> list[str]:
+    """What is wrong with each folder that has handles and is not a record the store lists: whoever it is about is an owner nobody sees."""
+
+    def may_have_handles(path: str) -> bool:
+        try:
+            text = store.files[path]
+        except (KeyError, OSError):  # a link to nothing
+            return True
+        data = load_yaml(text)[0]
+        entries = data.get(_ROWS) if isinstance(data, dict) else data
+        return bool(entries or _unread(text))
+
+    return [
+        f"{path}: its folder is not a record (its name is no id, or it has no {ENTRY_FILE})"
+        for path in store.unlisted(_IDENTITIES)
+        if may_have_handles(path)
+    ]
 
 
 def covered(found: dict[str, Any], platform: Any, value: Any) -> bool:
@@ -159,8 +231,9 @@ def uncover(entity: Entity, platform: Any, value: Any) -> None:
     """Take a handle off the list the person's level was set for, as it is recorded (again).
 
     It only ever lowers what a handle reads as, so whoever records a handle may do it. A
-    level that cannot be read is refused: mended later, it would cover the handle."""
-    if CONTRIBUTOR_FILE not in entity:
+    level that cannot be read is refused: mended later, it would cover the handle. Only a
+    person has a level: the file beside any other record is read by nobody."""
+    if entity.kind != _PERSON or CONTRIBUTOR_FILE not in entity:
         return
     with ledger_lock(entity, CONTRIBUTOR_FILE):
         text = entity.text(CONTRIBUTOR_FILE)
@@ -184,7 +257,7 @@ def set_level(
     """Write ``level`` for the person at ``key``, for the usable handles they have now;
     :data:`UNKNOWN` removes it. The operator's act: nothing calls this on its own."""
     entity = store[key]
-    if entity.kind != "person":
+    if entity.kind != _PERSON:
         raise AcquaintError(f"{entity.ref} is not a person; only a person has a level")
     if level not in (*LEVELS, UNKNOWN):
         raise AcquaintError(
@@ -224,6 +297,6 @@ def set_level(
         "newly_covered": [
             {"handle": handle, "evidence": evidence_of(entity, handle)}
             for handle in handles
-            if handle not in said["covers"]
+            if before == UNKNOWN or handle not in said["covers"]
         ],
     }

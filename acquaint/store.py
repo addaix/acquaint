@@ -641,6 +641,20 @@ class Store(MutableMapping):
                 found.add(path)
         return sorted(found)
 
+    def unlisted(self, name: str) -> list[str]:
+        """The files called ``name`` in folders beside the records that are no record themselves (see :meth:`orphans` and :meth:`misnamed`), as paths."""
+        paths = self._paths()
+        kinds = _kinds(paths)
+        return sorted(
+            path
+            for path in paths
+            if (parts := path.split("/"))[0] in kinds
+            and len(parts) == 3
+            and parts[2] == name
+            and not parts[1].startswith(".")
+            and "/".join(parts[:2]) not in self
+        )
+
     def _is_there(self, path: str) -> bool:
         """Whether a listed file can be reached: a link to nothing cannot."""
         return self.root is None or os.path.exists(self.root / path)
