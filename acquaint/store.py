@@ -593,6 +593,61 @@ class Store(MutableMapping):
         path = f"{key}/{name}"
         self.files[path] = (self.files[path] if path in self.files else "") + text
 
+    def orphans(self) -> list[str]:
+        """Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+        A folder counts as holding records when it is one of :data:`KIND_DIRS` or has at
+        least one record; hidden files and a README are not counted.
+        """
+        paths = self._paths()
+        entries = {p.rpartition("/")[0] for p in paths if p.count("/") == 2 and p.lower().endswith("/" + ENTRY_FILE.lower())}  # fmt: skip
+        kinds = set(KIND_DIRS.values()) | {e.split("/")[0] for e in entries}
+        found = set()
+        for path in paths:
+            parts = path.split("/")
+            if parts[0] not in kinds or any(part.startswith(".") for part in parts):
+                continue
+            if len(parts) > 2 and "/".join(parts[:2]) not in entries:
+                found.add("/".join(parts[:2]))
+            elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
+                found.add(path)
+        return sorted(found)
+
+    def _paths(self) -> list[str]:
+        """Every file under the store's top-level folders, as ``folder/…``, whatever its name; linked folders are listed one level deep."""
+        if self.root is None:
+            return [str(k) for k in list(self.files) if "/" in str(k)]
+        found = []
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            relative = Path(dirpath).relative_to(self.root)
+            depth = len(relative.parts)
+            if depth == 0:
+                dirnames[:] = [d for d in dirnames if not d.startswith((".", "_"))]
+                continue
+            linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+            found += [(relative / name).as_posix() for name in filenames]
+            found += [
+                (relative / d / name).as_posix()
+                for d in linked
+                for name in os.listdir(os.path.join(dirpath, d))
+            ]
+        return found
+
+    def snapshot(self) -> Store:
+        """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used.
+
+        It does not say what the store could not address: ask :meth:`misnamed` and
+        :meth:`orphans` of the store itself, after the copy is made.
+        """
+        if self.root is None:
+            return Store(files=dict(self.files), self_id=self.self_id)
+        texts = (".md", ".yaml", ".yml")
+        paths = [f"{key}/{name}" for key in self for name in self._entity_files(key) if name.endswith(texts)]  # fmt: skip
+        paths += [p for p in ("_defaults/rules.yaml",) if p in self.files]
+        return Store(
+            files={path: self.files[path] for path in paths}, self_id=self.self_id
+        )
+
     def misnamed(self) -> list[str]:
         """Entry files on disk the store cannot address: a folder or file name not in lowercase ``kind/id/PROFILE.md`` form, or a linked folder."""
         if self.root is None or not self.root.is_dir():

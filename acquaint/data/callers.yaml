@@ -22,6 +22,8 @@ limits:
   observation_chars: 500      # the longest text a caller may `remember`
   form_words: 8               # a longer value of a hidden record is a sentence, not a name
   substring_from: 5           # a name this long is found inside a longer word too
+  unreviewed_notes: 20        # what callers may leave on one record before the operator reviews it
+  notes_in_a_brief: 3         # how many of those the operator's brief quotes, in their own section
 
 # Words so common that a name made of one (Will, May, An, So) would hide every sentence.
 # Alone, such a name counts only when it is written with a capital. The rest of the name,
@@ -35,7 +37,7 @@ capital_only: >-
   which who whom why will with would yes yet you your
 
 # Words of a name that are not looked for on their own: they name nobody. The name they
-# belong to is.
+# belong to is. A name made only of these (Al Do, Van, San) counts, with a capital.
 not_alone: >-
   a al and bin bint da das de del della den der des di do dos du e el en et for ibn in la
   las le les los of on op san st ste sur ten ter the to van vom von y zu zum zur
@@ -44,6 +46,20 @@ not_alone: >-
   org organisation organization oy plc sa sarl sas spa srl
   app client community department foundation group initiative office people person program
   programme project service services studio system team
+# The words above that are first names too: as the first word of a person's name, with a capital.
+given_too: >-
+  al bin da das del den di do du el la le san ten van von
+
+# Words of a handle, an address or a page that say what it is, not whose.
+handle_words: >-
+  account admin announcements app blog bot chat channel co com contact dev developer eng
+  example general group hello help hq http https info io launch mail me net news official
+  online org page project random real release site support team the uk web www
+  consulting design digital house labs media software solutions space studio systems tech works
+# Words of a page's title that say what the page is.
+title_words: >-
+  about brief card conversation digest entry log notes page position positions profile
+  record source sources style summary views writing
 
 # Mailbox names and mail hosts that many people share: not a name on their own.
 shared_mailboxes: >-
@@ -51,22 +67,61 @@ shared_mailboxes: >-
   sales support team
 # Parts of a page address that say where it is, not whose it is.
 shared_page_words: >-
-  about blog channel channels company docs files github.com gitlab.com group home index.html
-  linkedin.com main meta notes pages people profile projects pub site slack.com team user
-  users web wiki www youtube.com
+  about app blog channel channels company docs example example.com example.net example.org
+  files github.com github.io gitlab.com gitlab.io google.com group home in index.html
+  linkedin.com main medium.com meta notes notion.site notion.so orgs pages people profile
+  posts projects pub shop site slack.com substack.com t.me team twitter.com user users wa.me
+  web wiki wordpress.com www x.com youtube.com
+# The second level of a country's domains: the name is before it (`quillfeather.co.uk`).
+second_levels: >-
+  ac co com edu gob gov ne net or org
 mail_hosts: >-
   aol.com fastmail.com gmail.com gmx.com gmx.de gmx.net googlemail.com hey.com hotmail.com
   icloud.com live.com mac.com mail.com me.com msn.com outlook.com pm.me proton.me
   protonmail.com yahoo.com zoho.com
 
-# Values of a hidden record that name nobody: these keys are not read for names.
+# Which fields of a hidden record hold a name. A field in none of these lists is taken for a
+# name, so forgetting one hides too much, never too little; the tests ask that every field the
+# package knows be in one.
+# Each word of the value is looked for:
+name_keys: >-
+  id name aka vocabulary nickname former_name display_name value handle address url website
+  repo meta_repo github_org ref thread archive do native_id covers
+# The value is the id of a record (or a list of them). One that names no record is a name:
+record_keys: >-
+  to from next readers recipients person people project org group affiliation sealed_from
+  disclosed
+# The value names nobody, or is prose (a sentence about somebody is not a name for them):
 generic_keys: >-
-  schema kind updated review_due label label_source sealed_from operator tier default_tier
-  clearance status timezone time_zone language languages pronouns relation role title
-  description platform source evidence note notes first_seen last_seen reactivated
-  previous_status previous_source previous_evidence
+  schema kind updated checked date review_due consolidated_through through content style
+  label label_source operator tier tiers default_tier clearance status state phase
+  timezone time_zone language languages pronouns ai_tolerance disclosure
+  relation role title description platform channel fallback purpose when tone
+  source evidence note notes set_by first_seen last_seen since until at recorded
+  reactivated previous_status previous_source previous_evidence change
+  valid_from valid_to review_by supersedes replaced_by pointer facts to_confirm
+  published_at type authority trust
+  asks said ask kind history anchor claims promises corrections respond_by complete_by basis
+  register proposed rests_on decision_records
+  assets blob alt usage variants record
+# Topics of `facts.yaml` that name nobody, and those of which only the whole value counts.
 generic_facts: >-
-  titles roles speakToAs timeZone timezone language languages preferredLanguages
+  titles roles speakToAs timeZone timezone language languages preferredLanguages birthday
+  anniversaries
+whole_facts: >-
+  addresses
+
+# The files of a record: which are read for its names, and why the others are not.
+record_files:
+  read: >-
+    PROFILE.md identities.yaml links.yaml rules.yaml facts.yaml asks.yaml said.yaml
+    contributor.yaml style.md views.md sources.md
+  not_read:
+    trust.yaml: "tiers and dates; its sources are prose"
+    assets/manifest.yaml: "alt texts and hashes, about the record itself"
+  # digests/*.md are read (the conversation and its title); log/ and research/ are prose
+  not_in_a_record: >-
+    POLICY.md _tombstones.yaml _defaults/rules.yaml
 
 # What a caller may see of an allowed record's frontmatter. A key not listed is not shown.
 shown_frontmatter: >-

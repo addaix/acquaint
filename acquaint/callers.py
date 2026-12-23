@@ -9,28 +9,38 @@ the shared data root, so a commit there cannot widen it), read at each call::
     [callers.outside-assistant]
     records = ["person:ada-lovelace", "project:loom"]
 
-**Refuse, never fall back.** An unknown caller, a missing, malformed or world-writable file,
-an empty list, an entry that is not an exact id, a record of the store that cannot be read:
-each refuses the call. Only :data:`CALLER_TOOLS` answer, with only the arguments listed
+**Refuse, never fall back.** An unknown caller, a missing or malformed file, one that
+somebody else owns or can write (or whose folder they can), an empty list, an entry that is
+not an exact id, a record of the store that cannot be read, that has no entry file, or whose
+name YAML does not read as text: each refuses the call. Only :data:`CALLER_TOOLS` answer, with only the arguments listed
 there; a tool added later refuses until it is listed.
 
-**How it is filtered.** The tools do not run on the store but on a :func:`caller_view` of it:
-a store in memory that holds the allowed records only, already cleaned. So a record off the
+**How it is filtered.** The store is copied into memory once, and that copy is what is
+checked and used. The tools run on a :func:`caller_view` of it: a store that holds the allowed
+records only, already cleaned. So a record off the
 list and one that does not exist are the same thing to every lookup, suggestion and error. A
 record on the list whose label is ``red`` (an unknown label reads as red) or that is
 ``sealed_from`` anyone is left out as well: those are the markers the operator has for "do
 not disclose", and the list does not override them.
 
 In an allowed record, an item goes, whole, when it names a record that is not allowed, in
-any of the ways :mod:`acquaint.redact` reads; when it refers to a record by id that is not
+any of the ways :mod:`acquaint.redact` reads (one word of a name is enough, wherever the name
+is kept: ``name_keys`` in ``callers.yaml``, and any field nobody listed); when it refers to a record by id that is not
 allowed or does not exist; when it holds an email address or an ``@handle`` that belongs to
-no allowed record; or when it carries a ``[label: …]`` other than ``clear``, or a seal. What
+no allowed record; or when it carries a label other than ``clear``, or a seal, as a tag or as
+a field of a page, a link, an identity, a rule or a log entry. What
 stood under it (nested bullets, a section, the list it introduced) goes with it. Facts are
 shown at ``clear`` only. Trust, contributor levels, asks, statements, digests, sources, paths
 and unknown frontmatter are never shown. The answer carries one number, ``not_shown``.
 
+**What a caller writes** is text of a program nobody checked. Patterns refuse the plain cases
+(:func:`doubtful_text`) and cannot close this. What does is where it goes: never read back to a
+caller, never among the operator's observations, but quoted in a section of its own of their
+brief, and only so many per record until the operator reviews them.
+
 **What it cannot catch**: a person who has no record, a nickname nobody recorded, a
-misspelling, a name spelled out in another alphabet, one of the commonest words used as a
+misspelling, a name spelled out in another alphabet, half of a name in a script without spaces
+(Chinese, Japanese), one of the commonest words used as a
 name without its capital (``will``), an indirect description ("the client from the north").
 Those need the operator: tag the line ``[label: red]``. In somebody's own record, their first
 name is theirs, even if a hidden record shares it. An allowed record's own name and id are always shown. And a
@@ -60,22 +70,25 @@ from datetime import date
 from typing import Any
 from urllib.parse import unquote
 
+from acquaint.asks import ASKS_FILE, SAID_FILE
 from acquaint.brief import BRIEF_SECTIONS, render_brief
+from acquaint.contributor import CONTRIBUTOR_FILE
+from acquaint.digests import DIGEST_DIR
 from acquaint.edit import append_observation
 from acquaint.facts import FACTS_FILE, OPEN_LABELS, SCHEMA as FACTS_SCHEMA, current_facts
-from acquaint.lint import policy_hits
+from acquaint.lint import names_not_text, policy_hits
 from acquaint.lookup import find_entity, normalise_handle
 from acquaint.records import (
+    CALLER_VIA,
     dump_yaml,
     fact_tags,
     format_log_entry,
+    from_caller,
     headings,
     item_blocks,
     join_frontmatter,
-    load_yaml_audited,
-    normalize_newlines,
+    read_in_full,
     parse_log,
-    split_frontmatter,
     visible_lines,
 )
 from acquaint.redact import Names, compact, policy_words, words
@@ -147,14 +160,13 @@ _CALLER_SECTIONS = tuple(
         "Withheld",
         "Already told",
         "Conversations on record",
+        "Notes from outside callers",
         "Lint",
         "Before sending",
     }
 )
 _CALLER_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _RECORD_REF = re.compile(r"([a-z][a-z-]*):([a-z0-9][a-z0-9-]*)")
-#: A caller's own observations carry this in their ``via`` field, and are never read back to one.
-_VIA = "caller:"
 
 
 class CallerError(AcquaintError):
@@ -201,11 +213,15 @@ def read_caller(name: str | None = None) -> Caller:
         raise CallerError("refused: this caller is not known")
     try:
         path = config_path().with_name(CALLERS_FILE)
-        if os.name == "posix" and path.stat().st_mode & 0o002:
-            raise CallerError(
-                "refused: anyone on this machine can write the callers file; the operator has to fix it"
-            )
-        listed = tomllib.loads(path.read_text(encoding="utf-8"))["callers"]
+        with open(path, "rb") as file:
+            if os.name == "posix":
+                # the file opened, the folder it is in, and the one it was found in
+                for found in (os.fstat(file.fileno()), path.resolve().parent.stat(), path.parent.stat()):  # fmt: skip
+                    if found.st_mode & 0o022 or found.st_uid != os.geteuid():
+                        raise CallerError(
+                            "refused: the callers file or its folder belongs to, or can be written by, somebody else; the operator has to fix it"
+                        )
+            listed = tomllib.loads(file.read().decode("utf-8"))["callers"]
     except CallerError:
         raise
     except Exception:  # noqa: BLE001 - whatever is wrong with the file, the answer is no
@@ -232,117 +248,252 @@ def read_caller(name: str | None = None) -> Caller:
 # ----------------------------------------------------------- what a record is known by
 
 
-def _leaves(value: Any, skip: Iterable[str] = ()) -> Iterator[str]:
-    """Every scalar in a parsed YAML value as text, less those under the ``skip`` keys."""
+def _leaves(value: Any) -> Iterator[str]:
+    """Every scalar in a parsed YAML value, as text."""
+    for _, leaf in _fields(value):
+        yield leaf
+
+
+def _fields(
+    value: Any, key: str = "", skip: Iterable[str] = ()
+) -> Iterator[tuple[str, str]]:
+    """``(key, text)`` for every scalar in a parsed YAML value, under the nearest key above it; nothing under the ``skip`` keys. A yes or no is not text."""
     if isinstance(value, Mapping):
-        for key, item in value.items():
-            if key not in skip:
-                yield from _leaves(item, skip)
+        for name, item in value.items():
+            if name not in skip:
+                yield from _fields(item, str(name), skip)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            yield from _leaves(item, skip)
+            yield from _fields(item, key, skip)
     elif value is not None and not isinstance(value, bool) and str(value).strip():
-        yield str(value)
+        yield key, str(value)
 
 
-def _checked(entity: Entity) -> None:
+#: Every YAML file of a record that is read here; the lists of ``Entity`` are among them.
+_YAML_FILES = (
+    "identities.yaml",
+    "links.yaml",
+    "rules.yaml",
+    FACTS_FILE,
+    ASKS_FILE,
+    SAID_FILE,
+    CONTRIBUTOR_FILE,
+)
+#: Facts that hold the person's own name (JSContact), as good as the one in the entry file.
+_NAME_FACTS = ("name", "nickNames", "nicknames", "alternateName", "alternateNames")
+
+
+class _Copied(Entity):
+    """A record of a copy of the store: nothing changes there, so each file is parsed once."""
+
+    def __init__(self, store: Store, key: str, names: list[str]):
+        super().__init__(store, key)
+        self._names = names
+        self._parsed: dict[str, Any] = {}
+
+    def _once(self, what: str, make: Callable[[], Any]) -> Any:
+        if what not in self._parsed:
+            self._parsed[what] = make()
+        return self._parsed[what]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._names)
+
+    def _profile(self) -> tuple[dict, str, list[str]]:
+        return self._once(ENTRY_FILE, super()._profile)
+
+    def _yaml_list(self, filename: str, key: str) -> tuple[list[dict], list[str]]:
+        return self._once(f"{filename} {key}", lambda: Entity._yaml_list(self, filename, key))  # fmt: skip
+
+    def yaml(self, name: str) -> Any:
+        """A YAML file, parsed; raises when it cannot be read in full."""
+        return self._once(f"yaml {name}", lambda: self._in_full(name))[0]
+
+    def page(self, name: str) -> tuple[dict, str]:
+        """``(frontmatter, body)`` of a Markdown file; raises when it cannot be read in full."""
+        return self._once(f"page {name}", lambda: self._in_full(name))
+
+    def _in_full(self, name: str) -> tuple[Any, str]:
+        data, body, problems = read_in_full(name, self.text(name))
+        if problems:
+            raise CallerError(_BROKEN_STORE)
+        return data, body
+
+
+def _copy(store: Store) -> dict[str, _Copied]:
+    """Every record, from one reading of the store; refused when a record is there that the store cannot see."""
+    copied = store.snapshot()
+    if store.misnamed() or store.orphans():
+        raise CallerError(_BROKEN_STORE)
+    files: dict[str, list[str]] = {}
+    for path in sorted(copied.files):
+        kind, slug, name = [*path.split("/", 2), "", ""][:3]
+        if name and not any(part.startswith(".") for part in name.split("/")):
+            files.setdefault(f"{kind}/{slug}", []).append(name)
+    return {key: _Copied(copied, key, files[key]) for key in copied}
+
+
+def _checked(entity: _Copied) -> None:
     """Raise when anything that can name this record cannot be read in full: a name missed is a name shown."""
-    profile = normalize_newlines(entity.text(ENTRY_FILE))
-    parsed = split_frontmatter(profile)
-    header = profile.split("\n---", 1)[0].removeprefix("---")
-    texts = [profile, header if not parsed[2] else ""]
-    problems = list(entity.errors)
-    for name in ("identities.yaml", "rules.yaml", "links.yaml", FACTS_FILE):
-        if name in entity:
-            texts.append(entity[name])
-    for text in texts[1:]:
-        _, errors, odd_keys = load_yaml_audited(text)
-        problems += errors + [kind for kind, _ in odd_keys if kind == "duplicate"]
-    if FACTS_FILE in entity:
-        listed = _yaml(entity, FACTS_FILE)
-        if not isinstance(listed, Mapping) or not isinstance(
-            listed.get("facts"), Mapping
-        ):
-            problems.append(FACTS_FILE)
-    if problems or any(UNREADABLE in text for text in texts):
+    if entity.errors:
+        raise CallerError(_BROKEN_STORE)
+    entity.page(ENTRY_FILE)
+    for name in _YAML_FILES:
+        entity.yaml(name)
+    facts = entity.yaml(FACTS_FILE)
+    if FACTS_FILE in entity and not (
+        isinstance(facts, Mapping) and isinstance(facts.get("facts"), Mapping)
+    ):
+        raise CallerError(_BROKEN_STORE)
+    if names_not_text(entity) or not all(
+        isinstance(name, str)
+        for name in _as_list(entity.meta.get("aka"))
+        if name is not None
+    ):
         raise CallerError(_BROKEN_STORE)
 
 
-def _yaml(entity: Entity, name: str) -> Any:
-    return load_yaml_audited(entity.text(name))[0]
+def _as_list(value: Any) -> list:
+    return value if isinstance(value, list) else [value]
 
 
 @dataclass
 class _KnownBy:
-    """What names a record: ``names`` (their words count alone too), ``whole`` forms, and email ``domains``."""
+    """What names a record, in the terms of :class:`acquaint.redact.Names`; its email and web ``domains``; and the ids it gives (``refs``)."""
 
     names: list[str] = field(default_factory=list)
+    given: list[str] = field(default_factory=list)
     whole: list[str] = field(default_factory=list)
+    loose: list[str] = field(default_factory=list)
     domains: set[str] = field(default_factory=set)
+    refs: list[str] = field(default_factory=list)
 
-    def add_handle(self, value: str) -> None:
-        """An address, a handle, a phone number or a page, with the parts of it that identify. A date or a small number names nobody."""
-        if _ISO_TIME.fullmatch(value.strip()) or re.fullmatch(r"[\d.,\s]{1,6}", value):
+    def add(self, value: str, *, words_count: bool = True) -> None:
+        """An address, a handle, a page or a name, with the parts of it that identify. A date or a small number names nobody."""
+        value = value.strip()
+        if _ISO_TIME.fullmatch(value) or re.fullmatch(r"[\d.,\s]{1,6}", value):
             return
         self.whole.append(value)
-        local, at, domain = value.strip().partition("@")
-        if at and local and "/" not in value:
-            if local.lower() not in policy_words("shared_mailboxes") and len(local) > 2:
-                self.whole.append(local.split("+", 1)[0])
-            self.domains.add(domain.lower())
+        value = re.sub(r"^[a-z][\w+-]*:(?!//)(?=\S)", "", value, flags=re.IGNORECASE)
         digits = re.sub(r"\D", "", value)
         if len(digits) >= 7 and not re.search(r"[^\W\d_]{2}", value):
             self.whole.append(digits[-8:])  # with or without the country code
-        if "/" in value:
-            bare = re.sub(r"^[a-z]+://(www\.)?", "", value.strip(), flags=re.IGNORECASE)
+            return
+        shared = policy_words("shared_page_words")
+        local, at, domain = value.partition("@")
+        if at and local and "/" not in value and " " not in domain:
+            local = local.split("+", 1)[0]
+            parts = [] if local.lower() in policy_words("shared_mailboxes") else [local]
+            self.domains.add(domain.lower())
+        elif "/" in value and " " not in value:
+            bare = re.sub(
+                r"^[a-z]+://", "", re.split(r"[?#]", value)[0], flags=re.IGNORECASE
+            )
             parts = [p.lstrip("@~") for p in bare.split("/")]
-            if "://" in value and parts[0].lower() not in policy_words(
-                "shared_page_words"
-            ):
-                self.domains.add(parts[0].lower())
-            parts = parts["://" in value :]
-            shared = policy_words("shared_page_words")
-            self.whole += [bare, *(p for p in parts if len(p) > 2 and p.lower() not in shared)]  # fmt: skip
+            if "://" in value or re.search(r"\.[a-z]{2,}$", parts[0].lower()):
+                self.domains.add(parts.pop(0).lower().partition(":")[0])
+            parts = [p for p in parts if p.lower() not in shared]
+        else:
+            parts = [value]
+        self.whole += [p for p in parts if len(p) > 2]
+        if words_count:
+            self.loose += parts
+
+    def add_fields(self, value: Any) -> None:
+        """Every field of some parsed YAML, by what ``callers.yaml`` says of its key: a name, the id of a record, or nothing. A key it does not know holds a name."""
+        longest = data_yaml("callers.yaml")["limits"]["form_words"]
+        for key, leaf in _fields(value, skip=policy_words("generic_keys") | {"id"}):
+            if key in policy_words("record_keys"):
+                self.refs.append(leaf)
+            elif len(words(leaf)) <= longest or key in ("vocabulary", "aka"):
+                self.add(leaf)
+            else:  # a sentence: what is written with a capital in it
+                self.loose += _CAPITALISED.findall(leaf)
+            if key[:1].isupper():  # `known_as: {Quillfeather: at work}`
+                self.add(key)
+
+    def add_title(self, title: str) -> None:
+        """The heading of a page, less the words that say what the page is (``Writing card of …``)."""
+        for piece in re.split(r"\s[·|:—–-]\s|:\s", title):
+            kept = [w for w in piece.split() if not policy_words("title_words") & set(words(w))]  # fmt: skip
+            if kept:
+                self.add(" ".join(kept))
 
 
-def _listed_facts(entity: Entity) -> Mapping[str, Any]:
+def _domain_forms(domain: str) -> tuple[list[str], list[str]]:
+    """``(whole, loose)`` forms of a domain: itself and the label that names its owner, or, under a host many people share, what stands before it.
+
+    >>> _domain_forms("www.quillfeather.co.uk"), _domain_forms("zoe.substack.com"), _domain_forms("gmail.com")
+    ((['www.quillfeather.co.uk', 'quillfeather.co.uk'], ['quillfeather']), (['zoe.substack.com'], ['zoe']), ([], []))
+    """
+    labels = domain.strip(".").split(".")
+    hosts = policy_words("mail_hosts") | policy_words("shared_page_words")
+    for i in range(len(labels) - 1):
+        if ".".join(labels[i:]) in hosts:
+            return ([domain] if i else []), labels[:i]
+    end = 2 if len(labels) > 2 and labels[-2] in policy_words("second_levels") else 1
+    named = [label for label in labels[:-end] if label not in hosts]
+    return list(dict.fromkeys([domain, ".".join(labels[-end - 1 :])])), named
+
+
+def _listed_facts(entity: _Copied) -> Mapping[str, Any]:
     """Every fact as written, usable or not (:func:`_checked` made sure the file is a list of facts)."""
-    return _yaml(entity, FACTS_FILE)["facts"] if FACTS_FILE in entity else {}
+    return entity.yaml(FACTS_FILE)["facts"] if FACTS_FILE in entity else {}
 
 
 def _fact_values(fact: Any) -> Iterator[str]:
     return _leaves(fact.get("value") if isinstance(fact, Mapping) else fact)
 
 
-def _known_by(entity: Entity) -> _KnownBy:
-    """Everything recorded that names an entity, from every file that can hold such a thing."""
-    longest = data_yaml("callers.yaml")["limits"]["form_words"]
-    generic = policy_words("generic_keys")
+def _known_by(entity: _Copied) -> _KnownBy:
+    """Everything recorded that names an entity, from every file that can hold such a thing (``record_files`` in ``callers.yaml``)."""
     found = _KnownBy()
-    meta = entity.meta
-    # `john-smith--example-org`: the qualifier is another record's name, not a part of this one
-    found.names = [entity.slug.split("--")[0], entity.name, *entity.aka]
-    titles = [title for _, level, title in headings(entity.body) if level == 1]
-    found.whole = [entity.slug, *found.names, *titles, *_leaves(meta.get("vocabulary"))]
-    for value in _leaves(meta, generic | {"id", "name", "aka", "vocabulary"}):
-        if len(words(value)) <= longest:
-            found.add_handle(value)
-    for value in _leaves(_yaml(entity, "identities.yaml"), generic):
-        found.add_handle(value)
+    slug, _, qualifier = entity.slug.partition("--")
+    found.names = [slug, entity.name, *entity.aka]
+    if entity.kind == "person":
+        found.given = [entity.name, *entity.aka]
+    # `john-smith--example-org`: the qualifier is most often another record's name
+    found.whole = [entity.slug, *found.names, *([qualifier] if qualifier else [])]
+    found.loose = [qualifier]
+    found.add_fields(
+        {k: v for k, v in entity.meta.items() if k not in ("id", "name", "aka")}
+    )
+    for name in ("identities.yaml", "links.yaml", CONTRIBUTOR_FILE):
+        found.add_fields(entity.yaml(name))
+    for name in (ASKS_FILE, SAID_FILE):
+        rows = entity.yaml(name)
+        found.add_fields(list(rows.values()) if isinstance(rows, Mapping) else rows)
+    for name in entity:
+        if name in (ENTRY_FILE, "style.md", "views.md", "sources.md") or name.startswith(
+            f"{DIGEST_DIR}/"
+        ):
+            meta, body = entity.page(name)
+            if name != ENTRY_FILE:
+                found.add_fields({k: v for k, v in meta.items() if k != "id"})
+            titles = [title for _, level, title in headings(body) if level == 1]
+            for title in [*titles, *_UNDERLINED_TITLE.findall(body)]:
+                found.add_title(title)
+    for url in _URL.findall(entity.text("sources.md")):  # where their writing lives
+        found.add(url)
+    longest = data_yaml("callers.yaml")["limits"]["form_words"]
     for name, fact in _listed_facts(entity).items():
         topic = str(name).split(".")[0]
         if topic in policy_words("generic_facts"):
             continue
         for value in _fact_values(fact):
-            if topic in ("name", "nickNames", "nicknames"):
+            if topic in _NAME_FACTS:
                 found.names.append(value)
+                found.given.append(value)
             if len(words(value)) <= longest:
-                found.add_handle(value)
-    for rule in entity.rules:  # a conversation's name often is the project's
-        for value in _leaves(rule.get("do")):
+                found.add(value, words_count=topic not in policy_words("whole_facts"))
+    for rule in entity.rules:
+        when = rule.get("when")
+        found.refs += [v for k, v in _fields(when) if k in policy_words("record_keys")]
+        for value in _leaves(
+            rule.get("do")
+        ):  # a conversation's name often is the project's
             if re.search(r"[:@#]", value) and len(words(value)) <= longest:
-                page = "://" in value
-                found.add_handle(value if page else value.partition(":")[2] or value)
+                found.add(value)
     return found
 
 
@@ -355,6 +506,29 @@ _SOURCE_KIND = re.compile(r"(\[\s*source:\s*|^\s*)(self|operator)\b", re.IGNOREC
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s")
 _LOG_FILE = re.compile(r"log/\d{4}-\d{2}\.md")
 _TAG = re.compile(r"\[[^\]]*\]")
+_CAPITALISED = re.compile(r"\b[^\W\d_a-z][\w'’-]+")
+_UNDERLINED_TITLE = re.compile(r"^ {0,3}(\S.*)\n {0,3}=+[ \t]*$", re.MULTILINE)
+_URL = re.compile(r"\bhttps?://[^\s<>()\[\]\"'|]+", re.IGNORECASE)
+#: A label or a seal written as a field in a text, not as a tag: ``- label: red``.
+_LABEL_LINE = re.compile(
+    r"(?:^|\n)\s*(?:[-*+]\s+)?(?:label|sealed[\s_-]*from)\s*[:=](?!\s*clear\s*(?:\n|$))",
+    re.IGNORECASE,
+)
+
+
+def _withheld(row: Any) -> bool:
+    """Whether a parsed row, entry or header carries, at any depth, a label other than ``clear``, or a seal: there it is no tag, and it means the same."""
+    if isinstance(row, Mapping):
+        for key, value in row.items():
+            name = re.sub(r"[\s-]+", "_", str(key).strip().lower())
+            if name == "label" and str(value).strip().lower() not in OPEN_LABELS:
+                return True
+            if name == "sealed_from" and value not in (None, "", [], {}):
+                return True
+        return any(map(_withheld, row.values()))
+    return isinstance(row, (list, tuple)) and any(map(_withheld, row))
+
+
 _UNDERLINE = re.compile(r"^ {0,3}(=+|-+)\s*$")
 
 
@@ -391,6 +565,7 @@ class _Filter:
         tags = fact_tags(text)
         if (
             tags["problems"]
+            or _LABEL_LINE.search(text)
             or tags["sealed_from"]
             or tags["label"] not in (None, *OPEN_LABELS)
         ):
@@ -415,6 +590,8 @@ class _Filter:
 
     def shows_all(self, value: Any) -> bool:
         """:meth:`shows`, for every key and value of a parsed YAML value."""
+        if _withheld(value):
+            return False
         if isinstance(value, Mapping):
             return all(
                 self.shows(k) and self._refers_to_allowed(k, v) and self.shows_all(v)
@@ -543,39 +720,39 @@ def caller_view(
 ) -> View:
     """The store as seen by someone who may see only ``records`` (exact references): a new store in memory, never written back."""
     today = today or date.today().isoformat()
-    if store.misnamed():
-        raise CallerError(_BROKEN_STORE)
-    everyone = {key: store[key] for key in store}
+    everyone = _copy(store)
     for entity in everyone.values():
         _checked(entity)
     records = frozenset(records)
     allowed = {k: e for k, e in everyone.items() if e.ref in records and not _marked(e)}
-    hidden = {k: e for k, e in everyone.items() if k not in allowed}
+    ids = _ids(everyone.values())
 
-    names, whole, domains = [], [], set()
-    for entity in hidden.values():
-        known = _known_by(entity)
-        names += known.names
-        whole += known.whole
-        domains |= known.domains
-    # a link to a record nobody made still names something
-    for entity in everyone.values():
-        for link in entity.links:
-            target = str(link.get("to") or "")
-            if not _finds(store, target):
-                whole.append(re.split(r"[:/]", target)[-1])
+    known = _KnownBy()
+    for key, entity in everyone.items():
+        about = _known_by(entity)
+        # an id nobody made a record for still names somebody
+        for ref in about.refs:
+            if ref.strip().lower().lstrip("@") not in ids:
+                known.add(re.split(r"[:/]", ref.strip())[-1])
+        if key not in allowed:
+            for name in ("names", "given", "whole", "loose"):
+                getattr(known, name).extend(getattr(about, name))
+            known.domains |= about.domains
     theirs = [e.name for e in allowed.values()]
     # an allowed record named in a hidden one (its owner, say) is still allowed
     public = Names([*theirs, *(e.slug for e in allowed.values())], exact=True)
-    called = Names(names, exact=True)
-    whole = [w for w in whole if w not in public or w in called]
+    called = Names(known.names, exact=True)
+    whole = [w for w in known.whole if w not in public or w in called]
+    spared = public.forms - called.forms
     refs = frozenset(
         form
         for e in allowed.values()
         for form in (e.ref, e.key, f"{e.kind_dir}:{e.slug}")
     )
 
-    hidden_names = Names(whole, names)
+    hidden_names = Names(
+        whole, known.names, given=known.given, loose=known.loose, but=spared
+    )
 
     def builder(*hidden: Names) -> _Builder:
         return _Builder(
@@ -583,6 +760,7 @@ def caller_view(
             others=[n for n in theirs if len(words(n)) > 1 and n not in called],
             records=refs,
             kinds={e.kind for e in everyone.values()},
+            ids=ids,
             today=today,
         )
 
@@ -591,7 +769,15 @@ def caller_view(
 
     # a mail domain names its owner, unless an allowed record has an address there as well
     shared = {a.partition("@")[2] for a in addresses(builder(hidden_names))}
-    built = builder(hidden_names, Names(domains - shared - policy_words("mail_hosts")))
+    forms = [_domain_forms(domain) for domain in known.domains - shared]
+    built = builder(
+        hidden_names,
+        Names(
+            [w for whole, _ in forms for w in whole],
+            loose=[label for _, labels in forms for label in labels],
+            but=spared,
+        ),
+    )
     shown_addresses = addresses(built)
     files: dict[str, str] = {}
     for key, entity in allowed.items():
@@ -599,11 +785,15 @@ def caller_view(
     return View(Store(files=files, self_id=store.self_id), built.not_shown)
 
 
-def _finds(store: Store, ref: str) -> str | None:
-    try:
-        return store.find(ref)
-    except (KeyError, AcquaintError):
-        return None
+def _ids(entities: Iterable[Entity]) -> dict[str, str | None]:
+    """Every way to write the id of a record, and the record's reference; ``None`` for one that says no record."""
+    found: dict[str, str | None] = dict.fromkeys(("me", "self", "operator", "*", ""))
+    for entity in entities:
+        forms = (entity.ref, entity.key, f"{entity.kind_dir}:{entity.slug}")
+        found |= dict.fromkeys(forms, entity.ref)
+        # a bare id that two records have does not say which
+        found[entity.slug] = None if entity.slug in found else entity.ref
+    return found
 
 
 class _Builder:
@@ -616,12 +806,13 @@ class _Builder:
         others: list[str],
         records: frozenset[str],
         kinds: Iterable[str],
+        ids: Mapping[str, str | None],
         today: str,
     ):
         self.not_shown: Counter = Counter()
         self._others = others
         self._records, self._kinds, self._today = records, kinds, today
-        self._hidden = hidden
+        self._hidden, self._ids = hidden, ids
         self._own: dict[str, tuple[list[str], list[dict]]] = {}
 
     def _filter(
@@ -639,7 +830,7 @@ class _Builder:
     def own_addresses(self, key: str, entity: Entity) -> set[str]:
         """Settle which names, aliases and identities of the record are shown, and return its addresses as compared."""
         name = [entity.name, entity.slug, *entity.name.split()]
-        withheld = self._facts(entity)[1]
+        withheld = self._facts(entity)[1] + self._held_identities(entity)
         judge = self._filter(name, (), withheld)
         aka = [a for a in entity.aka if judge.shows(a)]
         self.not_shown[key] += len(entity.aka) - len(aka)
@@ -651,7 +842,11 @@ class _Builder:
                 "email" if "@" in value.strip("@") else None, value
             )
             judge = self._filter([*name, *aka], {address}, withheld)
-            if value and all(judge.shows(v) for v in row.values() if v is not None):
+            if (
+                value
+                and not _withheld(identity)
+                and all(judge.shows(v) for v in row.values() if v is not None)
+            ):
                 shown.append({k: v for k, v in row.items() if v is not None})
                 addresses.add(address)
             else:
@@ -664,7 +859,7 @@ class _Builder:
         own, identities = self._own[key]
         facts, withheld, kept_back = self._facts(entity)
         # an amber number written out in a sentence is still amber
-        judge = self._filter(own, addresses, withheld)
+        judge = self._filter(own, addresses, withheld + self._held_identities(entity))
         shown = [f for f in facts.items() if judge.shows(f[0]) and self._fact_shows(judge, f[1])]  # fmt: skip
         self.not_shown[key] += kept_back + len(facts) - len(shown)
 
@@ -679,13 +874,16 @@ class _Builder:
                 files[name] = dump_yaml({top: rows})
         if shown:
             files[FACTS_FILE] = dump_yaml({"schema": FACTS_SCHEMA, "facts": dict(shown)})
-        if "style.md" in entity:
-            meta, body, _ = split_frontmatter(entity["style.md"])
+        for name in ("style.md", "views.md"):
+            if name not in entity:
+                continue
+            meta, body = entity.page(name)
+            if _withheld(meta):  # a label on the page is about all of it
+                self.not_shown[key] += 1
+                continue
             meta = {k: v for k, v in meta.items() if k in ("ai_tolerance", "disclosure") and judge.shows_all(v)}  # fmt: skip
-            files["style.md"] = join_frontmatter(meta, self._markdown(key, judge, body))
-        if "views.md" in entity:
-            body = split_frontmatter(entity["views.md"])[1]
-            files["views.md"] = self._markdown(key, judge, body)
+            text = self._markdown(key, judge, body)
+            files[name] = join_frontmatter(meta, text) if name == "style.md" else text
         for name in entity:
             if _LOG_FILE.fullmatch(name):
                 if log := self._log(key, entity[name], judge):
@@ -714,10 +912,10 @@ class _Builder:
     def _links(self, key: str, entity: Entity, judge: _Filter) -> list[dict]:
         rows = []
         for link in entity.links:
-            target = _finds(entity.store, str(link.get("to") or ""))
+            target = self._ids.get(str(link.get("to") or "").strip().lower())
             row = {k: link[k] for k in ("relation", "role", "since", "until") if link.get(k)}  # fmt: skip
-            if target and entity.store[target].ref in self._records and judge.shows_all(row):  # fmt: skip
-                rows.append({"to": entity.store[target].ref, **row})
+            if target in self._records and not _withheld(link) and judge.shows_all(row):
+                rows.append({"to": target, **row})
             else:
                 self.not_shown[key] += 1
         return rows
@@ -745,8 +943,16 @@ class _Builder:
         for fact in others:
             for value in _fact_values(fact):
                 if len(compact(value)) > 3:
-                    values.add_handle(value)
+                    values.add(value, words_count=False)
         return clear, values.whole, len(others)
+
+    @staticmethod
+    def _held_identities(entity: Entity) -> list[str]:
+        """The identities with a label or a seal, as they may be written: held back in a sentence too."""
+        values = _KnownBy()
+        for identity in filter(_withheld, entity.identities):
+            values.add(str(identity.get("value") or ""), words_count=False)
+        return values.whole
 
     @staticmethod
     def _fact_shows(judge: _Filter, fact: dict) -> bool:
@@ -762,9 +968,11 @@ class _Builder:
         """The observations that may be shown. What a caller wrote is never read back to one, nor counted: whether it went missing would tell which names are on record."""
         kept = []
         for entry in parse_log(text):
-            if str(entry.get("via", "")).startswith(_VIA):
+            if from_caller(entry) is not None:
                 continue
-            if all(judge.shows(value) for value in entry.values()):
+            if not _withheld(entry) and all(
+                judge.shows(value) for value in entry.values()
+            ):
                 said = {k: entry.get(k) for k in ("text", "source")}
                 kept.append(
                     format_log_entry(
@@ -784,13 +992,17 @@ class _Builder:
 
 _ISO_TIME = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[t ]\d{1,2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}:\d{2}\b")  # fmt: skip
 _DOUBTFUL = (
-    ("an address or a handle", r"@|\[at\]|\(at\)|\bat\b.{1,60}\bdot\b"),
+    (
+        "an address or a handle",
+        r"@|[(\[{]\s*(?:at|dot)\s*[)\]}]|\bat\b.{1,60}\bdot\b"
+        r"|[(\[{]\s*a\s*[)\]}].{1,60}[(\[{]\s*d\s*[)\]}]",
+    ),
     (
         "a link",
         r"://|\b\d{1,3}(?:\.\d{1,3}){3}\b|\bwww\.|\b(?:mailto|tel|sms|https?|ftp|file|data|javascript):",
     ),
     ("a link, a file name or a handle", r"\b[\w-]+\.[a-z]{2,}\b|\b[a-z][\w-]*:[^\s]"),
-    ("a phone number", r"\+?\d(?:[\s().\-/]*\d){6,}"),
+    ("a phone number", r"\d(?:[\W_]{0,3}\d){6,}"),
     (
         "payment details",
         r"\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,}|\b(?:iban|swift|bic|sort code|cvv|cvc|paypal|venmo|"
@@ -803,15 +1015,27 @@ _DOUBTFUL = (
         r"\b\d{1,5}[a-z]?,?\s+(?:\w+\s+){0,3}(?:street|st|road|rd|avenue|ave|lane|drive|boulevard|blvd|square|court)\b"
         r"|\b(?:rue|via|calle|avenue|boulevard)\s+(?:\w+\s+){0,4}\d{1,5}\b|\b\w+(?:strasse|straße|platz)\s+\d{1,4}\b",
     ),
+    (
+        "an account on a service",
+        r"\b(?:user\s?name|handle|nick\s?name|screen name)\b|\b(?:is|as|am|under|add|find|dm|message|ping|called|named)\s+\S+\s+"
+        r"(?:on|at|via|in)\s+(?:telegram|whatsapp|signal|discord|slack|skype|wechat|instagram|facebook|messenger|"
+        r"twitter|x|bluesky|mastodon|linkedin|github|tiktok|snapchat|viber|line|matrix|threema|reddit)\b",
+    ),
     ("markup or a tag", r"[\[\]<>{}`]"),
 )
 
 
 def doubtful_text(text: str) -> str | None:
-    """What in ``text`` an outside caller may not have recorded, or ``None``: patterns tuned to refuse when in doubt."""
+    """What in ``text`` an outside caller may not have recorded, or ``None``: patterns tuned to refuse when in doubt.
+
+    They stop the plain cases only. What holds for the rest is that a caller's note is kept
+    apart, quoted and marked unverified wherever the operator's agents read it.
+    """
     if any(unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Zl", "Zp") for c in text):
         return "a control or invisible character"
     for reading in (text, html.unescape(unquote(text))):
+        if UNREADABLE in reading:
+            return "a character that stands for unreadable bytes"
         plain = _ISO_TIME.sub(" ", unicodedata.normalize("NFKC", reading).casefold())
         for what, pattern in _DOUBTFUL:
             if re.search(pattern, plain):
@@ -873,7 +1097,7 @@ def _brief(tool: Callable, view: View, caller: Caller, given: dict) -> dict:
     brief["sections"] = [s for s in wanted if s in _CALLER_SECTIONS]
     brief["lint"] = {"errors": 0, "warnings": 0}
     brief["text"] = render_brief(entity, brief).rstrip("\n") + _note(left_out)
-    for hidden in ("lint", "digests", "warnings"):
+    for hidden in ("lint", "digests", "warnings", "caller_notes"):
         brief.pop(hidden, None)
     return {**brief, "not_shown": left_out}
 
@@ -882,6 +1106,22 @@ def _note(count: int) -> str:
     if not count:
         return "\n"
     return f"\n\n({count} item{'s' if count > 1 else ''} on record not shown to this caller; what looks missing above may be among them.)\n"
+
+
+def _unreviewed(entity: Entity) -> int:
+    """How many notes callers left since the operator last went through the log (``consolidated_through: log/2026-09.md#e07`` in the entry file)."""
+
+    def place(log: str, entry: str) -> tuple[str, int]:
+        return log, int(re.sub(r"\D", "", entry) or 0)
+
+    log, _, entry = str(entity.meta.get("consolidated_through") or "").partition("#")
+    seen = place(log.strip(), entry)
+    return sum(
+        from_caller(e) is not None and place(name, e["id"]) > seen
+        for name in entity
+        if _LOG_FILE.fullmatch(name)
+        for e in parse_log(entity[name])
+    )
 
 
 def _remember(tool: Callable, view: View, caller: Caller, given: dict) -> dict:
@@ -894,13 +1134,18 @@ def _remember(tool: Callable, view: View, caller: Caller, given: dict) -> dict:
         raise CallerError(f"refused: an observation has at most {longest} characters")
     if problem := doubtful_text(text):
         raise CallerError(f"refused: the text has {problem}; nothing was recorded")
+    store = Store()
+    if _unreviewed(store[entity.key]) >= data_yaml("callers.yaml")["limits"]["unreviewed_notes"]:  # fmt: skip
+        raise CallerError(
+            "refused: this record has as many notes from callers as it may until the operator reviews them"
+        )
     append_observation(
-        Store(),
+        store,
         entity.ref,
         text,
         kind="observation",
         source=f"caller {caller.name}, not verified",
-        via=f"{_VIA}{caller.name}",
+        via=f"{CALLER_VIA}{caller.name}",
     )
     return {
         "ok": True,

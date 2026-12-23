@@ -33,6 +33,8 @@ from acquaint.records import (
     join_frontmatter,
     load_yaml,
     next_log_id,
+    normalize_newlines,
+    parse_log,
     slugify,
     source_kind,
     source_problem,
@@ -277,6 +279,7 @@ def append_observation(
     text = " ".join(text.split())
     if not text:
         raise AcquaintError("nothing to remember: the text is empty")
+    _check_readable(text, source, via)
     if source is not None:
         problem = source_problem(f"[source: {source}]")
         if problem:
@@ -296,6 +299,22 @@ def append_observation(
             f"{key}/{log_name} is not valid UTF-8; fix its encoding before appending to it"
         )
     warnings = [message for _, message in policy_hits(text)]
+    entry_id = next_log_id(existing)
+    entry = format_log_entry(
+        entry_id,
+        today,
+        kind,
+        text,
+        source=source or _UNSOURCED,
+        disclosed=", ".join(dict.fromkeys(disclosed_refs)),
+        via=via or "",
+    )
+    separator = (
+        ""
+        if not existing or existing.endswith("\n\n")
+        else ("\n" if existing.endswith("\n") else "\n\n")
+    )
+    _check_appends(existing, separator + entry, entry_id, text)
 
     identity = None
     if kind == "identity":
@@ -322,21 +341,6 @@ def append_observation(
                 )
             )
 
-    entry_id = next_log_id(existing)
-    entry = format_log_entry(
-        entry_id,
-        today,
-        kind,
-        text,
-        source=source or _UNSOURCED,
-        disclosed=", ".join(dict.fromkeys(disclosed_refs)),
-        via=via or "",
-    )
-    separator = (
-        ""
-        if not existing or existing.endswith("\n\n")
-        else ("\n" if existing.endswith("\n") else "\n\n")
-    )
     store.append_text(key, log_name, separator + entry)
     if source is None:
         warnings.append(
@@ -355,6 +359,36 @@ def append_observation(
         "disclosed": list(dict.fromkeys(disclosed_refs)),
         "warnings": warnings,
     }
+
+
+def _check_readable(*texts: str | None) -> None:
+    """Refuse what cannot be written as UTF-8 and read back: a log that holds it can never be appended to again."""
+    for text in filter(None, texts):
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            raise AcquaintError("the text is not valid Unicode") from None
+        if UNREADABLE in text:
+            raise AcquaintError(
+                f"the text holds {UNREADABLE}, which stands for bytes that could not be read; "
+                "give it again in UTF-8"
+            )
+
+
+def _check_appends(existing: str, added: str, entry_id: str, text: str) -> None:
+    """Read the log as it will be, before anything is written: it must hold what it held, and one entry more that says ``text``.
+
+    The log itself is appended to, not replaced, so that two writers do not erase each other.
+    """
+    after = normalize_newlines((existing + added).encode("utf-8").decode("utf-8"))
+    before, entries = parse_log(existing), parse_log(after)
+    if (
+        UNREADABLE in after
+        or not entries
+        or entries[:-1] != before
+        or (entries[-1]["id"], entries[-1]["text"]) != (entry_id, text)
+    ):
+        raise AcquaintError("this text would not read back from the log as written")
 
 
 def _append_identity(

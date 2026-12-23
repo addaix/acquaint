@@ -33,7 +33,9 @@ from typing import Any
 import yaml
 
 __all__ = [
+    "CALLER_VIA",
     "NONE_LOCATED",
+    "from_caller",
     "blank_frontmatter",
     "disclosed_refs",
     "dump_yaml",
@@ -51,6 +53,7 @@ __all__ = [
     "normalize_newlines",
     "normalize_title",
     "parse_log",
+    "read_in_full",
     "sectioned_items",
     "sections",
     "slugify",
@@ -305,6 +308,37 @@ def split_frontmatter(text: str) -> tuple[dict, str, list[str]]:
     if not isinstance(meta, dict):
         return {}, match.group("body"), ["frontmatter is not a mapping of keys to values"]
     return meta, match.group("body"), []
+
+
+def read_in_full(name: str, text: str) -> tuple[Any, str, list[str]]:
+    """A YAML file, or a Markdown file with its frontmatter if it has one, as ``(data, body, problems)``: any problem means that something written there is not in ``data``.
+
+    >>> read_in_full("views.md", "---\\nlabel: red\\nlabel: clear\\n---\\n- x\\n")
+    ({'label': 'clear'}, '- x\\n', ["the key 'label' is there twice, and only the last is read"])
+    >>> read_in_full("views.md", "- x\\n"), read_in_full("links.yaml", "links: [")[2] != []
+    (({}, '- x\\n', []), True)
+    """
+    text = normalize_newlines(text)
+    header, body, problems = text, "", []
+    if name.endswith(".md"):
+        match = _FRONTMATTER_RE.match(text)
+        if not match:
+            begun = text.startswith("---\n") and "\n---" in text[3:]
+            return {}, text, ["the frontmatter does not parse"] if begun else []
+        header, body = match.group("yaml"), match.group("body")
+    data, problems, odd = load_yaml_audited(header)
+    if "\ufffd" in header:
+        problems = [*problems, "not valid UTF-8"]
+    problems += [
+        f"the key {key!r} is there twice, and only the last is read"
+        for kind, key in odd
+        if kind == "duplicate"
+    ]
+    if name.endswith(".md"):
+        data = {} if data is None else data
+        if not isinstance(data, dict):
+            return {}, body, [*problems, "frontmatter is not a mapping of keys to values"]
+    return data, body, problems
 
 
 def join_frontmatter(meta: dict, body: str) -> str:
@@ -653,6 +687,19 @@ def source_problem(text: str) -> str | None:
 
 
 # ------------------------------------------------------------------------------ log
+
+#: How the ``via`` field of a log entry starts when an outside program wrote it (:mod:`acquaint.callers`).
+CALLER_VIA = "caller:"
+
+
+def from_caller(entry: dict) -> str | None:
+    """The outside caller that wrote a log entry, or ``None``: nobody has checked what such an entry says.
+
+    >>> from_caller({"text": "likes tea", "via": "caller:helper"}), from_caller({"text": "likes tea"})
+    ('helper', None)
+    """
+    via = str(entry.get("via", ""))
+    return via.removeprefix(CALLER_VIA).strip() if via.startswith(CALLER_VIA) else None
 
 
 def parse_log(text: str) -> list[dict]:

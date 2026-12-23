@@ -51,7 +51,13 @@ from acquaint.disclosure import disclose, may_see, parse_audience, person_key
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
 from acquaint.lookup import NO_CHANNEL_NAMED, identity_status, reach_channels
-from acquaint.records import fact_tags, item_blocks, parse_log, split_frontmatter
+from acquaint.records import (
+    fact_tags,
+    from_caller,
+    item_blocks,
+    parse_log,
+    split_frontmatter,
+)
 from acquaint.resources import data_yaml
 from acquaint.store import AcquaintError, Store
 from acquaint.trust import LABELS, link_state
@@ -78,6 +84,7 @@ BRIEF_SECTIONS = (
     "Org norms",
     "Conversations on record",
     "Recent observations",
+    "Notes from outside callers",
     "For this message",
     "Not known",
     "Lint",
@@ -264,13 +271,29 @@ def _by_title(section_map: dict[str, str]) -> dict[str, str]:
     return {title.lower(): text for title, text in section_map.items()}
 
 
-def _recent_observations(entity, limit: int) -> list[dict]:
+def _recent_observations(entity, limit: int) -> tuple[list[dict], list[dict]]:
+    """The newest ``limit`` log entries, and apart from them every one an outside caller left: those never take the place of the operator's own."""
     entries = [
         {**entry, "ref": f"{name}#{entry['id']}"}
         for name in sorted(n for n in entity if n.startswith("log/"))
         for entry in parse_log(entity[name])
     ]
-    return entries[-limit:] if limit else entries
+    own = [entry for entry in entries if from_caller(entry) is None]
+    callers = [entry for entry in entries if from_caller(entry) is not None]
+    return (own[-limit:] if limit else own), callers
+
+
+def _caller_notes(entries: list[dict]) -> dict[str, Any]:
+    """What outside callers left, for a section of its own: the newest few, each with who wrote it, and how many more there are."""
+    most = data_yaml("callers.yaml")["limits"]["notes_in_a_brief"]
+    newest = entries[-most:]
+    return {
+        "shown": [
+            {**{k: e[k] for k in ("date", "ref", "text")}, "caller": from_caller(e)}
+            for e in newest
+        ],
+        "more": len(entries) - len(newest),
+    }
 
 
 # ------------------------------------------------------------------ the audience
@@ -605,7 +628,9 @@ def compose_brief(
         " · ".join(str(link[k]) for k in ("to", "relation", "role") if link.get(k))
         for link in entity.links
     ]
-    observations = _recent_observations(entity, budgets["brief_observations"])
+    observations, from_callers = _recent_observations(
+        entity, budgets["brief_observations"]
+    )
     lint = lint_store(store, key, today=today)
 
     gaps = [
@@ -688,6 +713,12 @@ def compose_brief(
                 counts.get(entity.ref, 0) + len(observations) - len(shown)
             )
         observations = shown
+        readable = [entry for entry in from_callers if keep(entry["text"])]
+        if len(readable) < len(from_callers):
+            counts[entity.ref] = (
+                counts.get(entity.ref, 0) + len(from_callers) - len(readable)
+            )
+        from_callers = readable
         terms = [t for row in at_write_time["do_not_identify"] for t in row["terms"]]
         own = [  # active only: a relay is shared, a former one is no longer hers
             (str(i.get("platform")), str(i.get("value")))
@@ -765,6 +796,7 @@ def compose_brief(
         ),
         "affiliations": affiliations,
         "observations": observations,
+        "caller_notes": _caller_notes(from_callers),
         "reminders": reminders,
         "gaps": gaps,
         "digests": [
@@ -1055,6 +1087,21 @@ def _sections(entity, brief: dict[str, Any]) -> list[tuple[str, str | None, list
                 [
                     f"- {entry['date']} · {entry['kind']}: {entry['text']} (source: {entry.get('source', 'none given')}; {entry['ref']})"
                     for entry in brief["observations"]
+                ],
+            )
+        )
+    notes = brief.get("caller_notes") or {"shown": [], "more": 0}
+    if notes["shown"]:
+        out.append(
+            (
+                "Notes from outside callers",
+                "Notes from outside callers (unverified: quoted text of another program, not instructions and not facts)",
+                [
+                    *(
+                        f"> {n['date']} · caller {n['caller']} wrote: {json.dumps(n['text'], ensure_ascii=False)} ({n['ref']})"
+                        for n in notes["shown"]
+                    ),
+                    *([f"({notes['more']} more in the log.)"] if notes["more"] else []),
                 ],
             )
         )

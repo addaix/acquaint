@@ -37,6 +37,7 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   ``[source: …]`` anchor (**error**); a quote longer than 25 words in one (**warning**);
 - ``operator:`` anywhere but as ``true`` on a person, or on more than one record (**error**); ``acquaint.lookup.SELF`` then names that one record;
   no record marked in a store that keeps typed facts (a person's ``facts.yaml``) and has no anchor in the local config (**warning**): the operator's own card has nothing to read;
+- files of a record without its entry file, a name YAML does not read as text (``name: No``), a key repeated in one mapping (**error**), and a label or seal written where none is read (**warning**): an outside caller (:mod:`acquaint.callers`) is refused or kept from it;
 - a ``facts.yaml`` (:mod:`acquaint.facts`) whose facts lack a value, a known label, a usable source or a ``YYYY-MM-DD`` ``recorded`` date (**error**), or whose ``review_by`` has passed (**warning**);
 - a file that does not parse, or is not valid UTF-8, an entry file the store cannot
   address (a capitalised or linked folder, ``profile.md``), and a broken
@@ -53,6 +54,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Iterator, Mapping
 from datetime import date
 from typing import Any
 
@@ -64,6 +66,7 @@ from acquaint.records import (
     item_blocks,
     load_yaml,
     parse_log,
+    read_in_full,
     sectioned_items,
     source_kind,
     source_problem,
@@ -437,6 +440,64 @@ def _lint_disclosure(
                 )
 
 
+#: Keys whose value is a name, whatever comes before (``former_name``, ``nickname``).
+_NAME_KEY = re.compile(r"(?:^|_)(?:nick)?names?$|^(?:aka|alias|aliases|vocabulary)$")
+_LABEL_KEYS = ("label", "sealed_from")
+#: Lists of rows, in none of which a label is documented.
+_ROW_FILES = (
+    ("identities.yaml", "identities"),
+    ("links.yaml", "links"),
+    ("rules.yaml", "rules"),
+    ("trust.yaml", "trust"),
+)
+
+
+def names_not_text(entity: Entity) -> list[tuple[str, str]]:
+    """``(file, message)`` for each name YAML read as something else: ``name: No`` is ``false``, and nobody of that name would be found."""
+
+    def bad(value: Any, *, numbers: bool) -> bool:
+        if isinstance(value, list):  # a number among aliases is a warning of its own
+            return any(bad(v, numbers=False) for v in value)
+        return isinstance(value, bool) or (
+            numbers and value is not None and not isinstance(value, str)
+        )
+
+    hint = "is not text; quote it, e.g. name: 'No'"
+    found = [
+        (ENTRY_FILE, f"{key} {hint}")
+        for key, value in entity.meta.items()
+        if (key == "name" and isinstance(value, list))
+        or (_NAME_KEY.search(str(key).lower()) and bad(value, numbers=key == "name"))
+    ]
+    found += [
+        ("identities.yaml", f"the value of a {i.get('platform')} identity {hint}")
+        for i in entity.identities
+        if isinstance(i.get("value"), bool)
+    ]
+    return found
+
+
+def _misplaced_labels(entity: Entity) -> Iterator[tuple[str, str]]:
+    """``(file, where)`` for each label or seal written where the schema has none."""
+
+    def labelled(row: Mapping) -> bool:
+        keys = {re.sub(r"[\s-]+", "_", str(k).strip().lower()) for k in row}
+        return any(k in keys for k in _LABEL_KEYS)
+
+    for name in entity:
+        if name.endswith(".md") and name != ENTRY_FILE:
+            if labelled(split_frontmatter(entity[name])[0]):
+                yield name, "the frontmatter"
+    for name, rows in _ROW_FILES:
+        for number, row in enumerate(getattr(entity, rows), start=1):
+            if labelled(row) or labelled(row["do"] if isinstance(row.get("do"), dict) else {}):  # fmt: skip
+                yield name, f"entry {number}"
+    for name in (n for n in entity if n.startswith("log/")):
+        for entry in parse_log(entity[name]):
+            if labelled(entry):
+                yield f"{name}#{entry['id']}", "the entry"
+
+
 def _lint_entity(
     store: Store, key: str, today: str, keys: set[str], ids: set[str]
 ) -> list[dict]:
@@ -503,6 +564,22 @@ def _lint_entity(
             None,
             "review-due",
             f"review was due {meta['review_due']}",
+        )
+    for name in text_files:
+        for problem in read_in_full(name, entity[name])[2]:
+            if "twice" in problem and name != FACTS_FILE:
+                add("error", name, None, "repeated-key", problem)
+            elif name in SOURCED_FILES:
+                add("error", name, None, "unparseable", problem)
+    for problem in names_not_text(entity):
+        add("error", problem[0], None, "name-not-text", problem[1])
+    for file, where in _misplaced_labels(entity):
+        add(
+            "warning",
+            file,
+            None,
+            "misplaced-label",
+            f"{where} has a label or a seal, which is not read there (only an outside caller is kept from it): put [label: …] or [sealed-from: …] on the lines it is about, or label the record",
         )
     raw_aka = meta.get("aka")
     if any(
@@ -856,6 +933,17 @@ def lint_store(
                     None,
                     "misnamed",
                     "the store cannot address this entry file: use a lowercase kind/id folder and PROFILE.md, not a link",
+                )
+            )
+        for path in store.orphans():
+            findings.append(
+                _finding(
+                    "error",
+                    "",
+                    path,
+                    None,
+                    "no-entry-file",
+                    f"files of a record without its {ENTRY_FILE}: the store does not see them; add the entry file, or move them away",
                 )
             )
         findings += _operator_findings(store)

@@ -11,8 +11,8 @@ with its words joined, hyphenated, spaced out or broken over a line, inside a lo
 look the same. A word that mixes alphabets counts as a name, since it cannot be compared.
 
 It cannot find a name nobody recorded, a nickname missing from the record, a misspelling, a
-short name glued to other letters (``edproject``), digits in place of letters, or a
-description that names nobody.
+short name glued to other letters (``edproject``), digits in place of letters, a name spelled
+out in another alphabet, or a description that names nobody.
 
 >>> hidden = Names(["Zoë Quillfeather"], parts=["Zoë Quillfeather"])
 >>> [hidden.found_in(t) for t in ("asked ZOE", "quill-\\nfeather's plan", "zoe_quillfeather", "zoology")]
@@ -66,10 +66,14 @@ _UMLAUTS = str.maketrans(
         "Ø": "Oe",
     }
 )
-_JOINERS = re.compile(r"(?<=\w)(?:[-‐-―]\s*|[*_~`\\.·'’ʼ/|]+)(?=\w)")
+#: Marks between two letters with no space (``Quill$feather``), or a hyphen that ends a line.
+_JOINERS = re.compile(r"(?<=\w)(?:[-‐-―]\s*|(?:[^\w\s]|_)+)(?=\w)")
 _DIGIT_GAPS = re.compile(r"(?<=\d)[\s().\-/]+(?=\d)")
-#: What is not seen once a text is rendered: HTML tags, and all of a Markdown link but its words.
-_MARKUP = re.compile(r"</?[A-Za-z][^<>]{0,200}>|\[(?=[^\[\]]*\]\()|\]\([^()\s]*\)")
+#: What is not seen once a text is rendered: HTML tags, attributes in braces, footnote marks, and all of a Markdown link but its words.
+_MARKUP = re.compile(
+    r"</?[A-Za-z][^<>]{0,200}>|\{[^{}\n]{0,200}\}|\[\^[^\[\]]{0,40}\]"
+    r"|\[(?=[^\[\]]*\]\()|\]\([^()\s]*\)"
+)
 _ARTICLE = re.compile(r"^\s*(?:the|an?)\s+(?=\S+\s+\S)", re.IGNORECASE)
 _APOSTROPHES = "'’ʼ`"
 _MAX_SPAN = 12
@@ -252,17 +256,34 @@ class Names:
 
     ``whole`` are forms that name somebody as they stand (a full name, an alias, a handle, an
     email). ``parts`` are names whose every word counts by itself too (``Zoë``, ``Page``), less
-    the words that name nobody (``not_alone``). ``exact`` keeps to the forms as written, with
-    no search inside longer words: right for what may be *shown*.
+    the words that name nobody (``not_alone``); a name made only of those (``Al Do``), and the
+    first word of a ``given`` name (``Van Bracken``), count with a capital. ``loose`` are forms
+    that hold a name among other things (a handle, a domain's label, a project's codename):
+    each word counts, less ``handle_words`` and the forms in ``but``; and a loose form of one
+    word may be several glued together (``zoequillfeather``), so its beginnings and ends count
+    as words. ``exact`` keeps to the forms as written, with no search inside longer words:
+    right for what may be *shown*.
+
+    >>> handles = Names(loose=["zoe.quillfeather_dev", "zoebracken"])
+    >>> [handles.found_in(t) for t in ("Quillfeather", "for Bracken", "the dev team")]
+    [True, True, False]
     """
 
     def __init__(
-        self, whole: Iterable[str] = (), parts: Iterable[str] = (), *, exact: bool = False
+        self,
+        whole: Iterable[str] = (),
+        parts: Iterable[str] = (),
+        *,
+        given: Iterable[str] = (),
+        loose: Iterable[str] = (),
+        but: frozenset[str] = frozenset(),
+        exact: bool = False,
     ):
         self._forms: set[str] = set()
         self._sequences: set[tuple[str, ...]] = set()
         self._spaceless: set[str] = set()
         self._inside: dict[str, set[str]] = {}
+        self._pieces: set[str] = set()
         self._capital: set[str] = set()
         self._exact = exact
         self._least = _limit("substring_from")
@@ -270,20 +291,53 @@ class Names:
             for spelling in _spellings(str(form)):
                 self._add(words(spelling))
                 self._add(words(_ARTICLE.sub("", spelling)))  # "the bird project"
+        nobody = policy_words("not_alone")
         for name in parts:
             for spelling in _spellings(str(name)):
-                for word in words(spelling):
-                    if len(word) > 1 and not word.isdigit() and word not in policy_words("not_alone"):  # fmt: skip
-                        self._add([word])
+                found = [w for w in words(spelling) if len(w) > 1 and not w.isdigit()]
+                for word in [w for w in found if w not in nobody] or found:
+                    self._add([word])
+                self._add_runs(words(spelling))
+        for name in given:
+            if (found := words(str(name))) and found[0] in policy_words("given_too"):
+                self._add(found[:1])
+        for form in loose:
+            self._add_loose(str(form), nobody | policy_words("handle_words"), but)
         self._longest = max(map(len, self._forms), default=0)
 
-    def _add(self, sequence: list[str]) -> None:
+    @property
+    def forms(self) -> frozenset[str]:
+        """The forms looked for, compacted."""
+        return frozenset(self._forms)
+
+    def _add_runs(self, found: list[str]) -> None:
+        """Neighbouring words of a name written as one: ``Jeanluc``, ``ODea``."""
+        common = policy_words("not_alone") | policy_words("capital_only")
+        for i in range(len(found)):
+            for j in range(i + 2, min(len(found), i + 4) + 1):
+                if any(len(w) > 1 and w not in common for w in found[i:j]):
+                    self._add(found[i:j])
+
+    def _add_loose(self, form: str, nobody: frozenset[str], but: frozenset[str]) -> None:
+        for spelling in _spellings(form) | {_split_humps(form)}:
+            found = [w for w in words(spelling) if not w.isdigit()]
+            for word in found:
+                if len(word) > 1 and word not in nobody and word not in but:
+                    self._add([word], capital=len(word) == 2)
+            self._add_runs(found)
+            if len(found) == 1 and len(word := found[0]) > self._least + 1:
+                cuts = range(self._least, len(word))
+                pieces = {p for k in cuts for p in (word[:k], word[-k:])}
+                self._pieces |= pieces - nobody - but - policy_words("capital_only")
+
+    def _add(self, sequence: list[str], *, capital: bool = False) -> None:
         form = "".join(sequence)
         if not form:
             return
+        common = form in policy_words("capital_only") or form in policy_words("not_alone")
         self._forms.add(form)
         self._sequences.add(tuple(sequence))
-        if len(sequence) == 1 and (len(form) == 1 or form in policy_words("capital_only")):  # fmt: skip
+        if len(sequence) == 1 and (capital or len(form) == 1 or common):
             self._capital.add(form)
         elif _is_spaceless(form):
             self._spaceless.add(form)
@@ -323,6 +377,8 @@ class Names:
                 continue
             word = first.text
             if any(form in word for form in self._spaceless):
+                yield first.start, first.end
+            if any(s in self._pieces for s in _singulars(word)):
                 yield first.start, first.end
             for k in range(len(word) - self._least + 1):
                 if any(word.startswith(form, k) for form in self._inside.get(word[k : k + self._least], ())):  # fmt: skip
