@@ -235,12 +235,10 @@ def resolve_handle(store: Store, handle: str) -> dict[str, Any]:
     matches, inactive = [], []
     for key, entity in entities.items():
         for identity in entity.identities:
-            if platform and str(identity.get("platform", "")).lower() != platform:
+            its = str(identity.get("platform") or "").strip().lower() or None
+            if platform and its != platform:
                 continue
-            if (
-                normalise_handle(identity.get("platform"), str(identity.get("value", "")))
-                != wanted
-            ):
+            if normalise_handle(its, str(identity.get("value", ""))) != wanted:
                 continue
             row = {
                 "id": entity.slug,

@@ -26,7 +26,7 @@ from string import Template
 from typing import Any
 
 from acquaint.asks import DFLT_LOCK_TIMEOUT, ledger_lock
-from acquaint.contributor import CONTRIBUTOR_FILE, uncover
+from acquaint.contributor import CONTRIBUTOR_FILE, uncover, unread_identities
 from acquaint.lint import policy_hits
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
 from acquaint.records import (
@@ -448,11 +448,14 @@ def _append_identity(
         i
         for i in identities
         if isinstance(i, dict)
-        and str(i.get("platform", "")).lower() == platform
+        and str(i.get("platform") or "").strip().lower() == platform
         and normalise_handle(platform, str(i.get("value", ""))) == wanted
     ]
     if any(status_of(i) in USABLE_STATUSES for i in same):
         return {"handle": handle, "change": "already_usable", "previous_status": None}
+    if problems := unread_identities(entity):
+        # written back from what was read, the file would lose the handle, and the doubt with it
+        raise AcquaintError(f"{entity.key}/{problems[0]}; fix it before adding to it")
     if same and not reactivate:
         entry = same[0]
         # Ends with --source so that pasting it without a source is a usage error, never a shell redirection.
@@ -505,14 +508,16 @@ def _append_identity(
 
 def _relink(
     store: Store, kind: str, folder: str, old_slug: str, new_slug: str
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[str]]:
     """Rewrite references to a renamed entity in other records; never inside URLs, logs or research.
 
     Markdown: ``kind:slug`` and ``folder:slug`` tokens standing on their own (not inside a
     whitespace-delimited token containing ``://``). YAML: parsed, and any value equal to
     the old reference or key is replaced, as is a project's bare id as a ``project`` value
     (single or in a list); a rewritten YAML file is written back without its comments.
-    Returns ``(files rewritten, YAML files whose comments were dropped)``.
+    An ``identities.yaml`` that is read wrong is left alone: written back, it would lose
+    what could not be read. Returns ``(files rewritten, YAML files whose comments were
+    dropped, files left alone that still have the old reference)``.
     """
     old_refs = {
         f"{kind}:{old_slug}": f"{kind}:{new_slug}",
@@ -546,7 +551,7 @@ def _relink(
                 return new_slug
         return value
 
-    relinked, comments_dropped = [], []
+    relinked, comments_dropped, left_alone = [], [], []
     for path in list(store.files):
         if "/log/" in path or "/research/" in path:
             continue
@@ -561,6 +566,10 @@ def _relink(
             data, errors = load_yaml(text)
             if errors or in_yaml(data) == data:
                 continue
+            folder_of, _, name = path.rpartition("/")
+            if name == "identities.yaml" and unread_identities(Entity(store, folder_of)):
+                left_alone.append(path)
+                continue
             updated = (_TOMBSTONE_HEADER if path == TOMBSTONES else "") + dump_yaml(
                 in_yaml(data)
             )
@@ -571,7 +580,7 @@ def _relink(
         if updated != text:
             store.files[path] = updated
             relinked.append(path)
-    return relinked, comments_dropped
+    return relinked, comments_dropped, left_alone
 
 
 def rename_entity(
@@ -612,13 +621,16 @@ def rename_entity(
         updated=_today(today),
     )
     store.files[f"{new_key}/{ENTRY_FILE}"] = join_frontmatter(meta, body)
-    relinked, comments_dropped = _relink(store, kind, folder, old_slug, new_slug)
+    relinked, comments_dropped, left_alone = _relink(
+        store, kind, folder, old_slug, new_slug
+    )
     return {
         "from": key,
         "to": new_key,
         "name": new_name,
         "relinked": relinked,
         "yaml_comments_dropped": comments_dropped,
+        "not_relinked": left_alone,
     }
 
 

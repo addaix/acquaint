@@ -14,7 +14,7 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   in each ``fallback`` entry), an ``address`` that is text and sits beside a channel when
   one is stated, and a ``source``; a ``do`` that is one bare word is a **warning**, since
   it is read as a free-text instruction and no address is resolved for it;
-  identities have a platform and a value; a writing card's ``ai_tolerance`` is tolerant,
+  identities have a platform and a value, under the keys that are read; a writing card's ``ai_tolerance`` is tolerant,
   neutral or averse (**error**);
 - the disclosure schema (:mod:`acquaint.trust`): a tier whose source is neither
   ``operator`` nor ``self``; a ``label``, ``sealed_from``, ``clearance`` or ``default_tier``
@@ -78,7 +78,13 @@ from acquaint.assets import MANIFEST, asset_problems, binary_files
 from acquaint.facts import FACTS_FILE, FACTS_HELD_FILE, facts_problems, held_problems
 from acquaint.resources import data_yaml
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store, kind_dir
-from acquaint.contributor import CONTRIBUTOR_FILE, handles_of, read_level
+from acquaint.contributor import (
+    CONTRIBUTOR_FILE,
+    UNKNOWN,
+    handles_of,
+    read_level,
+    unread_identities,
+)
 from acquaint.trust import (
     CLEARANCE_KINDS,
     DEFAULT_TIER,
@@ -361,7 +367,9 @@ def _lint_disclosure(
                 "contributor-level",
                 f"{problem}; until the operator sets it again (acquaint trust-set) the level is unknown",
             )
-        elif gone := [h for h in said["covers"] if h not in handles_of(entity)]:
+        elif said["level"] != UNKNOWN and (
+            gone := [h for h in said["covers"] if h not in handles_of(entity)]
+        ):
             add(
                 "warning",
                 CONTRIBUTOR_FILE,
@@ -885,6 +893,18 @@ def _record_findings(
                 None,
                 "identity-incomplete",
                 f"identity {identity} needs platform and value",
+            )
+    if not any(
+        f["file"] == "identities.yaml" and f["severity"] == "error" for f in found
+    ):
+        for problem in unread_identities(entity):
+            file, _, message = problem.partition(": ")
+            add(
+                "error",
+                file,
+                None,
+                "unread-identity",
+                f"{message}: whose handles these are is uncertain, so `acquaint trust` answers unknown for everybody",
             )
     for link in entity.links:
         if not _link_exists(link.get("to", ""), keys, ids):
