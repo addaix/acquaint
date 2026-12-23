@@ -27,6 +27,7 @@ acquaint.records
       visible_lines
       items
       join_frontmatter
+      rows_read_wrong
       load_yaml
       load_yaml_audited
       log_place
@@ -44,4 +45,10 @@ acquaint.records
       source_refs
       split_frontmatter
       tags
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ReadWrong
    

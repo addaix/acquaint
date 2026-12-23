@@ -294,6 +294,13 @@ to nothing), is refused too ([`AcquaintError`](#acquaint.AcquaintError)).
 * **Return type:**
   [`Store`](acquaint.store.html.md#acquaint.store.Store)
 
+#### unlisted(name)
+
+The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](#acquaint.Store.orphans) and [`misnamed()`](#acquaint.Store.misnamed)), or beside an entry file in other letters or as `.yml`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### acquaint.brief(person, `*`, purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
 Everything to know before writing to someone: card, writing style, reach, project norms, recent observations, gaps. With `ref` (the conversation the message goes to; correspond is asked who can read it, and an unknown audience is public) or `audience` (an audience record as JSON; one that claims to be complete must be a named audience listing its readers), it opens with the ceiling, the records not to identify, how many lines were withheld, and what they were already told. `cc` and `bcc` (addresses) are the copies the draft adds: they are readers too, and the ceiling counts them.

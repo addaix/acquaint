@@ -315,6 +315,13 @@ to nothing), is refused too ([`AcquaintError`](#acquaint.store.AcquaintError)).
 * **Return type:**
   [`Store`](#acquaint.store.Store)
 
+#### unlisted(name)
+
+The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](#acquaint.store.Store.orphans) and [`misnamed()`](#acquaint.store.Store.misnamed)), or beside an entry file in other letters or as `.yml`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### *exception* acquaint.store.StoreChanged
 
 Bases: [`AcquaintError`](#acquaint.store.AcquaintError)

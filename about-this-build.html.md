@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-23 15:34 UTC** from commit 96ef94b on branch main, for **acquaint 0.0.82** (from pyproject.toml).
+This documentation was built on **2026-12-23 18:09 UTC** from commit b85d9df on branch main, for **acquaint 0.0.83** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f |
+| Commit              | b85d9df1e160606eaa919303328901d2a2c673ae |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,15 +20,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51368869438                                                                   |
+| Run          | 51401543742                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f (in the history of the built commit) |
+| Event commit | b85d9df1e160606eaa919303328901d2a2c673ae (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.28  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -49,14 +47,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.83, newer than the documented version (0.0.82).
+Latest release: 0.0.83, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f
-pip install "epythet==0.2.28"
+git checkout b85d9df1e160606eaa919303328901d2a2c673ae
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

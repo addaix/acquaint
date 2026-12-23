@@ -41,12 +41,14 @@ unknown.
 
 ### Functions
 
-| [`covered`](#acquaint.contributor.covered)(found, platform, value)           | Whether the level `found` ([`read_level()`](#acquaint.contributor.read_level)) was set for this handle.                                                                       |
-|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`handles_of`](#acquaint.contributor.handles_of)(entity)                        | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
-| [`read_level`](#acquaint.contributor.read_level)(text)                          | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
-| [`set_level`](#acquaint.contributor.set_level)(store, key, level, \*[, today]) | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) removes it.                                        |
-| [`uncover`](#acquaint.contributor.uncover)(entity, platform, value)          | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+| [`covered`](#acquaint.contributor.covered)(found, platform, value)                   | Whether the level `found` ([`read_level()`](#acquaint.contributor.read_level)) was set for this handle.                                                                       |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`handles_of`](#acquaint.contributor.handles_of)(entity)                                | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
+| [`read_level`](#acquaint.contributor.read_level)(text)                                  | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
+| [`set_level`](#acquaint.contributor.set_level)(store, key, level, \*[, today])         | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) removes it.                                        |
+| [`uncover`](#acquaint.contributor.uncover)(entity, platform, value)                  | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+| [`unread_identities`](#acquaint.contributor.unread_identities)(entity, \*[, lost_only, value]) | What of an entity's `identities.yaml` cannot be read: handles may be missing, or read wrong.                                                                                             |
+| [`unseen_identities`](#acquaint.contributor.unseen_identities)(store)                          | What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees.                                                                             |
 
 ### acquaint.contributor.LEVELS *= ('trusted', 'known')*
 
@@ -73,7 +75,8 @@ The person’s usable handles (`platform:value`, as they are compared), each onc
 ### acquaint.contributor.read_level(text)
 
 `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) with
-the `problem` when it does not say a level the operator set.
+the `problem` when it does not say a level the operator set. `trust: unknown` is no
+problem: it reads as no level, with the handles it may still list.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -91,7 +94,27 @@ Write `level` for the person at `key`, for the usable handles they have now;
 Take a handle off the list the person’s level was set for, as it is recorded (again).
 
 It only ever lowers what a handle reads as, so whoever records a handle may do it. A
-level that cannot be read is refused: mended later, it would cover the handle.
+level that cannot be read is refused: mended later, it would cover the handle. Only a
+person has a level: the file beside any other record is read by nobody.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### acquaint.contributor.unread_identities(entity, `*`, lost_only=False, value=None)
+
+What of an entity’s `identities.yaml` cannot be read: handles may be missing, or read wrong.
+
+Only what says whose handle one is counts: a note that is damaged, or there twice,
+hides nobody. `lost_only` leaves out what is wrong with a platform or a status: the
+value beside it is read all the same. With the `value` of a handle, a number that is
+read as another counts only when it can be that handle.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.contributor.unseen_identities(store)
+
+What is wrong with each file of handles that is not a record’s: whoever it is about is an owner nobody sees.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

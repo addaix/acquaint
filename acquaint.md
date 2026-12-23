@@ -1,4 +1,4 @@
-> built 2026-12-23 15:34 UTC from 96ef94b (main) · acquaint 0.0.82. Details: build_info.json
+> built 2026-12-23 18:09 UTC from b85d9df (main) · acquaint 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -532,6 +532,13 @@ to nothing), is refused too ([`AcquaintError`](_autosummary/acquaint.html.md#acq
 
 * **Return type:**
   [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)
+
+#### unlisted(name)
+
+The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](_autosummary/acquaint.html.md#acquaint.Store.orphans) and [`misnamed()`](_autosummary/acquaint.html.md#acquaint.Store.misnamed)), or beside an entry file in other letters or as `.yml`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### acquaint.brief(person, `*`, purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
@@ -1681,12 +1688,14 @@ unknown.
 
 ### Functions
 
-| [`covered`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.covered)(found, platform, value)           | Whether the level `found` ([`read_level()`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)) was set for this handle.                                                                       |
-|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`handles_of`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.handles_of)(entity)                        | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
-| [`read_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)(text)                          | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
-| [`set_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.set_level)(store, key, level, \*[, today]) | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) removes it.                                        |
-| [`uncover`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.uncover)(entity, platform, value)          | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+| [`covered`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.covered)(found, platform, value)                   | Whether the level `found` ([`read_level()`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)) was set for this handle.                                                                       |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`handles_of`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.handles_of)(entity)                                | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
+| [`read_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.read_level)(text)                                  | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
+| [`set_level`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.set_level)(store, key, level, \*[, today])         | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) removes it.                                        |
+| [`uncover`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.uncover)(entity, platform, value)                  | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+| [`unread_identities`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.unread_identities)(entity, \*[, lost_only, value]) | What of an entity's `identities.yaml` cannot be read: handles may be missing, or read wrong.                                                                                             |
+| [`unseen_identities`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.unseen_identities)(store)                          | What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees.                                                                             |
 
 ### acquaint.contributor.LEVELS *= ('trusted', 'known')*
 
@@ -1713,7 +1722,8 @@ The person’s usable handles (`platform:value`, as they are compared), each onc
 ### acquaint.contributor.read_level(text)
 
 `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](_autosummary/acquaint.contributor.html.md#acquaint.contributor.UNKNOWN) with
-the `problem` when it does not say a level the operator set.
+the `problem` when it does not say a level the operator set. `trust: unknown` is no
+problem: it reads as no level, with the handles it may still list.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1731,10 +1741,30 @@ Write `level` for the person at `key`, for the usable handles they have now;
 Take a handle off the list the person’s level was set for, as it is recorded (again).
 
 It only ever lowers what a handle reads as, so whoever records a handle may do it. A
-level that cannot be read is refused: mended later, it would cover the handle.
+level that cannot be read is refused: mended later, it would cover the handle. Only a
+person has a level: the file beside any other record is read by nobody.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### acquaint.contributor.unread_identities(entity, `*`, lost_only=False, value=None)
+
+What of an entity’s `identities.yaml` cannot be read: handles may be missing, or read wrong.
+
+Only what says whose handle one is counts: a note that is damaged, or there twice,
+hides nobody. `lost_only` leaves out what is wrong with a platform or a status: the
+value beside it is read all the same. With the `value` of a handle, a number that is
+read as another counts only when it can be that handle.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.contributor.unseen_identities(store)
+
+What is wrong with each file of handles that is not a record’s: whoever it is about is an owner nobody sees.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/acquaint.deslop.html.md
@@ -2890,6 +2920,7 @@ True
 | [`visible_lines`](_autosummary/acquaint.records.html.md#acquaint.records.visible_lines)(text)                              | `(number, line, in_code)` for every line of `text`, HTML comments blanked and fences marked: the reading every lint rule uses.                                                             |
 | [`items`](_autosummary/acquaint.records.html.md#acquaint.records.items)(text)                                      | `(line, item)` for every item: each bullet with its wrapped lines, or a paragraph.                                                                                                         |
 | [`join_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.join_frontmatter)(meta, body)                     | The inverse of [`split_frontmatter()`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter).                                                                                                       |
+| [`rows_read_wrong`](_autosummary/acquaint.records.html.md#acquaint.records.rows_read_wrong)(text, rows, keys)                | Where a YAML file of `rows` is read otherwise than it is written, without an error.                                                                                                        |
 | [`load_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml)(text)                                  | Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: these files are hand-edited.                                                                               |
 | [`load_yaml_audited`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml_audited)(text)                          | [`load_yaml()`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml), plus `(kind, key)` for each key that is not text (`non-text`) or is repeated in one mapping (`duplicate`).                   |
 | [`log_place`](_autosummary/acquaint.records.html.md#acquaint.records.log_place)(name, entry_id)                        | Where an entry stands in time: its log file, then its number.                                                                                                                              |
@@ -2908,6 +2939,11 @@ True
 | [`split_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter)(text)                          | Split `---` YAML frontmatter from a Markdown body: `(meta, body, errors)`.                                                                                                                 |
 | [`tags`](_autosummary/acquaint.records.html.md#acquaint.records.tags)(text)                                       | Every `[source: …]`, `[label: …]` and `[sealed-from: …]` tag in a piece of text: `(name, value)`, in order.                                                                                |
 
+### Classes
+
+| [`ReadWrong`](_autosummary/acquaint.records.html.md#acquaint.records.ReadWrong)(key, message[, typed, read])   | One place where a YAML file is read otherwise than it is written: the key, what is wrong, and for a number the two ways to read it (`typed`, `read`).   |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### acquaint.records.CALLER_VIA *= 'caller:'*
 
 How the `via` field of a log entry starts when an outside program wrote it ([`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)).
@@ -2915,6 +2951,29 @@ How the `via` field of a log entry starts when an outside program wrote it ([`ac
 ### acquaint.records.NONE_LOCATED *= ('none located', 'no primary source located', 'no source located')*
 
 The words that say “no primary source was found”, out loud.
+
+### *class* acquaint.records.ReadWrong(key, message, typed=None, read=None)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+One place where a YAML file is read otherwise than it is written: the key, what is
+wrong, and for a number the two ways to read it (`typed`, `read`).
+
+#### key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 0
+
+#### message *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 1
+
+#### read *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Alias for field number 3
+
+#### typed *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Alias for field number 2
 
 ### acquaint.records.blank_frontmatter(text)
 
@@ -3170,6 +3229,26 @@ The last log entry the operator went through (`consolidated_through: log/2026-09
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### acquaint.records.rows_read_wrong(text, rows, keys)
+
+Where a YAML file of `rows` is read otherwise than it is written, without an error.
+
+That is a key there twice in one mapping, at the top or in a row (the last is kept);
+a list of merges (`<<`) that disagree on one of `keys` (the first is kept); and,
+under one of `keys`, a number that is not kept as it was typed, or a word that is
+read as nothing. What a merge brings in is looked at too, but not what a row overrides:
+that is what a merge is for. The text must parse.
+
+```pycon
+>>> [w.message for w in rows_read_wrong("rows:\n- {a: 1, a: 2}\n- {b: {c: 1, c: 2}}\nrows: []\n", "rows", ("a",))]
+["it says 'rows' twice in one place", "it says 'a' twice in one place"]
+>>> [w.message for w in rows_read_wrong("x: &x {a: 1}\nrows:\n- {<<: *x, a: 0123}\n", "rows", ("a",))]
+['0123 is read as 83; quote it']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ReadWrong`](_autosummary/acquaint.records.html.md#acquaint.records.ReadWrong)]
 
 ### acquaint.records.section_spans(body)
 
@@ -3986,6 +4065,13 @@ to nothing), is refused too ([`AcquaintError`](_autosummary/acquaint.store.html.
 
 * **Return type:**
   [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)
+
+#### unlisted(name)
+
+The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](_autosummary/acquaint.store.html.md#acquaint.store.Store.orphans) and [`misnamed()`](_autosummary/acquaint.store.html.md#acquaint.store.Store.misnamed)), or beside an entry file in other letters or as `.yml`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### *exception* acquaint.store.StoreChanged
 
@@ -4962,18 +5048,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 15:34 UTC** from commit 96ef94b on branch main, for **acquaint 0.0.82** (from pyproject.toml).
+This documentation was built on **2026-12-23 18:09 UTC** from commit b85d9df on branch main, for **acquaint 0.0.83** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f |
+| Commit              | b85d9df1e160606eaa919303328901d2a2c673ae |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4984,15 +5068,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51368869438                                                                   |
+| Run          | 51401543742                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f (in the history of the built commit) |
+| Event commit | b85d9df1e160606eaa919303328901d2a2c673ae (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.28  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -5011,14 +5095,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.83, newer than the documented version (0.0.82).
+Latest release: 0.0.83, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f
-pip install "epythet==0.2.28"
+git checkout b85d9df1e160606eaa919303328901d2a2c673ae
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

@@ -113,6 +113,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint.contributor.read_level"><code class="docutils literal notranslate"><span class="pre">read_level()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.contributor.set_level"><code class="docutils literal notranslate"><span class="pre">set_level()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.contributor.uncover"><code class="docutils literal notranslate"><span class="pre">uncover()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.contributor.unread_identities"><code class="docutils literal notranslate"><span class="pre">unread_identities()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.contributor.unseen_identities"><code class="docutils literal notranslate"><span class="pre">unseen_identities()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -211,6 +213,12 @@ unknown.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.contributor.uncover" title="acquaint.contributor.uncover"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uncover</span></code></a>(entity, platform, value)</p></td>
 <td><p>Take a handle off the list the person's level was set for, as it is recorded (again).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.contributor.unread_identities" title="acquaint.contributor.unread_identities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unread_identities</span></code></a>(entity, *[, lost_only, value])</p></td>
+<td><p>What of an entity's <code class="docutils literal notranslate"><span class="pre">identities.yaml</span></code> cannot be read: handles may be missing, or read wrong.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.contributor.unseen_identities" title="acquaint.contributor.unseen_identities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unseen_identities</span></code></a>(store)</p></td>
+<td><p>What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -252,7 +260,8 @@ unknown.</p>
 <dt class="sig sig-object py" id="acquaint.contributor.read_level">
 <span class="sig-prename descclassname"><span class="pre">acquaint.contributor.</span></span><span class="sig-name descname"><span class="pre">read_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/contributor.html#read_level"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.contributor.read_level" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">{level,</span> <span class="pre">covers,</span> <span class="pre">recorded,</span> <span class="pre">problem}</span></code> of a <code class="docutils literal notranslate"><span class="pre">contributor.yaml</span></code>; <a class="reference internal" href="#acquaint.contributor.UNKNOWN" title="acquaint.contributor.UNKNOWN"><code class="xref py py-data docutils literal notranslate"><span class="pre">UNKNOWN</span></code></a> with
-the <code class="docutils literal notranslate"><span class="pre">problem</span></code> when it does not say a level the operator set.</p>
+the <code class="docutils literal notranslate"><span class="pre">problem</span></code> when it does not say a level the operator set. <code class="docutils literal notranslate"><span class="pre">trust:</span> <span class="pre">unknown</span></code> is no
+problem: it reads as no level, with the handles it may still list.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -277,10 +286,37 @@ the <code class="docutils literal notranslate"><span class="pre">problem</span><
 <span class="sig-prename descclassname"><span class="pre">acquaint.contributor.</span></span><span class="sig-name descname"><span class="pre">uncover</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">platform</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/contributor.html#uncover"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.contributor.uncover" title="Link to this definition">#</a></dt>
 <dd><p>Take a handle off the list the person’s level was set for, as it is recorded (again).</p>
 <p>It only ever lowers what a handle reads as, so whoever records a handle may do it. A
-level that cannot be read is refused: mended later, it would cover the handle.</p>
+level that cannot be read is refused: mended later, it would cover the handle. Only a
+person has a level: the file beside any other record is read by nobody.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.contributor.unread_identities">
+<span class="sig-prename descclassname"><span class="pre">acquaint.contributor.</span></span><span class="sig-name descname"><span class="pre">unread_identities</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">lost_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/contributor.html#unread_identities"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.contributor.unread_identities" title="Link to this definition">#</a></dt>
+<dd><p>What of an entity’s <code class="docutils literal notranslate"><span class="pre">identities.yaml</span></code> cannot be read: handles may be missing, or read wrong.</p>
+<p>Only what says whose handle one is counts: a note that is damaged, or there twice,
+hides nobody. <code class="docutils literal notranslate"><span class="pre">lost_only</span></code> leaves out what is wrong with a platform or a status: the
+value beside it is read all the same. With the <code class="docutils literal notranslate"><span class="pre">value</span></code> of a handle, a number that is
+read as another counts only when it can be that handle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.contributor.unseen_identities">
+<span class="sig-prename descclassname"><span class="pre">acquaint.contributor.</span></span><span class="sig-name descname"><span class="pre">unseen_identities</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/contributor.html#unseen_identities"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.contributor.unseen_identities" title="Link to this definition">#</a></dt>
+<dd><p>What is wrong with each file of handles that is not a record’s: whoever it is about is an owner nobody sees.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -327,7 +363,7 @@ level that cannot be read is refused: mended later, it would cover the handle.</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
+      <script src="../_static/documentation_options.js?v=6b9736a6"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

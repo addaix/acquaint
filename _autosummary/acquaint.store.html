@@ -144,6 +144,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint.store.Store.path_of"><code class="docutils literal notranslate"><span class="pre">Store.path_of()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.self_id"><code class="docutils literal notranslate"><span class="pre">Store.self_id</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.snapshot"><code class="docutils literal notranslate"><span class="pre">Store.snapshot()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.store.Store.unlisted"><code class="docutils literal notranslate"><span class="pre">Store.unlisted()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#acquaint.store.StoreChanged"><code class="docutils literal notranslate"><span class="pre">StoreChanged</span></code></a></li>
@@ -651,6 +652,17 @@ to nothing), is refused too (<a class="reference internal" href="#acquaint.store
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="acquaint.store.Store.unlisted">
+<span class="sig-name descname"><span class="pre">unlisted</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.unlisted"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.unlisted" title="Link to this definition">#</a></dt>
+<dd><p>The files that look like a record’s <code class="docutils literal notranslate"><span class="pre">name</span></code> and that nothing reads, as paths: in a folder that is no record (see <a class="reference internal" href="#acquaint.store.Store.orphans" title="acquaint.store.Store.orphans"><code class="xref py py-meth docutils literal notranslate"><span class="pre">orphans()</span></code></a> and <a class="reference internal" href="#acquaint.store.Store.misnamed" title="acquaint.store.Store.misnamed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">misnamed()</span></code></a>), or beside an entry file in other letters or as <code class="docutils literal notranslate"><span class="pre">.yml</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -787,7 +799,7 @@ write and never on read, and permanent deletes (never to a trash folder, where
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
+      <script src="../_static/documentation_options.js?v=6b9736a6"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -47,6 +47,7 @@ True
 | [`visible_lines`](#acquaint.records.visible_lines)(text)                              | `(number, line, in_code)` for every line of `text`, HTML comments blanked and fences marked: the reading every lint rule uses.                                                             |
 | [`items`](#acquaint.records.items)(text)                                      | `(line, item)` for every item: each bullet with its wrapped lines, or a paragraph.                                                                                                         |
 | [`join_frontmatter`](#acquaint.records.join_frontmatter)(meta, body)                     | The inverse of [`split_frontmatter()`](#acquaint.records.split_frontmatter).                                                                                                       |
+| [`rows_read_wrong`](#acquaint.records.rows_read_wrong)(text, rows, keys)                | Where a YAML file of `rows` is read otherwise than it is written, without an error.                                                                                                        |
 | [`load_yaml`](#acquaint.records.load_yaml)(text)                                  | Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: these files are hand-edited.                                                                               |
 | [`load_yaml_audited`](#acquaint.records.load_yaml_audited)(text)                          | [`load_yaml()`](#acquaint.records.load_yaml), plus `(kind, key)` for each key that is not text (`non-text`) or is repeated in one mapping (`duplicate`).                   |
 | [`log_place`](#acquaint.records.log_place)(name, entry_id)                        | Where an entry stands in time: its log file, then its number.                                                                                                                              |
@@ -65,6 +66,11 @@ True
 | [`split_frontmatter`](#acquaint.records.split_frontmatter)(text)                          | Split `---` YAML frontmatter from a Markdown body: `(meta, body, errors)`.                                                                                                                 |
 | [`tags`](#acquaint.records.tags)(text)                                       | Every `[source: …]`, `[label: …]` and `[sealed-from: …]` tag in a piece of text: `(name, value)`, in order.                                                                                |
 
+### Classes
+
+| [`ReadWrong`](#acquaint.records.ReadWrong)(key, message[, typed, read])   | One place where a YAML file is read otherwise than it is written: the key, what is wrong, and for a number the two ways to read it (`typed`, `read`).   |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### acquaint.records.CALLER_VIA *= 'caller:'*
 
 How the `via` field of a log entry starts when an outside program wrote it ([`acquaint.callers`](acquaint.callers.html.md#module-acquaint.callers)).
@@ -72,6 +78,29 @@ How the `via` field of a log entry starts when an outside program wrote it ([`ac
 ### acquaint.records.NONE_LOCATED *= ('none located', 'no primary source located', 'no source located')*
 
 The words that say “no primary source was found”, out loud.
+
+### *class* acquaint.records.ReadWrong(key, message, typed=None, read=None)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+One place where a YAML file is read otherwise than it is written: the key, what is
+wrong, and for a number the two ways to read it (`typed`, `read`).
+
+#### key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 0
+
+#### message *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 1
+
+#### read *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Alias for field number 3
+
+#### typed *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Alias for field number 2
 
 ### acquaint.records.blank_frontmatter(text)
 
@@ -327,6 +356,26 @@ The last log entry the operator went through (`consolidated_through: log/2026-09
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### acquaint.records.rows_read_wrong(text, rows, keys)
+
+Where a YAML file of `rows` is read otherwise than it is written, without an error.
+
+That is a key there twice in one mapping, at the top or in a row (the last is kept);
+a list of merges (`<<`) that disagree on one of `keys` (the first is kept); and,
+under one of `keys`, a number that is not kept as it was typed, or a word that is
+read as nothing. What a merge brings in is looked at too, but not what a row overrides:
+that is what a merge is for. The text must parse.
+
+```pycon
+>>> [w.message for w in rows_read_wrong("rows:\n- {a: 1, a: 2}\n- {b: {c: 1, c: 2}}\nrows: []\n", "rows", ("a",))]
+["it says 'rows' twice in one place", "it says 'a' twice in one place"]
+>>> [w.message for w in rows_read_wrong("x: &x {a: 1}\nrows:\n- {<<: *x, a: 0123}\n", "rows", ("a",))]
+['0123 is read as 83; quote it']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ReadWrong`](#acquaint.records.ReadWrong)]
 
 ### acquaint.records.section_spans(body)
 

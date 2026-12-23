@@ -20,4 +20,6 @@ acquaint.contributor
       read_level
       set_level
       uncover
+      unread_identities
+      unseen_identities
    
