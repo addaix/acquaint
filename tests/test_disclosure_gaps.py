@@ -51,6 +51,33 @@ def test_a_readable_identities_file_or_none_is_no_gap(store, put):
         assert _unreadable(store, audience=PUBLIC) == [], text
 
 
+@pytest.mark.parametrize("extra", ["status: retracted, Status: x", "status: off", "status: a, status: b"])
+def test_what_loses_no_handle_is_no_gap(store, put, extra):
+    build(store, put)
+    store.files[f"{ADA}/identities.yaml"] = f"identities:\n- {{platform: github, value: ada-gh, {extra}}}\n- {{platform: github, value: ''}}\n"
+    result = disclose(store, [], audience=PUBLIC, today=TODAY)
+    assert "ada-gh" in [v["term"] for v in result["vocabulary"]]
+    assert result["gaps"]["unreadable"] == []
+
+
+def test_a_number_read_as_another_is_a_gap(store, put):
+    build(store, put)
+    store.files[f"{ADA}/identities.yaml"] = "identities:\n- {platform: phone, value: 0123}\n"
+    assert _unreadable(store, audience=PUBLIC) == [f"{ADA}/identities.yaml: 0123 is read as 83; quote it"]
+
+
+@pytest.mark.parametrize("damaged", ["identities: [\n", "Identities: [cy-gh]\n"])
+def test_a_stranger_may_be_whoever_has_a_file_that_is_read_wrong(store, put, damaged):
+    """Cy is sealed off from Heron: a reader nobody knows may be Cy, as long as Cy's handles cannot be read."""
+    build(store, put)
+    put(store, CY, meta={"id": "cy", "name": "Cy"})
+    _edit_meta(store, HERON, label="clear", sealed_from=["cy"])
+    store.files[f"{CY}/identities.yaml"] = damaged
+    reader = json.dumps({"ref": "email:x", "scope": "named", "complete": True, "readers": [{"channel": "github", "native_id": "cy-gh"}]})
+    result = disclose(store, [], audience=reader, today=TODAY)
+    assert "project:heron" in {v["entity"] for v in result["vocabulary"]}
+
+
 def test_the_identities_of_any_record_count_not_only_a_persons(store, put):
     build(store, put)
     store.files[f"{HERON}/identities.yaml"] = "identities: [\n"

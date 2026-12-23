@@ -390,9 +390,7 @@ def _resolve_reader(store: Store, text: str) -> tuple[str | None, str | None, li
         m["key"] for m in found["matches"] + found["inactive"] + found["by_name"]
     }
     candidates |= {
-        k
-        for k in store
-        if store[k].kind == _PERSON_KIND and _broken(store[k], _IDENTITIES_FILE)
+        k for k in store if store[k].kind == _PERSON_KIND and unread_identities(store[k])
     }
     return None, "ambiguous" if owners else "unrecorded", sorted(candidates)
 
@@ -714,7 +712,8 @@ def disclose(
         unreadable = _broken(entity, ENTRY_FILE)
         gaps["unreadable"] += unreadable
         gaps["unreadable"] += [
-            f"{entity.key}/{problem}" for problem in unread_identities(entity)
+            f"{entity.key}/{problem}"
+            for problem in unread_identities(entity, lost_only=True)
         ]
         sealed_keys, unresolved, unlinked = _sealed(store, entity, links_of, uncertain)
         gaps["unresolved_seals"] += [f"{entity.ref}: {ref}" for ref in unresolved]
