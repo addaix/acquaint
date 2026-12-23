@@ -905,7 +905,7 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
             f"{key}/{problem}"
             for key in store
             if key not in broken
-            for problem in unread_identities(store[key])
+            for problem in unread_identities(store[key], value=match["value"])
         ),
         *unseen_identities(store),
     ]

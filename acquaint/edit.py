@@ -448,7 +448,7 @@ def _append_identity(
         i
         for i in identities
         if isinstance(i, dict)
-        and str(i.get("platform", "")).lower() == platform
+        and str(i.get("platform") or "").strip().lower() == platform
         and normalise_handle(platform, str(i.get("value", ""))) == wanted
     ]
     if any(status_of(i) in USABLE_STATUSES for i in same):

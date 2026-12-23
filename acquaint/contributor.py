@@ -30,6 +30,7 @@ unknown.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any, NamedTuple
 
@@ -141,10 +142,13 @@ _SCHEMA = "schema"
 
 
 class _Doubt(NamedTuple):
-    """What is wrong in an ``identities.yaml``, and whether a value written there may not be read at all."""
+    """What is wrong in an ``identities.yaml``, and whether a value written there may not be
+    read at all. ``forms`` are the values it can be about, when that is known: a number as
+    it was typed, and as it is read."""
 
     message: str
     loses_value: bool = True
+    forms: tuple[str, ...] = ()
 
 
 def _misread(entry: Any) -> list[_Doubt]:
@@ -155,6 +159,8 @@ def _misread(entry: Any) -> list[_Doubt]:
     >>> [doubt.message for doubt in _misread({"platform": "github", "Value": "octocat"})]
     ["'Value' is not a key that is read", "an entry has no 'value'"]
     """
+    if entry is None:  # a dash with nothing after it
+        return []
     if not isinstance(entry, dict):
         return [_Doubt("an entry is not a mapping")]
     found = _misspelt(entry, _DECISIVE)
@@ -166,8 +172,9 @@ def _misread(entry: Any) -> list[_Doubt]:
             )
     for key in _DECISIVE:
         given = entry.get(key)
-        # bool is an int: `value: no` is read as False
-        if isinstance(given, (bool, float, list, dict)):
+        # bool is an int: `value: no` is read as False. A value may be a number
+        no_text = (bool, list, dict) if key == "value" else (bool, float, list, dict)
+        if isinstance(given, no_text):
             wrong = "text; quote it"
         elif UNREADABLE in str(given):
             wrong = "valid UTF-8"
@@ -189,18 +196,38 @@ def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[_Doubt]:
     ]
 
 
-def unread_identities(entity: Entity, *, lost_only: bool = False) -> list[str]:
+def unread_identities(
+    entity: Entity, *, lost_only: bool = False, value: Any = None
+) -> list[str]:
     """What of an entity's ``identities.yaml`` cannot be read: handles may be missing, or read wrong.
 
     Only what says whose handle one is counts: a note that is damaged, or there twice,
     hides nobody. ``lost_only`` leaves out what is wrong with a platform or a status: the
-    value beside it is read all the same.
+    value beside it is read all the same. With the ``value`` of a handle, a number that is
+    read as another counts only when it can be that handle.
     """
+
+    def counts(doubt: _Doubt) -> bool:
+        if lost_only and not doubt.loses_value:
+            return False
+        return value is None or not doubt.forms or _bare(value) in map(_bare, doubt.forms)
+
     text = entity.text(_IDENTITIES)
     if not text and _IDENTITIES in entity.store.lost_files(entity.key):
         return [f"{_IDENTITIES}: it is a link to a file that is not there"]
-    doubts = [d.message for d in _unread(text) if d.loses_value or not lost_only]
+    doubts = [doubt.message for doubt in _unread(text) if counts(doubt)]
     return [f"{_IDENTITIES}: {message}" for message in dict.fromkeys(doubts)]
+
+
+def _bare(value: Any) -> str:
+    """A value as two spellings of one number are compared: "+33 6" and "336" are one."""
+    return re.sub(r"[\s+_@-]", "", str(value)).lower()
+
+
+def _holds_entries(value: Any) -> bool:
+    """Whether a value looks like entries that were put under another name."""
+    rows = value if isinstance(value, list) else [value]
+    return any(isinstance(row, dict) and {"platform", "value"} & set(row) for row in rows)
 
 
 def _unread(text: str) -> list[_Doubt]:
@@ -213,24 +240,33 @@ def _unread(text: str) -> list[_Doubt]:
         if _ROWS not in data and not found and set(data) - {_SCHEMA}:
             found.append(_Doubt(f"it has no {_ROWS!r}"))
         entries = data.get(_ROWS) or []
+        if _ROWS in data and not entries:
+            found += [
+                _Doubt(f"{key!r} is not read; put its entries under {_ROWS!r}")
+                for key, value in data.items()
+                if key != _ROWS and _holds_entries(value)
+            ]
     if not isinstance(entries, list):
         return [*found, _Doubt(f"{_ROWS!r} should be a list")]
-    numbers = any(
-        isinstance(entry, dict) and isinstance(entry.get(key), int)
+    not_text = any(
+        isinstance(entry, dict) and not isinstance(entry.get(key, ""), str)
         for entry in entries
         for key in _DECISIVE
     )
-    if odd_keys or numbers or "<<" in text:  # else it is read as it was written
-        found += [
-            _Doubt(message, key not in ("platform", "status"))
-            for key, message in rows_read_wrong(text, _ROWS, _DECISIVE)
-            if key in (_ROWS, "<<", *_DECISIVE)
-        ]
+    if odd_keys or not_text or "<<" in text:  # else it is read as it was written
+        for wrong in rows_read_wrong(text, _ROWS, _DECISIVE):
+            if wrong.key not in (_ROWS, "<<", *_DECISIVE):
+                continue
+            loses, forms = wrong.key not in ("platform", "status"), ()
+            if wrong.typed is not None:
+                forms = (wrong.typed, wrong.read)
+                loses = loses and _bare(wrong.typed) != _bare(wrong.read)
+            found.append(_Doubt(wrong.message, loses, forms))
     return found + [doubt for entry in entries for doubt in _misread(entry)]
 
 
 def unseen_identities(store: Store) -> list[str]:
-    """What is wrong with each folder that has handles and is not a record the store lists: whoever it is about is an owner nobody sees."""
+    """What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees."""
 
     def may_have_handles(path: str) -> bool:
         try:
@@ -242,7 +278,7 @@ def unseen_identities(store: Store) -> list[str]:
         return bool(entries or _unread(text))
 
     return [
-        f"{path}: its folder is not a record (its name is no id, or it has no {ENTRY_FILE})"
+        f"{path}: it is not read there (its folder is not a record, or it is not named {_IDENTITIES})"
         for path in store.unlisted(_IDENTITIES)
         if may_have_handles(path)
     ]

@@ -642,18 +642,22 @@ class Store(MutableMapping):
         return sorted(found)
 
     def unlisted(self, name: str) -> list[str]:
-        """The files called ``name`` in folders beside the records that are no record themselves (see :meth:`orphans` and :meth:`misnamed`), as paths."""
+        """The files that look like a record's ``name`` and that nothing reads, as paths: in a folder that is no record (see :meth:`orphans` and :meth:`misnamed`), or beside an entry file in other letters or as ``.yml``."""
         paths = self._paths()
         kinds = _kinds(paths)
-        return sorted(
-            path
-            for path in paths
-            if (parts := path.split("/"))[0] in kinds
-            and len(parts) == 3
-            and parts[2] == name
-            and not parts[1].startswith(".")
-            and "/".join(parts[:2]) not in self
-        )
+        stem = name.rpartition(".")[0]
+
+        def is_missed(path: str) -> bool:
+            folder, *between, file = path.split("/")
+            if folder not in kinds or file.lower() not in (f"{stem}.yaml", f"{stem}.yml"):
+                return False
+            if any(part.startswith(".") for part in between):
+                return False
+            if between and f"{folder}/{between[0]}" in self:
+                return len(between) == 1 and file != name
+            return True
+
+        return sorted(filter(is_missed, paths))
 
     def _is_there(self, path: str) -> bool:
         """Whether a listed file can be reached: a link to nothing cannot."""

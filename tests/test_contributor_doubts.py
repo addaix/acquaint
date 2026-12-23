@@ -53,6 +53,11 @@ HARMLESS = {
     "a comment only": "# none yet\n",
     "a number": "identities:\n- platform: telegram\n  value: 12345\n",
     "a list of entries": ENTRY,
+    "a dash with nothing after it": f"identities:\n{ENTRY}-\n",
+    "a list for something else": "identities: []\nseen: [{when: yesterday}]\n",
+    "a list of merges that agree": "identities:\n- <<: [{platform: github, value: bram}, {value: bram, note: a}]\n",
+    "a list of merges that is overridden": "identities:\n- <<: [{platform: github, value: x}, {value: y}]\n  value: bram\n",
+    "a number that is overridden": "identities:\n- <<: {platform: github, value: 0123}\n  value: bram\n",
     "a note twice": f"identities:\n{ENTRY}  note: a\n  note: b\n",
     "a key twice deeper": f"identities:\n{ENTRY}  seen: {{value: 1, value: 2}}\n",
     "a merge that is overridden": f"base: &b {{platform: github, value: x}}\nidentities:\n- <<: *b\n  value: bram\n",
@@ -80,11 +85,14 @@ DOUBTS = {
     "a value twice in a merged list": "<<: {identities: [{platform: github, value: octo-ada, value: bram}]}\n",
     "two merges in one entry": "identities:\n- <<: {platform: github, value: octo-ada}\n  <<: {platform: github, value: bram}\n",
     "a value twice in a bare list": "- {platform: github, value: octo-ada, value: bram}\n",
+    "a list of merges that do not agree": "identities:\n- <<: [{platform: github, value: bram}, {value: octo-ada}]\n",
+    "entries under another name": "identities: []\nhandles:\n- {platform: github, value: octo-ada}\n",
+    "one entry under another name": "identities:\nhandle: {platform: github, value: octo-ada}\n",
     "a list in itself": "identities: &a [*a]\n",
     "a tag that does not fit": "identities: !!int x\n",
 }
 #: Written without quotes, YAML reads each as another number.
-NUMBERS = ("0xcafe", "0123", "0612345670", "12:30", "+33612345678", "1_000")
+NUMBERS = ("0xcafe", "0123", "0612345670", "12:30", "+33612345678", "1_000", "1.50")
 
 
 @pytest.mark.parametrize("name", HARMLESS)
@@ -110,6 +118,7 @@ def test_a_number_that_is_not_read_as_it_was_typed_is_a_doubt(data, typed):
     assert level(data, f"telegram:{typed}") == "trusted", "acquaint quotes it"
     files(data)[BRAM] = f"identities:\n- platform: telegram\n  value: {typed}\n"
     assert level(data, f"telegram:{typed}") == "unknown"
+    assert level(data) == "trusted", "it can be no other handle"
     assert identity_errors(data) == {"unread-identity"}
     with pytest.raises(AcquaintError, match="quote it"):
         record(data, "bram-example", "email:bram@example.org")
@@ -117,9 +126,39 @@ def test_a_number_that_is_not_read_as_it_was_typed_is_a_doubt(data, typed):
     assert unread_identities(Store(data)["people/bram-example"]) == []
 
 
+def test_who_really_has_the_number_it_is_read_as_is_in_doubt_too(data):
+    record(data, "bram-example", "github:51966")
+    tools.trust_set("bram-example", "trusted", data_dir=data)
+    assert level(data, "github:51966") == "trusted"
+    files(data)[BRAM] = "identities:\n- platform: github\n  value: 0xcafe\n"
+    assert level(data, "github:51966") == "unknown"
+
+
+def test_a_word_that_is_read_as_nothing_is_lost(data):
+    files(data)[BRAM] = "identities:\n- platform: github\n  value: null\n"
+    assert unread_identities(Store(data)["people/bram-example"], lost_only=True)
+
+
+def test_a_plus_that_is_not_read_loses_no_handle(data):
+    files(data)[BRAM] = "identities:\n- platform: phone\n  value: +33612345678\n"
+    assert unread_identities(Store(data)["people/bram-example"])
+    assert not unread_identities(Store(data)["people/bram-example"], lost_only=True)
+
+
+@pytest.mark.parametrize("merges", [1200, 1])
+def test_a_long_chain_of_merges_is_followed_to_its_end(data, merges):
+    chain = "b0: &b0 {platform: github, value: octo-ada, value: bram}\n"
+    chain += "".join(f"b{n}: &b{n} {{<<: *b{n - 1}}}\n" for n in range(1, merges + 1))
+    files(data)[BRAM] = f"{chain}identities:\n- <<: *b{merges}\n"
+    assert level(data) == "unknown"
+
+
 def test_a_platform_with_a_space_is_still_the_platform(data):
     files(data)[BRAM] = "identities:\n- {platform: 'GitHub ', value: octo-ada}\n"
     assert level(data) == "unknown", "two people have it"
+    files(data)[BRAM] = "identities:\n- {platform: 'GitHub ', value: bram, status: retracted}\n"
+    with pytest.raises(AcquaintError, match="reactivate"):
+        record(data, "bram-example", "github:bram")
 
 
 def test_only_what_may_lose_a_value_can_be_asked_for(data):
@@ -188,6 +227,20 @@ def test_a_folder_that_is_no_record_may_have_the_handle(data, folder):
     for damaged in ("identities: [\n", "identities: &a [*a]\n", "identities: !!int x\n"):
         files(data)[path] = damaged
         assert level(data) == "unknown", damaged
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["people/identities.yaml", "people/team/bram/identities.yaml", "people/bram-example/identities.yml", "people/Bram Other/Identities.yaml"],
+)
+def test_a_file_of_handles_that_nothing_reads_is_a_doubt(data, path):
+    files(data)[path] = dump_yaml({"identities": [{"platform": "github", "value": "octo-ada"}]})
+    assert level(data) == "unknown" and tools.lint(data_dir=data)["errors"]
+
+
+def test_a_file_a_record_keeps_for_itself_is_no_doubt(data):
+    files(data)["people/bram-example/research/identities.yaml"] = dump_yaml({"identities": [{"platform": "github", "value": "octo-ada"}]})
+    assert level(data) == "trusted"
 
 
 def test_a_hidden_folder_is_nobodys(data):

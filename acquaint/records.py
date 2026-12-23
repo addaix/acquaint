@@ -29,7 +29,7 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, NamedTuple
 
 import yaml
 
@@ -48,6 +48,7 @@ __all__ = [
     "visible_lines",
     "items",
     "join_frontmatter",
+    "ReadWrong",
     "rows_read_wrong",
     "load_yaml",
     "load_yaml_audited",
@@ -248,63 +249,104 @@ def _unparsed(error: Exception) -> str:
 _MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
-def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[tuple[str, str]]:
-    """``(key, what is wrong)`` where a YAML file of ``rows`` is read otherwise than it is written, without an error.
+class ReadWrong(NamedTuple):
+    """One place where a YAML file is read otherwise than it is written: the key, what is
+    wrong, and for a number the two ways to read it (``typed``, ``read``)."""
 
-    That is a key there twice in one mapping, at the top or in a row (the last is kept),
-    and a number under one of ``keys`` that is not kept as it was typed. What a mapping
-    takes in with a merge (``<<``) is looked at too; a merge that a row overrides is not
-    wrong, that is what it is for. The text must parse.
+    key: str
+    message: str
+    typed: str | None = None
+    read: str | None = None
 
-    >>> rows_read_wrong("rows:\\n- {a: 1, a: 2}\\n- {b: {c: 1, c: 2}}\\nrows: []\\n", "rows", ("a",))
-    [('rows', "it says 'rows' twice in one place"), ('a', "it says 'a' twice in one place")]
-    >>> rows_read_wrong("x: &x {a: 1}\\nrows:\\n- {<<: *x, a: 0123}\\n", "rows", ("a",))
-    [('a', '0123 is read as 83; quote it')]
+
+def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[ReadWrong]:
+    """Where a YAML file of ``rows`` is read otherwise than it is written, without an error.
+
+    That is a key there twice in one mapping, at the top or in a row (the last is kept);
+    a list of merges (``<<``) that disagree on one of ``keys`` (the first is kept); and,
+    under one of ``keys``, a number that is not kept as it was typed, or a word that is
+    read as nothing. What a merge brings in is looked at too, but not what a row overrides:
+    that is what a merge is for. The text must parse.
+
+    >>> [w.message for w in rows_read_wrong("rows:\\n- {a: 1, a: 2}\\n- {b: {c: 1, c: 2}}\\nrows: []\\n", "rows", ("a",))]
+    ["it says 'rows' twice in one place", "it says 'a' twice in one place"]
+    >>> [w.message for w in rows_read_wrong("x: &x {a: 1}\\nrows:\\n- {<<: *x, a: 0123}\\n", "rows", ("a",))]
+    ['0123 is read as 83; quote it']
     """
 
-    def with_merged(node: Any, seen: set[int]) -> Iterator[Any]:
-        if not isinstance(node, yaml.MappingNode) or id(node) in seen:
-            return
-        seen.add(id(node))
-        yield node
-        for key, value in node.value:
+    def members(mapping: Any) -> Iterator[list[Any]]:
+        for key, value in mapping.value:
             if key.tag == _MERGE_TAG:
                 several = isinstance(value, yaml.SequenceNode)
-                for merged in value.value if several else [value]:
-                    yield from with_merged(merged, seen)
+                yield [
+                    m
+                    for m in (value.value if several else [value])
+                    if isinstance(m, yaml.MappingNode)
+                ]
+
+    def with_merged(node: Any) -> list[Any]:
+        found, seen, waiting = [], set(), [node]
+        while waiting:  # no recursion: a chain of merges may be long, or a circle
+            at = waiting.pop()
+            if isinstance(at, yaml.MappingNode) and id(at) not in seen:
+                seen.add(id(at))
+                found.append(at)
+                waiting += [m for merged in members(at) for m in merged]
+        return found
 
     def pairs(mapping: Any) -> list[tuple[str, Any]]:
         return [(k.value, v) for k, v in mapping.value if isinstance(k, yaml.ScalarNode)]
 
+    def twice(mapping: Any) -> Iterator[ReadWrong]:
+        for key, times in Counter(key for key, _ in pairs(mapping)).items():
+            if times > 1:
+                yield ReadWrong(key, f"it says {key!r} twice in one place")
+
+    def disagreeing(mapping: Any, wanted: tuple[str, ...]) -> Iterator[ReadWrong]:
+        own = {key for key, _ in pairs(mapping)}
+        for merged in members(mapping):
+            for key in wanted:
+                said = {
+                    v.value if isinstance(v, yaml.ScalarNode) else id(v)
+                    for m in merged
+                    for at in with_merged(m)
+                    for k, v in pairs(at)
+                    if k == key
+                }
+                if len(merged) > 1 and len(said) > 1 and key not in own:
+                    yield ReadWrong(key, f"it merges more than one {key!r}")
+
+    def retyped(row: Any) -> Iterator[ReadWrong]:
+        own = {key for key, _ in pairs(row)}
+        for mapping in with_merged(row):
+            for key, value in pairs(mapping):
+                if key not in keys or not isinstance(value, yaml.ScalarNode):
+                    continue
+                if mapping is not row and key in own:
+                    continue
+                typed, kind = value.value, value.tag.rpartition(":")[2]
+                if kind == "null" and typed.isalpha():
+                    yield ReadWrong(key, f"{typed} is read as nothing; quote it")
+                elif kind in ("int", "float"):
+                    read = str(load_yaml(typed)[0])
+                    if typed != read:
+                        message = f"{typed} is read as {read}; quote it"
+                        yield ReadWrong(key, message, typed, read)
+
     root = yaml.compose(normalize_newlines(text), Loader=_Loader)
-    tops = list(with_merged(root, set()))
+    tops = with_merged(root)
     lists = [v for top in tops for key, v in pairs(top) if key == rows] or [root]
     entries = [
-        mapping
-        for node in lists
-        if isinstance(node, yaml.SequenceNode)
-        for row in node.value
-        for mapping in with_merged(row, set())
+        row for node in lists if isinstance(node, yaml.SequenceNode) for row in node.value
     ]
-    twice = [
-        (key, f"it says {key!r} twice in one place")
-        for mapping in [*tops, *entries]
-        for key, times in Counter(key for key, _ in pairs(mapping)).items()
-        if times > 1
-    ]
-    numbers = [
-        (key, value.value, str(load_yaml(value.value)[0]))
-        for mapping in entries
-        for key, value in pairs(mapping)
-        if key in keys
-        and isinstance(value, yaml.ScalarNode)
-        and value.tag.endswith(":int")
-    ]
-    return twice + [
-        (key, f"{typed} is read as {read}; quote it")
-        for key, typed, read in numbers
-        if typed != read
-    ]
+    found = []
+    for top in tops:
+        found += [*twice(top), *disagreeing(top, (rows,))]
+    for entry in entries:
+        for mapping in with_merged(entry):
+            found += [*twice(mapping), *disagreeing(mapping, keys)]
+        found += retyped(entry)
+    return found
 
 
 def load_yaml(text: str) -> tuple[Any, list[str]]:
