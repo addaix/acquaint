@@ -508,14 +508,16 @@ def _append_identity(
 
 def _relink(
     store: Store, kind: str, folder: str, old_slug: str, new_slug: str
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[str]]:
     """Rewrite references to a renamed entity in other records; never inside URLs, logs or research.
 
     Markdown: ``kind:slug`` and ``folder:slug`` tokens standing on their own (not inside a
     whitespace-delimited token containing ``://``). YAML: parsed, and any value equal to
     the old reference or key is replaced, as is a project's bare id as a ``project`` value
     (single or in a list); a rewritten YAML file is written back without its comments.
-    Returns ``(files rewritten, YAML files whose comments were dropped)``.
+    An ``identities.yaml`` that is read wrong is left alone: written back, it would lose
+    what could not be read. Returns ``(files rewritten, YAML files whose comments were
+    dropped, files left alone that still have the old reference)``.
     """
     old_refs = {
         f"{kind}:{old_slug}": f"{kind}:{new_slug}",
@@ -549,7 +551,7 @@ def _relink(
                 return new_slug
         return value
 
-    relinked, comments_dropped = [], []
+    relinked, comments_dropped, left_alone = [], [], []
     for path in list(store.files):
         if "/log/" in path or "/research/" in path:
             continue
@@ -566,7 +568,8 @@ def _relink(
                 continue
             folder_of, _, name = path.rpartition("/")
             if name == "identities.yaml" and unread_identities(Entity(store, folder_of)):
-                continue  # written back, it would lose what could not be read
+                left_alone.append(path)
+                continue
             updated = (_TOMBSTONE_HEADER if path == TOMBSTONES else "") + dump_yaml(
                 in_yaml(data)
             )
@@ -577,7 +580,7 @@ def _relink(
         if updated != text:
             store.files[path] = updated
             relinked.append(path)
-    return relinked, comments_dropped
+    return relinked, comments_dropped, left_alone
 
 
 def rename_entity(
@@ -618,13 +621,16 @@ def rename_entity(
         updated=_today(today),
     )
     store.files[f"{new_key}/{ENTRY_FILE}"] = join_frontmatter(meta, body)
-    relinked, comments_dropped = _relink(store, kind, folder, old_slug, new_slug)
+    relinked, comments_dropped, left_alone = _relink(
+        store, kind, folder, old_slug, new_slug
+    )
     return {
         "from": key,
         "to": new_key,
         "name": new_name,
         "relinked": relinked,
         "yaml_comments_dropped": comments_dropped,
+        "not_relinked": left_alone,
     }
 
 

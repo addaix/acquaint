@@ -48,7 +48,7 @@ __all__ = [
     "visible_lines",
     "items",
     "join_frontmatter",
-    "keys_written_twice",
+    "rows_read_wrong",
     "load_yaml",
     "load_yaml_audited",
     "log_place",
@@ -235,41 +235,75 @@ def load_yaml_audited(text: str) -> tuple[Any, list[str], list[tuple[str, str]]]
             data = loader.get_single_data()
         finally:
             loader.dispose()
-    except yaml.YAMLError as error:
-        return None, [f"YAML did not parse: {' '.join(str(error).split())}"], []
-    return _plain(data), [], loader.key_problems
+        return _plain(data), [], loader.key_problems
+    except Exception as error:  # noqa: BLE001 - see _unparsed
+        return None, [_unparsed(error)], []
 
 
-def keys_written_twice(text: str, rows: str) -> list[str]:
-    """The keys written twice at the top of a YAML file of ``rows``, or twice in one row (plain parsing keeps the last, silently).
+def _unparsed(error: Exception) -> str:
+    """What to say of a file that is no YAML. Not only a ``YAMLError``: a wrong tag (``!!int x``) or a list inside itself raises whatever the constructor does."""
+    return f"YAML did not parse: {' '.join(str(error).split())}"
 
-    Deeper ones are left out, and so is a merge (``<<``) that a row overrides: that is what
-    it is for. The text must parse.
 
-    >>> keys_written_twice("rows:\\n- {a: 1, a: 2}\\n- {b: {c: 1, c: 2}}\\nrows: []\\n", "rows")
-    ['rows']
-    >>> keys_written_twice("x: &x {a: 1}\\nrows:\\n- {<<: *x, a: 2}\\n- {b: 1, b: 2}\\n", "rows")
-    ['b']
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+
+
+def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[tuple[str, str]]:
+    """``(key, what is wrong)`` where a YAML file of ``rows`` is read otherwise than it is written, without an error.
+
+    That is a key there twice in one mapping, at the top or in a row (the last is kept),
+    and a number under one of ``keys`` that is not kept as it was typed. What a mapping
+    takes in with a merge (``<<``) is looked at too; a merge that a row overrides is not
+    wrong, that is what it is for. The text must parse.
+
+    >>> rows_read_wrong("rows:\\n- {a: 1, a: 2}\\n- {b: {c: 1, c: 2}}\\nrows: []\\n", "rows", ("a",))
+    [('rows', "it says 'rows' twice in one place"), ('a', "it says 'a' twice in one place")]
+    >>> rows_read_wrong("x: &x {a: 1}\\nrows:\\n- {<<: *x, a: 0123}\\n", "rows", ("a",))
+    [('a', '0123 is read as 83; quote it')]
     """
+
+    def with_merged(node: Any, seen: set[int]) -> Iterator[Any]:
+        if not isinstance(node, yaml.MappingNode) or id(node) in seen:
+            return
+        seen.add(id(node))
+        yield node
+        for key, value in node.value:
+            if key.tag == _MERGE_TAG:
+                several = isinstance(value, yaml.SequenceNode)
+                for merged in value.value if several else [value]:
+                    yield from with_merged(merged, seen)
+
+    def pairs(mapping: Any) -> list[tuple[str, Any]]:
+        return [(k.value, v) for k, v in mapping.value if isinstance(k, yaml.ScalarNode)]
+
     root = yaml.compose(normalize_newlines(text), Loader=_Loader)
-
-    def pairs(node: Any) -> list[tuple[str, Any]]:
-        if not isinstance(node, yaml.MappingNode):
-            return []
-        return [(k.value, v) for k, v in node.value if isinstance(k, yaml.ScalarNode)]
-
-    lists = [value for key, value in pairs(root) if key == rows] or [root]
-    mappings = [root] + [
-        row
-        for node in lists[-1:]
+    tops = list(with_merged(root, set()))
+    lists = [v for top in tops for key, v in pairs(top) if key == rows] or [root]
+    entries = [
+        mapping
+        for node in lists
         if isinstance(node, yaml.SequenceNode)
         for row in node.value
+        for mapping in with_merged(row, set())
     ]
-    return [
-        key
-        for mapping in mappings
+    twice = [
+        (key, f"it says {key!r} twice in one place")
+        for mapping in [*tops, *entries]
         for key, times in Counter(key for key, _ in pairs(mapping)).items()
         if times > 1
+    ]
+    numbers = [
+        (key, value.value, str(load_yaml(value.value)[0]))
+        for mapping in entries
+        for key, value in pairs(mapping)
+        if key in keys
+        and isinstance(value, yaml.ScalarNode)
+        and value.tag.endswith(":int")
+    ]
+    return twice + [
+        (key, f"{typed} is read as {read}; quote it")
+        for key, typed, read in numbers
+        if typed != read
     ]
 
 
@@ -284,8 +318,8 @@ def load_yaml(text: str) -> tuple[Any, list[str]]:
     """
     try:
         return _plain(yaml.load(normalize_newlines(text), Loader=_Loader)), []
-    except yaml.YAMLError as error:
-        return None, [f"YAML did not parse: {' '.join(str(error).split())}"]
+    except Exception as error:  # noqa: BLE001 - see _unparsed
+        return None, [_unparsed(error)]
 
 
 class _Dumper(yaml.SafeDumper):

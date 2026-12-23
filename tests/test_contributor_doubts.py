@@ -75,7 +75,16 @@ DOUBTS = {
     "no list": "identities: github:bram\n",
     "no entry in the list": "identities: [octo-ada]\n",
     "no yaml": "identities: [\n",
+    "a value twice in what is merged": "identities:\n- <<: {platform: github, value: octo-ada, value: bram}\n",
+    "a value twice behind an anchor": "base: &b {platform: github, value: octo-ada, value: bram}\nidentities:\n- <<: *b\n",
+    "a value twice in a merged list": "<<: {identities: [{platform: github, value: octo-ada, value: bram}]}\n",
+    "two merges in one entry": "identities:\n- <<: {platform: github, value: octo-ada}\n  <<: {platform: github, value: bram}\n",
+    "a value twice in a bare list": "- {platform: github, value: octo-ada, value: bram}\n",
+    "a list in itself": "identities: &a [*a]\n",
+    "a tag that does not fit": "identities: !!int x\n",
 }
+#: Written without quotes, YAML reads each as another number.
+NUMBERS = ("0xcafe", "0123", "0612345670", "12:30", "+33612345678", "1_000")
 
 
 @pytest.mark.parametrize("name", HARMLESS)
@@ -92,6 +101,49 @@ def test_what_may_hide_a_handle_is_a_doubt_for_everybody_and_lint_says_so(data, 
     read = tools.trust("github:octo-ada", data_dir=data)
     assert read["level"] == "unknown" and "people/bram-example/identities.yaml" in read["reason"]
     assert identity_errors(data), "lint reports whatever trust counts"
+
+
+@pytest.mark.parametrize("typed", NUMBERS)
+def test_a_number_that_is_not_read_as_it_was_typed_is_a_doubt(data, typed):
+    record(data, "ada-lovelace", f"telegram:{typed}")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, f"telegram:{typed}") == "trusted", "acquaint quotes it"
+    files(data)[BRAM] = f"identities:\n- platform: telegram\n  value: {typed}\n"
+    assert level(data, f"telegram:{typed}") == "unknown"
+    assert identity_errors(data) == {"unread-identity"}
+    with pytest.raises(AcquaintError, match="quote it"):
+        record(data, "bram-example", "email:bram@example.org")
+    files(data)[BRAM] = f"identities:\n- platform: telegram\n  value: '{typed}'\n"
+    assert unread_identities(Store(data)["people/bram-example"]) == []
+
+
+def test_a_platform_with_a_space_is_still_the_platform(data):
+    files(data)[BRAM] = "identities:\n- {platform: 'GitHub ', value: octo-ada}\n"
+    assert level(data) == "unknown", "two people have it"
+
+
+def test_only_what_may_lose_a_value_can_be_asked_for(data):
+    bram = lambda: Store(data)["people/bram-example"]  # noqa: E731
+    for name in ("no platform", "Status", "a status read as false", "an empty value"):
+        files(data)[BRAM] = DOUBTS[name]
+        assert unread_identities(bram()) and not unread_identities(bram(), lost_only=True), name
+    for name in set(DOUBTS) - {"no platform", "Status", "a status read as false", "an empty value"}:
+        files(data)[BRAM] = DOUBTS[name]
+        assert unread_identities(bram(), lost_only=True), name
+
+
+@pytest.mark.parametrize("folder", ["bram-example", "Bram Other"])
+def test_a_link_to_nothing_is_a_doubt_in_a_record_and_beside_one(data, folder):
+    path = Store(data).root / "people" / folder / "identities.yaml"
+    path.parent.mkdir(exist_ok=True)
+    try:
+        path.symlink_to(path.parent / "nowhere.yaml")
+    except OSError:
+        pytest.skip("this system makes no links")
+    assert level(data) == "unknown"
+    if folder == "bram-example":
+        assert len(unread_identities(Store(data)["people/bram-example"], lost_only=True)) == 1
+        assert any("identities.yaml" in f["message"] for f in tools.lint(data_dir=data)["errors"])
 
 
 def test_lost_bytes_count_in_what_says_whose_handle_it_is(data):
@@ -133,8 +185,14 @@ def test_a_folder_that_is_no_record_may_have_the_handle(data, folder):
     assert any(f["file"].startswith(folder) for f in tools.lint(data_dir=data)["errors"])
     files(data)[path] = "identities: []\n"
     assert level(data) == "trusted", "a folder without a handle hides none"
-    files(data)[path] = "identities: [\n"
-    assert level(data) == "unknown"
+    for damaged in ("identities: [\n", "identities: &a [*a]\n", "identities: !!int x\n"):
+        files(data)[path] = damaged
+        assert level(data) == "unknown", damaged
+
+
+def test_a_hidden_folder_is_nobodys(data):
+    files(data)["people/.trash/identities.yaml"] = dump_yaml({"identities": [{"platform": "github", "value": "octo-ada"}]})
+    assert level(data) == "trusted"
 
 
 def test_the_same_in_memory():
@@ -172,6 +230,7 @@ def test_a_rename_leaves_a_file_that_is_read_wrong_alone(data):
     renamed = tools.rename("project:heron", "osprey", data_dir=data)
     assert files(data)[BRAM] == wrong and level(data) == "unknown"
     assert renamed["relinked"] == ["people/ada-lovelace/identities.yaml"]
+    assert renamed["not_relinked"] == [BRAM] and BRAM in renamed["summary"], "it still has the old id, and that is said"
     assert "osprey" in files(data)["people/ada-lovelace/identities.yaml"]
 
 
@@ -194,6 +253,8 @@ def test_unknown_written_by_hand_is_no_level_and_blocks_nothing(data, text):
     assert read["level"] == "unknown" and read["reason"] == "the operator set no level" and not read["warnings"]
     record(data, "ada-lovelace", "github:mallory")
     assert files(data)[ADA_LEVEL] == text
+    files(data)["people/ada-lovelace/identities.yaml"] = "identities: []\n"
+    files(data)[ADA_LEVEL] = text.replace("covers: []", "covers: [github:octo-ada]")
     rules = {f["rule"] for f in sum((tools.lint("ada-lovelace", data_dir=data)[k] for k in ("errors", "warnings")), [])}
     assert not rules & {"contributor-level", "contributor-cover"}
 

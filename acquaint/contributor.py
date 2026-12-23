@@ -31,15 +31,15 @@ unknown.
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 
 from acquaint.asks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
 from acquaint.records import (
     dump_yaml,
-    keys_written_twice,
     load_yaml,
     load_yaml_audited,
+    rows_read_wrong,
     source_kind,
 )
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store
@@ -140,68 +140,93 @@ _DECISIVE = ("platform", "value", "status")
 _SCHEMA = "schema"
 
 
-def _misread(entry: Any) -> list[str]:
+class _Doubt(NamedTuple):
+    """What is wrong in an ``identities.yaml``, and whether a value written there may not be read at all."""
+
+    message: str
+    loses_value: bool = True
+
+
+def _misread(entry: Any) -> list[_Doubt]:
     """Why an entry of ``identities.yaml`` may not say the handle that was written there.
 
     >>> _misread({"platform": "github", "value": 7, "note": "a \ufffd"})
     []
-    >>> _misread({"platform": "github", "Value": "octocat"})
+    >>> [doubt.message for doubt in _misread({"platform": "github", "Value": "octocat"})]
     ["'Value' is not a key that is read", "an entry has no 'value'"]
     """
     if not isinstance(entry, dict):
-        return ["an entry is not a mapping"]
+        return [_Doubt("an entry is not a mapping")]
     found = _misspelt(entry, _DECISIVE)
-    platform, value, status = (entry.get(key) for key in _DECISIVE)
-    for key, given in (("platform", platform), ("value", value)):
-        if given is None or not str(given).strip():
-            found.append(f"an entry has no {key!r}")
-    # bool is an int: `value: no` is read as False
-    if any(isinstance(v, (bool, float, list, dict)) for v in (platform, value, status)):
-        found.append("the platform, value or status of an entry is not text; quote it")
-    elif any(UNREADABLE in str(v) for v in (platform, value, status)):
-        found.append("the platform, value or status of an entry is not valid UTF-8")
+    for key in ("platform", "value"):
+        if entry.get(key) is None or not str(entry[key]).strip():
+            # an empty value loses nothing that was written
+            found.append(
+                _Doubt(f"an entry has no {key!r}", key == "value" and key not in entry)
+            )
+    for key in _DECISIVE:
+        given = entry.get(key)
+        # bool is an int: `value: no` is read as False
+        if isinstance(given, (bool, float, list, dict)):
+            wrong = "text; quote it"
+        elif UNREADABLE in str(given):
+            wrong = "valid UTF-8"
+        else:
+            continue
+        found.append(_Doubt(f"the {key} of an entry is not {wrong}", key == "value"))
     return found
 
 
-def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[str]:
+def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[_Doubt]:
     """The keys nobody reads that stand for one of ``names``: another case, spaces, a byte that was lost."""
     return [
-        f"{key!r} is not a key that is read"
+        _Doubt(
+            f"{key!r} is not a key that is read",
+            key.strip().lower() not in ("platform", "status"),
+        )
         for key in mapping
         if key not in names and (key.strip().lower() in names or UNREADABLE in key)
     ]
 
 
-def unread_identities(entity: Entity) -> list[str]:
+def unread_identities(entity: Entity, *, lost_only: bool = False) -> list[str]:
     """What of an entity's ``identities.yaml`` cannot be read: handles may be missing, or read wrong.
 
     Only what says whose handle one is counts: a note that is damaged, or there twice,
-    hides nobody.
+    hides nobody. ``lost_only`` leaves out what is wrong with a platform or a status: the
+    value beside it is read all the same.
     """
-    return [f"{_IDENTITIES}: {error}" for error in _unread(entity.text(_IDENTITIES))]
+    text = entity.text(_IDENTITIES)
+    if not text and _IDENTITIES in entity.store.lost_files(entity.key):
+        return [f"{_IDENTITIES}: it is a link to a file that is not there"]
+    doubts = [d.message for d in _unread(text) if d.loses_value or not lost_only]
+    return [f"{_IDENTITIES}: {message}" for message in dict.fromkeys(doubts)]
 
 
-def _unread(text: str) -> list[str]:
+def _unread(text: str) -> list[_Doubt]:
     data, errors, odd_keys = load_yaml_audited(text)
     if errors or not data:
-        return errors
-    twice = keys_written_twice(text, _ROWS) if odd_keys else []
-    found = [
-        f"it says {key!r} twice in one place"
-        for key in twice
-        if key in (_ROWS, *_DECISIVE)
-    ]
-    entries = data
+        return [_Doubt(error) for error in errors]
+    found, entries = [], data
     if isinstance(data, dict):
-        misspelt = _misspelt(data, (_ROWS,))
-        found += misspelt
-        if _ROWS not in data and not misspelt and set(data) - {_SCHEMA}:
-            found.append(f"it has no {_ROWS!r}")
+        found = _misspelt(data, (_ROWS,))
+        if _ROWS not in data and not found and set(data) - {_SCHEMA}:
+            found.append(_Doubt(f"it has no {_ROWS!r}"))
         entries = data.get(_ROWS) or []
     if not isinstance(entries, list):
-        return [*found, f"{_ROWS!r} should be a list"]
-    found += [problem for entry in entries for problem in _misread(entry)]
-    return list(dict.fromkeys(found))
+        return [*found, _Doubt(f"{_ROWS!r} should be a list")]
+    numbers = any(
+        isinstance(entry, dict) and isinstance(entry.get(key), int)
+        for entry in entries
+        for key in _DECISIVE
+    )
+    if odd_keys or numbers:  # else the text is read as it was written
+        found += [
+            _Doubt(message, key not in ("platform", "status"))
+            for key, message in rows_read_wrong(text, _ROWS, _DECISIVE)
+            if key in (_ROWS, "<<", *_DECISIVE)
+        ]
+    return found + [doubt for entry in entries for doubt in _misread(entry)]
 
 
 def unseen_identities(store: Store) -> list[str]:

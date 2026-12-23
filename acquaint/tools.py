@@ -1013,10 +1013,14 @@ def rename(entity: str, to: str, *, data_dir: str | None = None) -> dict:
     """Change an entity's id (``to`` is a slug) or name and id (``to`` is a name), rewriting links to it. Needs the exact id."""
     store = _store(data_dir)
     result = rename_entity(store, find_entity(store, entity, names=False), to)
+    by_hand = "".join(
+        f"; {path} cannot be read whole, so change the old id there by hand"
+        for path in result["not_relinked"]
+    )
     return {
         "ok": True,
         **result,
-        "summary": f"renamed {result['from']} → {result['to']}; relinked {len(result['relinked'])} file(s)",
+        "summary": f"renamed {result['from']} → {result['to']}; relinked {len(result['relinked'])} file(s){by_hand}",
     }
 
 
