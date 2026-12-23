@@ -43,6 +43,7 @@ from typing import Any
 from acquaint.records import load_yaml, normalize_newlines, sections, split_frontmatter
 
 __all__ = [
+    "CALLER_ENVVAR",
     "DATA_DIR_ENVVAR",
     "ENTRY_FILE",
     "KIND_DIRS",
@@ -59,6 +60,8 @@ __all__ = [
 
 APP_NAME = "acquaint"
 DATA_DIR_ENVVAR = "ACQUAINT_DATA_DIR"
+#: Names the caller being answered (see :mod:`acquaint.callers`); set, even empty, nothing answers unfiltered.
+CALLER_ENVVAR = "ACQUAINT_CALLER"
 ENTRY_FILE = "PROFILE.md"
 #: The kinds that ship, singular -> folder. The vocabulary is open: see :func:`kind_dir`.
 KIND_DIRS = {"person": "people", "project": "projects", "org": "orgs", "group": "groups"}

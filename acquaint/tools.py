@@ -66,6 +66,7 @@ from acquaint.assets import (
     release_blobs,
 )
 from acquaint.brief import audience_clearance, compose_brief
+from acquaint.callers import guarded, visible_store
 from acquaint.factread import leaked_facts, read_fact
 from acquaint.deslop import link_findings, lint_text, normalize_via, recipient_card
 from acquaint.facts import fact_value
@@ -162,7 +163,9 @@ def _draft_fields(cc: list[str] | None, bcc: list[str] | None) -> dict | None:
 
 
 def _store(data_dir: str | None) -> Store:
-    return Store(data_dir)
+    """The records a tool works on: in caller mode, only what that caller may see."""
+    visible = visible_store(data_dir)
+    return Store(data_dir) if visible is None else visible
 
 
 def _field(store: Store, entity: Entity, field: str) -> Any:
@@ -2522,6 +2525,10 @@ TOOLS = [
     pack,
     install_skills,
 ]
+# Every tool, and any added to the list later, refuses in caller mode unless
+# `acquaint.callers.CALLER_TOOLS` names it. The operator's calls pass through unchanged.
+TOOLS = [guarded(tool) for tool in TOOLS]
+globals().update({tool.__name__: tool for tool in TOOLS})
 
 #: What each tool changes, for surfaces that must decide what to expose or confirm.
 #: ``read`` changes nothing and stays local; ``append`` adds to a log; ``create`` adds a

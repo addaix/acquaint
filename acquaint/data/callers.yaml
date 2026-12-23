@@ -1,0 +1,74 @@
+# How caller mode decides what a caller sees (acquaint/callers.py, acquaint/redact.py).
+#
+# A caller is somebody else's program, usually an assistant outside this machine, that may
+# see only the records its allowlist names. Two errors are possible for each item (a line,
+# an affiliation, an address), and they do not cost the same:
+
+error_costs:
+  status: proposed   # flat-default | proposed | agreed
+  unit: "a harmless item hidden = 1"
+  decisions: [show, hide]
+  costs:             # what the item is -> decision -> cost
+    names_a_hidden_record: {show: 1000, hide: 0}
+    harmless: {show: 0, hide: 1}
+  reason: >-
+    A hidden harmless line costs the caller one detail, and the answer says how many items
+    were left out. A shown name has left the machine: no later step catches it and nothing
+    takes it back. So every doubtful case hides: the whole line goes, not the word; a word
+    of a name counts alone, in any case; a file that cannot be read refuses the call.
+  # One place where the choice goes the other way, on purpose: see `capital_only`.
+
+limits:
+  observation_chars: 500      # the longest text a caller may `remember`
+  form_words: 8               # a longer value of a hidden record is a sentence, not a name
+  substring_from: 5           # a name this long is found inside a longer word too
+
+# Words so common that a name made of one (Will, May, An, So) would hide every sentence.
+# Alone, such a name counts only when it is written with a capital. The rest of the name,
+# and the full name in any case, always count.
+capital_only: >-
+  a about after again all also am an and any are as at be been before but by can could did
+  do does down each few for from had has have he her here him his how i if in into is it
+  its just many may me might more most much must my no none not now of off on once one only
+  or other our out over own same self shall she should so some such than that the their
+  them then there these they this those to too under up us very was we were what when where
+  which who whom why will with would yes yet you your
+
+# Words of a name that are not looked for on their own: they name nobody. The name they
+# belong to is.
+not_alone: >-
+  a al and bin bint da das de del della den der des di do dos du e el en et for ibn in la
+  las le les los of on op san st ste sur ten ter the to van vom von y zu zum zur
+  dr jr mr mrs ms mx phd prof sir sr
+  ab ag as bv co com company corp corporation gmbh group inc io limited llc llp ltd nv
+  org organisation organization oy plc sa sarl sas spa srl
+  app client community department foundation group initiative office people person program
+  programme project service services studio system team
+
+# Mailbox names and mail hosts that many people share: not a name on their own.
+shared_mailboxes: >-
+  accounts admin billing contact enquiries hello help hi hr info jobs mail me office press
+  sales support team
+# Parts of a page address that say where it is, not whose it is.
+shared_page_words: >-
+  about blog channel channels company docs files github.com gitlab.com group home index.html
+  linkedin.com main meta notes pages people profile projects pub site slack.com team user
+  users web wiki www youtube.com
+mail_hosts: >-
+  aol.com fastmail.com gmail.com gmx.com gmx.de gmx.net googlemail.com hey.com hotmail.com
+  icloud.com live.com mac.com mail.com me.com msn.com outlook.com pm.me proton.me
+  protonmail.com yahoo.com zoho.com
+
+# Values of a hidden record that name nobody: these keys are not read for names.
+generic_keys: >-
+  schema kind updated review_due label label_source sealed_from operator tier default_tier
+  clearance status timezone time_zone language languages pronouns relation role title
+  description platform source evidence note notes first_seen last_seen reactivated
+  previous_status previous_source previous_evidence
+generic_facts: >-
+  titles roles speakToAs timeZone timezone language languages preferredLanguages
+
+# What a caller may see of an allowed record's frontmatter. A key not listed is not shown.
+shown_frontmatter: >-
+  kind id name aka description updated timezone time_zone language languages pronouns role
+  title

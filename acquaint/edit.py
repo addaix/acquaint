@@ -250,6 +250,7 @@ def append_observation(
     kind: str = "observation",
     reactivate: bool = False,
     disclosed: Sequence[str] = (),
+    via: str | None = None,
     today: str | None = None,
 ) -> dict[str, Any]:
     """Append one dated, sourced entry to the entity's ``log/YYYY-MM.md`` (and, for ``identity``, to ``identities.yaml``).
@@ -257,7 +258,8 @@ def append_observation(
     An identity equal to an inactive one is refused, naming that entry, unless
     ``reactivate`` is set (see :func:`_append_identity`). ``disclosed`` (``interaction``
     only) lists the records the message identified, by exact id or reference, written as
-    references (``project:heron``); never the text. A refusal writes nothing.
+    references (``project:heron``); never the text. ``via`` says through whom it came, when
+    that is not the operator's own session (``caller:<name>``). A refusal writes nothing.
     """
     if kind not in OBSERVATION_KINDS:
         raise AcquaintError(
@@ -328,6 +330,7 @@ def append_observation(
         text,
         source=source or _UNSOURCED,
         disclosed=", ".join(dict.fromkeys(disclosed_refs)),
+        via=via or "",
     )
     separator = (
         ""

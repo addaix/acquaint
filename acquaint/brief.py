@@ -56,7 +56,7 @@ from acquaint.resources import data_yaml
 from acquaint.store import AcquaintError, Store
 from acquaint.trust import LABELS, link_state
 
-__all__ = ["BRIEF_SECTIONS", "CARD_SECTIONS", "compose_brief"]
+__all__ = ["BRIEF_SECTIONS", "CARD_SECTIONS", "compose_brief", "render_brief"]
 
 #: Entry-file sections a brief carries, in the order it shows them.
 CARD_SECTIONS = ("Who", "Write to them", "Read them", "Don't", "Now")
@@ -780,7 +780,7 @@ def compose_brief(
         len(lint_store(store, o["key"], today=today)["errors"]) for o in org_norms
     )
     result["lint"]["errors"] += org_lint_errors
-    result["text"] = _render(entity, result)
+    result["text"] = render_brief(entity, result)
     if (cap := spec.get("max_chars")) is not None:
         _hold_to(entity, result, int(cap), today=today, facts_budget=budgets["brief_facts_chars"],
                  labels=_fact_labels(at_write_time, record_open))  # fmt: skip
@@ -799,10 +799,10 @@ def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budg
     if len(result["text"]) <= cap:
         return
     full = result["facts"]
-    floor = len(_render(entity, {**result, "facts": []}))
+    floor = len(render_brief(entity, {**result, "facts": []}))
     if floor >= cap:
         result["facts"] = _name_and_count(full, entity)
-        result["text"] = _render(entity, result)
+        result["text"] = render_brief(entity, result)
         result["warnings"].append(
             f"the brief is {len(result['text'])} characters, over this purpose's {cap}: "
             f"what is never cut (its title, what bounds the audience, a lint failure) "
@@ -816,15 +816,15 @@ def _hold_to(entity, result: dict[str, Any], cap: int, *, today: str, facts_budg
             _fact_lines(entity, max_chars=max(0, budget), today=today, labels=labels),
             full, entity, today=today, labels=labels,
         )  # fmt: skip
-        result["text"] = _render(entity, result)
+        result["text"] = render_brief(entity, result)
     if len(result["text"]) > cap:  # not even the name and the count fit: keep the name
         named = _name_and_count(full, entity)
         result["facts"] = (
             named[:1]
-            if len(_render(entity, {**result, "facts": named[:1]})) <= cap
+            if len(render_brief(entity, {**result, "facts": named[:1]})) <= cap
             else named
         )
-        result["text"] = _render(entity, result)
+        result["text"] = render_brief(entity, result)
         if len(result["text"]) > cap:
             result["warnings"].append(
                 f"the brief is {len(result['text'])} characters, over this purpose's {cap}: "
@@ -1096,7 +1096,8 @@ def _sections(entity, brief: dict[str, Any]) -> list[tuple[str, str | None, list
     return out
 
 
-def _render(entity, brief: dict[str, Any]) -> str:
+def render_brief(entity, brief: dict[str, Any]) -> str:
+    """The Markdown of a composed brief: the sections it lists (all of them when it lists none), in order."""
     title = f"# Brief: {brief['name']} ({entity.ref})"
     scope = " · ".join(
         filter(

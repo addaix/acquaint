@@ -2,10 +2,14 @@
 """``acquaint`` on the command line: ``cw`` over :data:`acquaint.tools.TOOLS`, with ``sync_*`` as a ``sync`` group.
 
 ``--json`` anywhere prints the tool's result dict instead of text; ``-`` as the text
-of ``check`` or ``style-lint`` reads it from stdin. The exit status is the same either
-way (:func:`acquaint.render.exit_code`).
+of ``check``, ``style-lint`` or ``remember`` reads it from stdin. The exit status is the
+same either way (:func:`acquaint.render.exit_code`).
+
+``acquaint --caller NAME VERB …`` (first, before the verb) or ``$ACQUAINT_CALLER`` answers as
+that caller: three verbs, every answer filtered (:mod:`acquaint.callers`).
 """
 
+import contextlib
 import functools
 import json
 import sys
@@ -13,7 +17,7 @@ from pathlib import Path
 
 import cw
 
-from acquaint import tools
+from acquaint import callers, tools
 from acquaint.render import exit_code, render
 
 
@@ -26,6 +30,25 @@ def _command(func):
             raise cw.CommandError(str(error)) from error
 
     return command
+
+
+def _text(value):
+    """A text argument: ``-`` reads it from stdin."""
+    if value != "-":
+        return value
+    try:
+        # a caller's text is short; no more than this is ever read from one
+        return sys.stdin.read(None if callers.caller_name() is None else 10_000)
+    except UnicodeDecodeError:
+        raise tools.AcquaintError("the text on stdin is not valid UTF-8") from None
+
+
+def _split_caller(argv):
+    """``(caller, the other arguments)``. ``--caller`` counts only before the verb, where a gate writes it: after the verb it is that verb's own option, or an error."""
+    if not argv or argv[0].partition("=")[0] != "--caller":
+        return None, argv
+    _, given, name = argv[0].partition("=")
+    return (name, argv[1:]) if given else ("".join(argv[1:2]), argv[2:])
 
 
 def _audience_json(value):
@@ -62,6 +85,45 @@ def main(argv=None):
         getattr(stream, "reconfigure", lambda **_: None)(errors="backslashreplace")
     argv = list(sys.argv[1:] if argv is None else argv)
     as_json = "--json" in argv
+    caller, args = _split_caller([a for a in argv if a != "--json"])
+    try:
+        with contextlib.nullcontext() if caller is None else callers.calling_as(caller):
+            if callers.caller_name() is None:
+                code = _dispatch(args, as_json)
+            else:
+                code = _dispatch_for_caller(args, as_json)
+    except (
+        tools.AcquaintError
+    ) as error:  # raised while decoding an argument, before any tool runs
+        print(f"acquaint: {error}", file=sys.stderr)
+        code = 1
+    raise SystemExit(code)
+
+
+def _dispatch_for_caller(args, as_json):
+    """In caller mode the command line itself has only the verbs and options a caller may use, so nothing else is even parsed; no message carries what went wrong inside."""
+    callers.read_caller()  # a caller nobody listed gets no help page either
+    offered = {f.__name__: _command(f) for f in callers.for_callers(tools.TOOLS)}
+    if args and args[0] not in {*offered, "-h", "--help"}:
+        raise callers.CallerError(
+            f"refused: a caller may use only {', '.join(callers.CALLER_TOOLS)}"
+        )
+    try:
+        return cw.dispatch(
+            offered,
+            args,
+            prog="acquaint",
+            convention=cw.MODERN,
+            egress=_egress(as_json),
+            config={"remember": {"text": {"codec": _text}}},
+        )
+    except tools.AcquaintError:
+        raise
+    except Exception:  # noqa: BLE001 - a traceback shows paths and lines of records
+        raise callers.CallerError(callers.FAILED) from None
+
+
+def _dispatch(args, as_json):
     commands = {
         f.__name__.replace("_", "-"): _command(f)
         for f in tools.TOOLS
@@ -72,7 +134,7 @@ def main(argv=None):
         for f in tools.TOOLS
         if f.__name__.startswith("sync_")
     }
-    stdin = {"text": {"codec": lambda text: sys.stdin.read() if text == "-" else text}}
+    stdin = {"text": {"codec": _text}}
     disclosure = {
         "projects": {
             "flags": ["--project"],
@@ -91,25 +153,18 @@ def main(argv=None):
         "check": stdin,
         "style-lint": stdin,
         "asks-from-inbound": stdin,
+        "remember": stdin,
         "disclosure": disclosure,
         "brief": brief,
     }
-    args = [a for a in argv if a != "--json"]
-    try:
-        code = cw.dispatch(
-            commands,
-            args,
-            prog="acquaint",
-            convention=cw.MODERN,
-            egress=_egress(as_json),
-            config=config,
-        )
-    except (
-        tools.AcquaintError
-    ) as error:  # raised while decoding an argument, before any tool runs
-        print(f"acquaint: {error}", file=sys.stderr)
-        code = 1
-    raise SystemExit(code)
+    return cw.dispatch(
+        commands,
+        args,
+        prog="acquaint",
+        convention=cw.MODERN,
+        egress=_egress(as_json),
+        config=config,
+    )
 
 
 if __name__ == "__main__":
