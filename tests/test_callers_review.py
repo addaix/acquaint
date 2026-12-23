@@ -230,9 +230,9 @@ def test_every_accepted_text_reads_back_as_written(store, put, text):
 # ------------------------------------------------------- 3. notes that callers leave
 
 
-def _note(store, text, n=1):
+def _note(store, text, n=1, by="bot"):
     for i in range(n):
-        append_observation(store, "ada-lovelace", f"{text} {i}", source="caller bot, not verified", via="caller:bot", today="2026-09-02")
+        append_observation(store, "ada-lovelace", f"{text} {i}", source=f"caller {by}, not verified", via=f"caller:{by}", today="2026-09-02")
 
 
 def test_notes_of_callers_stand_apart_and_displace_nothing(store, put, monkeypatch):
@@ -257,7 +257,7 @@ def test_a_caller_may_leave_only_so_many_notes_until_they_are_reviewed(config, t
     store = Store(tmp_path / "data")
     put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"})
     most = data_yaml("callers.yaml")["limits"]["unreviewed_notes"]
-    _note(store, "likes tea", most - 1)
+    _note(store, "likes tea", most - 1, by=GUEST)
     assert run("remember", "ada-lovelace", "likes tea")[0] == 0
     code, out, err = run("remember", "ada-lovelace", "likes tea")
     assert (code, out) == (1, "") and "review" in err

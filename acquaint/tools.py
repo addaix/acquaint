@@ -66,7 +66,7 @@ from acquaint.assets import (
     release_blobs,
 )
 from acquaint.brief import audience_clearance, compose_brief
-from acquaint.callers import guarded, visible_store
+from acquaint.callers import guarded, hiding_words, visible_store
 from acquaint.factread import leaked_facts, read_fact
 from acquaint.deslop import link_findings, lint_text, normalize_via, recipient_card
 from acquaint.facts import fact_value
@@ -593,6 +593,7 @@ def lint(entity: str | None = None, *, data_dir: str | None = None) -> dict:
             "ok": False,
             "errors": [],
             "warnings": [],
+            "information": [],
             "checked": 0,
             "summary": summary,
             "text": summary,
@@ -604,9 +605,27 @@ def lint(entity: str | None = None, *, data_dir: str | None = None) -> dict:
         + f"  {f['rule']}: {f['message']}"
         for f in result["errors"] + result["warnings"]
     ]
+    # what a caller would not see, for an operator who has set one up: never a problem
+    information = [] if entity else hiding_words(store)
+    if information:
+        lines += [
+            "",
+            "Words of names that hide the most lines from a caller whose list lacks the record:",
+        ]
+        lines += [
+            f"info    {row['word']}: {row['lines']} line(s), from {', '.join(row['records'][:3])}"
+            + (f" and {len(row['records']) - 3} more" if row["records"][3:] else "")
+            for row in information
+        ]
     ok = not result["errors"]
     summary = f"{result['checked']} checked, {len(result['errors'])} error(s), {len(result['warnings'])} warning(s)"
-    return {"ok": ok, **result, "summary": summary, "text": "\n".join(lines + [summary])}
+    return {
+        "ok": ok,
+        **result,
+        "information": information,
+        "summary": summary,
+        "text": "\n".join(lines + [summary]),
+    }
 
 
 def disclosure(

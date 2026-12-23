@@ -22,8 +22,10 @@ limits:
   observation_chars: 500      # the longest text a caller may `remember`
   form_words: 8               # a longer value of a hidden record is a sentence, not a name
   substring_from: 5           # a name this long is found inside a longer word too
-  unreviewed_notes: 20        # what callers may leave on one record before the operator reviews it
+  unreviewed_notes: 20        # what one caller may leave on a record before the operator reviews it
+  unreviewed_notes_in_all: 100  # and all callers together: one cannot use up what another may leave
   notes_in_a_brief: 3         # how many of those the operator's brief quotes, in their own section
+  words_listed: 10            # how many of the words that hide the most lines lint lists
 
 # Words so common that a name made of one (Will, May, An, So) would hide every sentence.
 # Alone, such a name counts only when it is written with a capital. The rest of the name,
@@ -50,7 +52,158 @@ not_alone: >-
 given_too: >-
   al bin da das del den di do du el la le san ten van von
 
-# Words of a handle, an address or a page that say what it is, not whose.
+# Plain English words. One that comes only from the name of an org or a project (`First
+# Principles`, `Annual Report`) counts with a capital only, or it would hide every sentence;
+# the whole name counts in any case. Words of people's names are never excused, and a word
+# missing here hides too much, never too little: `acquaint lint` lists those that hide most.
+title_common: >-
+  able above academic academy access accessible accord account acting action active activity
+  actual adult advance advanced adventure advice advisory affair africa african after again
+  agency agenda agent aggregate agile agreement agriculture aid aim air alert alliance allied
+  alpha alternative always amazing ambition america american analysis analyst analytic
+  analytics ancient angle animal annual answer any anything apart apparent applied apply
+  approach arch architect architecture archive area arena argument arm army around array art
+  article artificial artist asia asian aspect assembly asset assist assistance assistant
+  associate association assured atlantic attention audience audio audit authority auto
+  automatic automation available avenue average award aware awareness away baby back
+  background balance ball band bank bar base baseline basic basis batch battle beach beat
+  beautiful beauty become bed before began begin beginner beginning behavior behaviour being
+  belief believe benchmark benefit best beta better between beyond big bill bio biology bird
+  birth bit black blank block blood blue board boat body bold bond bone bonus book border both
+  bottom boundary bowl box brain branch brand brave bread break breakfast breaking breath
+  bridge brief bright bring british broad broadcast brother brown browser budget buffer bug
+  build builder building built bulletin business busy button buy cabinet cable calendar call
+  calm camera camp campaign campus canvas capacity capital capture car carbon card care career
+  careful case cash catalog catalogue cause celebration cell center central centre century
+  certain certificate chain chair challenge champion chance change channel chapter character
+  charge charity chart charter check chemical chemistry chief child children choice choose
+  church cinema circle circuit citizen city civic civil claim class classic classical
+  classroom clean clear climate clinic clinical clock close closed cloud coach coast code
+  coding coffee cognitive cold collaboration collaborative collection collective college color
+  colour column combined comfort command comment commerce commercial commission commitment
+  committee common commons communication commute compact company comparative compare compass
+  competition complete complex compliance component compute computer computing concept concern
+  concert conference confidence connect connected connection conscious conservation consortium
+  construction consumer contact container contemporary content contest context continental
+  continuous contract control convention conversation cooperative copy core corner corporate
+  correct cost council counsel count country county course court cover craft create creation
+  creative creator credit crew crisis critical cross crowd cultural culture curious currency
+  current curriculum custom customer cut cycle daily dance dark data database date day dead
+  deal debate decade decision deck deep default defence defense degree delivery demand demo
+  democracy democratic dental department depth design designer desk destination detail develop
+  developer development device dialogue diary different digital dinner direct direction
+  director directory discover discovery discussion disease display distance distributed
+  district diverse diversity division doctor document documentation dog domain door double
+  down draft drama draw drawing dream drink drive driver drug dry due dynamic each early earth
+  east eastern easy eat ecology economic economics economy ecosystem edge edition editor
+  editorial education educational effect effective efficiency effort eight elder election
+  electric electronic element elementary eleven embedded emergency emerging emotion empire
+  employee empty enable encounter end energy engage engagement engine engineer engineering
+  english enough enterprise entertainment entire entry environment environmental equal
+  equality equipment equity era error essential estate ethical ethics europe european
+  evaluation evening event ever every everyday everyone everything evidence evolution example
+  excellence exchange executive exercise exhibition existing expedition experience experiment
+  experimental expert exploration explore explorer export express expression extended
+  extension external extra eye face facility fact factor factory faculty fair faith fall
+  family famous far farm fashion fast father feature federal federation feedback feeling
+  fellow fellowship female festival few fiction field fifth fifty fight figure file film final
+  finance financial find finding fine finger fire firm first fiscal fish fit fitness five fix
+  flash flat fleet flexible flight floor flow flower focus folder follow food foot football
+  force forecast foreign forest forever form formal format former formula forum forward found
+  foundation founder four fourth fraction frame framework free freedom french frequency fresh
+  friend friendly friendship from front frontier fruit fuel full fun function functional fund
+  fundamental funding future gallery game gap garden gas gate gather gathering general
+  generation generative generic gentle geography german giant gift girl give giving glass
+  global globe go goal going gold golden good government grade graduate grammar grand grant
+  graph graphic gray great green grey grid ground group growing growth guard guest guidance
+  guide guild habit half hall hand handbook happen happiness happy harbor harbour hard
+  hardware harmony head headquarters health healthcare healthy hear hearing heart heat heavy
+  height help helper here heritage hero hidden high higher highway hill historic historical
+  history hold holding holiday home honest hope horizon horse hospital host hot hotel hour
+  house household housing hub huge human humanities humanity hundred hybrid ice idea ideal
+  identity image imagination imaging immediate impact important improve improvement inclusion
+  inclusive income independent index india indian individual indoor industrial industry
+  infinite influence information infrastructure initial inner innovation innovative input
+  inquiry inside insight inspiration institute institution instruction instrument insurance
+  integrated integration integrity intelligence intelligent intensive interaction interactive
+  interest interface interior internal international internet interview invention
+  investigation investment island issue item job join joint journal journalism journey joy
+  judge jump junior just justice keep kernel key kid kind kitchen know knowledge known lab
+  labor laboratory labour lake land landing landscape language large last late later latest
+  latin launch law layer lead leader leadership leading league lean learn learner learning
+  least leave lecture left legacy legal lesson letter level library license life lifetime lift
+  light lighthouse like limit line linear link list listen listening literacy literary
+  literature little live living loan local location lock logic logical logistics long longer
+  look loop lost love low lower luck lunch luxury machine magazine magic mail main maintenance
+  major maker making male manage management manager manual manufacturing many map mapping
+  marathon march marine market marketing marketplace master match material math mathematics
+  matrix matter maximum may meaning measure measurement mechanical mechanics media medical
+  medicine medium meet meeting member membership memorial memory mental mentor menu merchant
+  message metal method metro micro middle military milk million mind mindful mine mini minimal
+  minimum ministry minor minute mirror mission mix mixed mobile mobility mode model modern
+  module moment money monitor monitoring month monthly moral more morning mother motion motor
+  mountain mouth move movement movie moving much multi multiple museum music musical mutual
+  mystery name narrative nation national native natural nature near need neighbor neighborhood
+  neighbour neighbourhood nerve net network neural neutral never new news newsletter newspaper
+  next night nine noble noise normal north northern note nothing notice novel now nuclear
+  number nurse nutrition object objective observation observatory ocean offer office official
+  often oil old one ongoing online only open opening opera operating operation operational
+  operator opinion opportunity optical optimal option oral orange order ordinary organic
+  organization original other outcome outdoor output outreach outside over overview own owner
+  pacific pack package page pain paint painting pair palace panel paper parallel parent park
+  part participation particular partner partnership party pass passage passenger past patch
+  path patient pattern pay payment peace peer pension people perfect performance period
+  permanent person personal personality perspective phase philosophy phone photo photography
+  physical physics piano picture piece pilot pink pioneer place plain plan planet planning
+  plant plastic plate platform play player playground plus pocket poem poetry point policy
+  political politics pool poor popular population port portal portfolio position positive
+  possible post postal potential power powerful practical practice precision premium
+  preparation prescription presence present presentation preservation press pressure
+  prevention preview price pricing primary prime principal principle print prior priority
+  private prize process processing produce producer product production profession professional
+  profile profit program programming progress progressive project promise promotion proof
+  property proposal protection protein protocol prototype proud provider public publication
+  publisher publishing pulse pure purple purpose quality quantum quarter quarterly question
+  quick quiet quiz race radar radical radio rail rain rainbow raise random range rapid rate
+  raw reach reaction reactive reader reading ready real reality rebuild recent recipe record
+  recovery recreation recruitment red redesign reference reform refresh regional register
+  registry regular regulation relation relationship relative relay release reliable relief
+  religion remote renewable renewal rental repair report reporting repository request rescue
+  research researcher reserve residence residential resilience resilient resource response
+  responsible rest restaurant restoration result retail retreat return review revolution rich
+  ride right ring rise rising risk river road robot robotics rock role room root round route
+  royal rule run running rural safe safety sale salon sample sand satellite save saving scale
+  school science scientific scientist scope screen script sea search season second secondary
+  secret section sector secure security seed self seminar senior sense sensor series serious
+  server service session set setting settlement seven shape share shared sharing sheet shelter
+  shift ship shop shopping short show side sight sign signal silence silent silver similar
+  simple simulation single sister site situation six size skill sky sleep slow small smart
+  smile smooth social society soft software soil solar solid solution song sound source south
+  southern space spatial speaker speaking special specialist species specific speech speed
+  spirit spiritual sport spot spring sprint square stable stack staff stage standard star
+  start starter startup state statement station statistical statistics status steady step
+  stock stop storage store story strategic strategy stream street strength strong structural
+  structure student studio study style subject success sugar suite summary summer summit sun
+  super supply support surface surgery survey survival sustainability sustainable sweet swift
+  swim switch symposium system table tablet tactical talent talk target task tax tea teacher
+  teaching team tech technical technique technology teen telephone television temple ten term
+  test testing text theater theatre theme theory therapy thing think thinking third thousand
+  three through ticket tiger time tiny tip title today together tomorrow tool toolkit top
+  topic total touch tour tourism toward tower town toy track tracker trade tradition
+  traditional traffic trail train trainer training transaction transfer transform
+  transformation transition translation transport travel treatment tree trend trial triangle
+  trip true trust truth tutorial twelve twenty twin two type typical ultimate under
+  underground understanding union unique unit united unity universal universe university
+  unknown update upgrade upper urban user usual utility vacation valid valley valuable value
+  variable variety various vector vehicle venture venue verification version vertical very
+  veteran video view village vintage virtual virtue vision visit visitor visual vital vocal
+  voice volume voluntary volunteer vote walk wall war warm warning waste watch water wave way
+  wealth wearable weather web website wedding week weekend weekly welcome welfare well
+  wellbeing wellness west western wheel white whole wide wild wilderness wind window wine wing
+  winter wireless wisdom wise women wonder wood word work worker working workplace workshop
+  world worldwide writer writing written year yellow young youth zero zone
+# Words of a handle, a mailbox or a page address that say what it is, not whose. Never applied
+# to a name: somebody may be called House, or Dev.
 handle_words: >-
   account admin announcements app blog bot chat channel co com contact dev developer eng
   example general group hello help hq http https info io launch mail me net news official
@@ -72,6 +225,9 @@ shared_page_words: >-
   linkedin.com main medium.com meta notes notion.site notion.so orgs pages people profile
   posts projects pub shop site slack.com substack.com t.me team twitter.com user users wa.me
   web wiki wordpress.com www x.com youtube.com
+  all asc auth campaign category desc edit en false filter from id key lang lib list locale medium
+  mode new no none null offset order page query redirect ref search sort source src start tab
+  term text to token true type utm uri url v version view yes
 # The second level of a country's domains: the name is before it (`quillfeather.co.uk`).
 second_levels: >-
   ac co com edu gob gov ne net or org
@@ -87,10 +243,18 @@ mail_hosts: >-
 name_keys: >-
   id name aka vocabulary nickname former_name display_name value handle address url website
   repo meta_repo github_org ref thread archive do native_id covers
+# Those of them that hold a handle or an address (a value with a space in it is a name all the
+# same); only there do `handle_words` count for nothing.
+handle_keys: >-
+  value handle address url website repo meta_repo github_org ref thread archive native_id covers
 # The value is the id of a record (or a list of them). One that names no record is a name:
 record_keys: >-
   to from next readers recipients person people project org group affiliation sealed_from
   disclosed
+# The value is the name of an org or a project: its plain words count with a capital only.
+title_keys: >-
+  project projects org orgs group groups affiliation affiliations organization organizations
+  organisation organisations company employer
 # The value names nobody, or is prose (a sentence about somebody is not a name for them):
 generic_keys: >-
   schema kind updated checked date review_due consolidated_through through content style
@@ -104,6 +268,7 @@ generic_keys: >-
   asks said ask kind history anchor claims promises corrections respond_by complete_by basis
   register proposed rests_on decision_records
   assets blob alt usage variants record
+  full components units contexts
 # Topics of `facts.yaml` that name nobody, and those of which only the whole value counts.
 generic_facts: >-
   titles roles speakToAs timeZone timezone language languages preferredLanguages birthday
@@ -119,7 +284,9 @@ record_files:
   not_read:
     trust.yaml: "tiers and dates; its sources are prose"
     assets/manifest.yaml: "alt texts and hashes, about the record itself"
-  # digests/*.md are read (the conversation and its title); log/ and research/ are prose
+    research/: "working papers, never shown to a caller; a name in them is in no answer"
+  # digests/*.md are read (the conversation and its title); log/ is prose. Any other YAML file
+  # in a record is an error in lint and refuses every caller: nobody would read a name in it.
   not_in_a_record: >-
     POLICY.md _tombstones.yaml _defaults/rules.yaml
 

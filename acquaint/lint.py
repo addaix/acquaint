@@ -37,13 +37,13 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   ``[source: …]`` anchor (**error**); a quote longer than 25 words in one (**warning**);
 - ``operator:`` anywhere but as ``true`` on a person, or on more than one record (**error**); ``acquaint.lookup.SELF`` then names that one record;
   no record marked in a store that keeps typed facts (a person's ``facts.yaml``) and has no anchor in the local config (**warning**): the operator's own card has nothing to read;
-- files of a record without its entry file, a name YAML does not read as text (``name: No``), a key repeated in one mapping (**error**), and a label or seal written where none is read (**warning**): an outside caller (:mod:`acquaint.callers`) is refused or kept from it;
+- files of a record without its entry file, a name or alias YAML does not read as text (``name: No``), a key repeated in one mapping, a YAML file no part of the package reads (``identities.yml``) (**error**), and a label or seal written where none is read (**warning**): an outside caller (:mod:`acquaint.callers`) is refused or kept from it (:func:`naming_problems` is the list of what refuses, for both);
 - a ``facts.yaml`` (:mod:`acquaint.facts`) whose facts lack a value, a known label, a usable source or a ``YYYY-MM-DD`` ``recorded`` date (**error**), or whose ``review_by`` has passed (**warning**);
 - a file that does not parse, or is not valid UTF-8, an entry file the store cannot
   address (a capitalised or linked folder, ``profile.md``), and a broken
   ``_tombstones.yaml`` are **errors**, reported and skipped, never a crash;
 - POLICY.md tripwires, instruction-like text, expired ``Now`` items, a passed
-  ``review_due``, non-text aliases, links to unknown entities, an oversized entry file,
+  ``review_due``, links to unknown entities, an oversized entry file,
   and a data root that is or sits inside a code repository are **warnings**.
 
 Links are checked against an index of the store built once, so linting grows with the
@@ -54,7 +54,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import date
 from typing import Any
 
@@ -99,7 +99,9 @@ __all__ = [
     "AI_TOLERANCES",
     "PREFERENCE_SECTIONS",
     "SOURCED_FILES",
+    "files_with_names",
     "lint_store",
+    "naming_problems",
     "policy_hits",
 ]
 
@@ -456,8 +458,8 @@ def names_not_text(entity: Entity) -> list[tuple[str, str]]:
     """``(file, message)`` for each name YAML read as something else: ``name: No`` is ``false``, and nobody of that name would be found."""
 
     def bad(value: Any, *, numbers: bool) -> bool:
-        if isinstance(value, list):  # a number among aliases is a warning of its own
-            return any(bad(v, numbers=False) for v in value)
+        if isinstance(value, list):
+            return any(bad(v, numbers=numbers) for v in value)
         return isinstance(value, bool) or (
             numbers and value is not None and not isinstance(value, str)
         )
@@ -467,12 +469,77 @@ def names_not_text(entity: Entity) -> list[tuple[str, str]]:
         (ENTRY_FILE, f"{key} {hint}")
         for key, value in entity.meta.items()
         if (key == "name" and isinstance(value, list))
-        or (_NAME_KEY.search(str(key).lower()) and bad(value, numbers=key == "name"))
+        or (
+            _NAME_KEY.search(str(key).lower())
+            and bad(value, numbers=key in ("name", "aka"))
+        )
     ]
     found += [
         ("identities.yaml", f"the value of a {i.get('platform')} identity {hint}")
         for i in entity.identities
         if isinstance(i.get("value"), bool)
+    ]
+    return found
+
+
+def _record_files(which: str) -> set[str]:
+    listed = data_yaml("callers.yaml")["record_files"][which]
+    return set(listed.split() if isinstance(listed, str) else listed)
+
+
+def files_with_names(entity: Entity) -> list[str]:
+    """The files of a record that can hold a name of what it is about (``record_files: read`` in ``callers.yaml``, and every digest): what :mod:`acquaint.callers` searches, and what must be read in full for that."""
+    read = _record_files("read")
+    return [
+        name
+        for name in entity
+        if name in read or (name.startswith("digests/") and name.endswith(".md"))
+    ]
+
+
+def _unknown_yaml(entity: Entity) -> list[str]:
+    """YAML files the package does not know (``identities.yml``): nothing reads them, so a name kept there would be looked for by nobody. A folder listed with its ``/`` is left alone."""
+    known = _record_files("read") | _record_files("not_read")
+    folders = tuple(name for name in known if name.endswith("/"))
+    return [
+        name
+        for name in entity
+        if name.lower().endswith((".yaml", ".yml"))
+        and name not in known
+        and not name.startswith(folders)
+    ]
+
+
+def naming_problems(
+    entity: Entity, *, read: Callable[[str], tuple[Any, str, list[str]]] | None = None
+) -> list[tuple[str, str, str]]:
+    """``(file, rule, message)`` for everything that may hide a name of this record: a file that cannot be read in full, a name that is no text, a file nobody reads.
+
+    With any of these an outside caller is refused (:mod:`acquaint.callers`), and lint
+    reports each as an error: one list for both. ``read(name)`` gives a file as
+    :func:`acquaint.records.read_in_full` does.
+    """
+    read = read or (lambda name: read_in_full(name, entity.text(name)))
+    found = []
+    for error in entity.errors:
+        file, _, message = error.partition(": ")
+        found.append((file, "unparseable", message))
+    for name in files_with_names(entity):
+        data, _, problems = read(name)
+        for problem in problems:
+            rule = "repeated-key" if "twice" in problem else "unparseable"
+            found.append((name, rule, problem))
+        if name == FACTS_FILE and not problems:
+            if not (isinstance(data, Mapping) and isinstance(data.get("facts"), Mapping)):  # fmt: skip
+                found.append((name, "unparseable", "it has no `facts:` mapping"))
+    found += [(file, "name-not-text", message) for file, message in names_not_text(entity)]  # fmt: skip
+    found += [
+        (
+            name,
+            "unknown-file",
+            "no part of acquaint reads this file, so a name in it would be missed; rename it (`.yaml`, one of the documented names) or move it to research/",
+        )
+        for name in _unknown_yaml(entity)
     ]
     return found
 
@@ -499,6 +566,22 @@ def _misplaced_labels(entity: Entity) -> Iterator[tuple[str, str]]:
 
 
 def _lint_entity(
+    store: Store, key: str, today: str, keys: set[str], ids: set[str]
+) -> list[dict]:
+    """Every finding on one record, whatever refuses an outside caller among them (:func:`naming_problems`), each said once."""
+    found = _record_findings(store, key, today, keys, ids)
+    said = {
+        (f["file"], "unparseable" if f["file"] == FACTS_FILE else f["rule"])
+        for f in found
+        if f["severity"] == "error"
+    }
+    for file, rule, message in naming_problems(Entity(store, key)):
+        if (file, rule) not in said and (file, "unparseable") not in said:
+            found.append(_finding("error", key, file, None, rule, message))
+    return found
+
+
+def _record_findings(
     store: Store, key: str, today: str, keys: set[str], ids: set[str]
 ) -> list[dict]:
     entity = Entity(store, key)
@@ -569,10 +652,6 @@ def _lint_entity(
         for problem in read_in_full(name, entity[name])[2]:
             if "twice" in problem and name != FACTS_FILE:
                 add("error", name, None, "repeated-key", problem)
-            elif name in SOURCED_FILES:
-                add("error", name, None, "unparseable", problem)
-    for problem in names_not_text(entity):
-        add("error", problem[0], None, "name-not-text", problem[1])
     for file, where in _misplaced_labels(entity):
         add(
             "warning",
@@ -581,18 +660,6 @@ def _lint_entity(
             "misplaced-label",
             f"{where} has a label or a seal, which is not read there (only an outside caller is kept from it): put [label: …] or [sealed-from: …] on the lines it is about, or label the record",
         )
-    raw_aka = meta.get("aka")
-    if any(
-        not isinstance(a, str) for a in (raw_aka if isinstance(raw_aka, list) else [])
-    ):
-        add(
-            "warning",
-            ENTRY_FILE,
-            None,
-            "aka-not-text",
-            "aliases should be text; quote numbers and dates",
-        )
-
     budgets = data_yaml("policy.yaml")["budgets"]
     profile = entity.text(ENTRY_FILE)
     lines = profile.count("\n") + (0 if profile.endswith("\n") or not profile else 1)
@@ -895,6 +962,16 @@ def _keeps_person_facts(store: Store) -> bool:
     return False
 
 
+def _unopened(entity: Entity) -> str:
+    """The first file of a record that cannot be opened, or ``""``."""
+    for name in entity:
+        try:
+            entity[name]
+        except Exception:  # noqa: BLE001 - whatever stops the reading, this is the file
+            return name
+    return ""
+
+
 def lint_store(
     store: Store, key: str | None = None, *, today: str | None = None
 ) -> dict[str, Any]:
@@ -920,7 +997,7 @@ def lint_store(
                     "",
                     None,
                     "unreadable",
-                    f"could not be checked: {type(error).__name__}: {error}",
+                    f"{_unopened(Entity(store, k)) or 'the record'} could not be checked: {type(error).__name__}: {error}",
                 )
             )
     if key is None:
@@ -943,7 +1020,7 @@ def lint_store(
                     path,
                     None,
                     "no-entry-file",
-                    f"files of a record without its {ENTRY_FILE}: the store does not see them; add the entry file, or move them away",
+                    f"files of a record without its {ENTRY_FILE}, or a folder that is a link: the store does not see them; add the entry file, or move them",
                 )
             )
         findings += _operator_findings(store)

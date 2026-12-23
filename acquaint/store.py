@@ -32,6 +32,7 @@ capitalised folder, a linked folder, ``profile.md``) are listed by :meth:`Store.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -51,6 +52,7 @@ __all__ = [
     "AcquaintError",
     "Entity",
     "Store",
+    "StoreChanged",
     "config_path",
     "data_dir",
     "kind_dir",
@@ -79,6 +81,10 @@ _YAML_LISTS = (
 
 class AcquaintError(Exception):
     """An expected failure with a message meant for the person or agent that asked."""
+
+
+class StoreChanged(AcquaintError):
+    """Somebody wrote to the store while it was being read as a whole."""
 
 
 # ------------------------------------------------------------------------- paths
@@ -597,7 +603,8 @@ class Store(MutableMapping):
         """Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
 
         A folder counts as holding records when it is one of :data:`KIND_DIRS` or has at
-        least one record; hidden files and a README are not counted.
+        least one record; hidden files and a README are not counted. A linked folder inside
+        a record is one more (``research/`` apart): what it holds is not listed either.
         """
         paths = self._paths()
         entries = {p.rpartition("/")[0] for p in paths if p.count("/") == 2 and p.lower().endswith("/" + ENTRY_FILE.lower())}  # fmt: skip
@@ -609,6 +616,14 @@ class Store(MutableMapping):
                 continue
             if len(parts) > 2 and "/".join(parts[:2]) not in entries:
                 found.add("/".join(parts[:2]))
+            elif (  # a folder that is a link: the store does not list what is in it
+                self.root is not None
+                and len(parts) > 3
+                and parts[2] != "research"
+                and path.lower().endswith((".md", ".yaml", ".yml"))
+                and os.path.islink(self.root.joinpath(*parts[:-1]))
+            ):
+                found.add("/".join(parts[:-1]))
             elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
                 found.add(path)
         return sorted(found)
@@ -636,17 +651,43 @@ class Store(MutableMapping):
     def snapshot(self) -> Store:
         """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used.
 
-        It does not say what the store could not address: ask :meth:`misnamed` and
-        :meth:`orphans` of the store itself, after the copy is made.
+        The files are listed again after they are read, with their times and sizes. When
+        something changed meanwhile the store is read once more, and a second time it is
+        refused (:class:`StoreChanged`): a record renamed or added in between would be
+        missing from the copy, and nobody would know. A store with files it cannot address
+        (:meth:`misnamed`, :meth:`orphans`) is refused too (:class:`AcquaintError`).
         """
-        if self.root is None:
-            return Store(files=dict(self.files), self_id=self.self_id)
+        for _ in range(2):
+            before = self._stamps()
+            unseen = [*self.misnamed(), *self.orphans()]
+            files = {}
+            for path in before:
+                try:
+                    files[path] = self.files[path]
+                except (KeyError, OSError):  # it went away, or may not be opened
+                    unseen.append(path)
+            if self._stamps() == before:
+                break
+        else:
+            raise StoreChanged("the store changed while it was read; try again")
+        if unseen:
+            raise AcquaintError("the store has files it cannot read; run `acquaint lint`")
+        return Store(files=files, self_id=self.self_id)
+
+    def _stamps(self) -> dict[str, tuple]:
+        """Every text file of the records and the defaults, with what changes when it is written to: its time, size and place on the disk."""
         texts = (".md", ".yaml", ".yml")
-        paths = [f"{key}/{name}" for key in self for name in self._entity_files(key) if name.endswith(texts)]  # fmt: skip
-        paths += [p for p in ("_defaults/rules.yaml",) if p in self.files]
-        return Store(
-            files={path: self.files[path] for path in paths}, self_id=self.self_id
-        )
+        if self.root is None:
+            return {p: (hash(t),) for p, t in list(self.files.items())}
+        paths = {*self._paths(), "_defaults/rules.yaml"}
+        found = {}
+        for path in sorted(paths):
+            hidden = any(part.startswith(".") for part in path.split("/"))
+            if path.lower().endswith(texts) and not hidden:
+                with contextlib.suppress(FileNotFoundError):
+                    at = os.stat(self.root / path)
+                    found[path] = (at.st_mtime_ns, at.st_ctime_ns, at.st_size, at.st_ino)
+        return found
 
     def misnamed(self) -> list[str]:
         """Entry files on disk the store cannot address: a folder or file name not in lowercase ``kind/id/PROFILE.md`` form, or a linked folder."""

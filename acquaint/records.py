@@ -49,7 +49,9 @@ __all__ = [
     "join_frontmatter",
     "load_yaml",
     "load_yaml_audited",
+    "log_place",
     "next_log_id",
+    "reviewed_through",
     "normalize_newlines",
     "normalize_title",
     "parse_log",
@@ -690,6 +692,7 @@ def source_problem(text: str) -> str | None:
 
 #: How the ``via`` field of a log entry starts when an outside program wrote it (:mod:`acquaint.callers`).
 CALLER_VIA = "caller:"
+_REVIEWED_RE = re.compile(r"(?P<log>log/\d{4}-\d{2}\.md)(?:#e?(?P<entry>\d+))?")
 
 
 def from_caller(entry: dict) -> str | None:
@@ -700,6 +703,21 @@ def from_caller(entry: dict) -> str | None:
     """
     via = str(entry.get("via", ""))
     return via.removeprefix(CALLER_VIA).strip() if via.startswith(CALLER_VIA) else None
+
+
+def reviewed_through(meta: dict) -> tuple[str, int]:
+    """The last log entry the operator went through (``consolidated_through: log/2026-09.md#e07`` in the entry file), to compare with :func:`log_place`. Anything written otherwise says nothing was.
+
+    >>> reviewed_through({"consolidated_through": "log/2026-09.md#e07"}), reviewed_through({"consolidated_through": "zzz"})
+    (('log/2026-09.md', 7), ('', 0))
+    """
+    match = _REVIEWED_RE.fullmatch(str(meta.get("consolidated_through") or "").strip())
+    return (match["log"], int(match["entry"] or 0)) if match else ("", 0)
+
+
+def log_place(name: str, entry_id: str) -> tuple[str, int]:
+    """Where an entry stands in time: its log file, then its number."""
+    return name, int(re.sub(r"\D", "", entry_id) or 0)
 
 
 def parse_log(text: str) -> list[dict]:

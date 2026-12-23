@@ -54,6 +54,8 @@ from acquaint.lookup import NO_CHANNEL_NAMED, identity_status, reach_channels
 from acquaint.records import (
     fact_tags,
     from_caller,
+    log_place,
+    reviewed_through,
     item_blocks,
     parse_log,
     split_frontmatter,
@@ -272,14 +274,19 @@ def _by_title(section_map: dict[str, str]) -> dict[str, str]:
 
 
 def _recent_observations(entity, limit: int) -> tuple[list[dict], list[dict]]:
-    """The newest ``limit`` log entries, and apart from them every one an outside caller left: those never take the place of the operator's own."""
+    """The newest ``limit`` log entries, and apart from them every one an outside caller left that nobody went through yet: those never take the place of the operator's own."""
+    seen = reviewed_through(entity.meta)
     entries = [
         {**entry, "ref": f"{name}#{entry['id']}"}
         for name in sorted(n for n in entity if n.startswith("log/"))
         for entry in parse_log(entity[name])
     ]
     own = [entry for entry in entries if from_caller(entry) is None]
-    callers = [entry for entry in entries if from_caller(entry) is not None]
+    callers = [
+        entry
+        for entry in entries
+        if from_caller(entry) is not None and log_place(*entry["ref"].split("#")) > seen
+    ]
     return (own[-limit:] if limit else own), callers
 
 

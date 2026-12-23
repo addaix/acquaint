@@ -242,7 +242,8 @@ def _is_spaceless(text: str) -> bool:
     )
 
 
-def _singulars(text: str) -> Iterator[str]:
+def singulars(text: str) -> Iterator[str]:
+    """A word, and what it may be the plural of."""
     yield text
     if text.endswith("ies"):
         yield text[:-3] + "y"
@@ -251,22 +252,33 @@ def _singulars(text: str) -> Iterator[str]:
             yield text[: -len(ending)]
 
 
+def _is_plain(word: str) -> bool:
+    """Whether a word of a title is plain English (``title_common``, ``not_alone``), in the singular or not."""
+    plain = policy_words("title_common") | policy_words("not_alone")
+    return any(form in plain for form in singulars(word))
+
+
 class Names:
     """A set of names to look for in text.
 
     ``whole`` are forms that name somebody as they stand (a full name, an alias, a handle, an
     email). ``parts`` are names whose every word counts by itself too (``Zoë``, ``Page``), less
     the words that name nobody (``not_alone``); a name made only of those (``Al Do``), and the
-    first word of a ``given`` name (``Van Bracken``), count with a capital. ``loose`` are forms
-    that hold a name among other things (a handle, a domain's label, a project's codename):
-    each word counts, less ``handle_words`` and the forms in ``but``; and a loose form of one
+    first word of a ``given`` name (``Van Bracken``), count with a capital. ``titles`` are the
+    names of orgs and projects: as ``parts``, but a plain English word of one
+    (``title_common``: ``First Principles``) counts with a capital only, unless something
+    else asks for it in any case. ``loose`` are forms that hold a name among other things (a
+    project's codename): each word counts, less the forms in ``but``; and a loose form of one
     word may be several glued together (``zoequillfeather``), so its beginnings and ends count
-    as words. ``exact`` keeps to the forms as written, with no search inside longer words:
+    as words. ``handles`` are loose too, and their ``handle_words`` (``dev``) count for nothing. ``exact`` keeps to the forms as written, with no search inside longer words:
     right for what may be *shown*.
 
-    >>> handles = Names(loose=["zoe.quillfeather_dev", "zoebracken"])
+    >>> handles = Names(handles=["zoe.quillfeather_dev", "zoebracken"])
     >>> [handles.found_in(t) for t in ("Quillfeather", "for Bracken", "the dev team")]
     [True, True, False]
+    >>> title = Names(["Open Quill"], titles=["Open Quill"])
+    >>> [title.found_in(t) for t in ("the quill plan", "ask Open", "an open door", "open quill")]
+    [True, True, False, True]
     """
 
     def __init__(
@@ -275,7 +287,9 @@ class Names:
         parts: Iterable[str] = (),
         *,
         given: Iterable[str] = (),
+        titles: Iterable[str] = (),
         loose: Iterable[str] = (),
+        handles: Iterable[str] = (),
         but: frozenset[str] = frozenset(),
         exact: bool = False,
     ):
@@ -284,7 +298,9 @@ class Names:
         self._spaceless: set[str] = set()
         self._inside: dict[str, set[str]] = {}
         self._pieces: set[str] = set()
-        self._capital: set[str] = set()
+        self._capital: set[str] = set()  # words that count with a capital only
+        self._capital_runs: set[str] = set()  # and words that do so side by side
+        self._any_case: set[str] = set()  # what some name asks for in any case
         self._exact = exact
         self._least = _limit("substring_from")
         for form in whole:
@@ -292,17 +308,22 @@ class Names:
                 self._add(words(spelling))
                 self._add(words(_ARTICLE.sub("", spelling)))  # "the bird project"
         nobody = policy_words("not_alone")
-        for name in parts:
-            for spelling in _spellings(str(name)):
+        names = [(str(name), False) for name in parts]
+        for name, title in [*names, *((str(name), True) for name in titles)]:
+            for spelling in _spellings(name):
                 found = [w for w in words(spelling) if len(w) > 1 and not w.isdigit()]
                 for word in [w for w in found if w not in nobody] or found:
-                    self._add([word])
-                self._add_runs(words(spelling))
+                    self._add([word], capital=title and _is_plain(word))
+                self._add_runs(words(spelling), title=title)
         for name in given:
             if (found := words(str(name))) and found[0] in policy_words("given_too"):
                 self._add(found[:1])
         for form in loose:
+            self._add_loose(str(form), nobody, but)
+        for form in handles:
             self._add_loose(str(form), nobody | policy_words("handle_words"), but)
+        self._capital -= self._any_case
+        self._capital_runs -= self._any_case
         self._longest = max(map(len, self._forms), default=0)
 
     @property
@@ -310,13 +331,18 @@ class Names:
         """The forms looked for, compacted."""
         return frozenset(self._forms)
 
-    def _add_runs(self, found: list[str]) -> None:
-        """Neighbouring words of a name written as one: ``Jeanluc``, ``ODea``."""
+    @property
+    def words_in_any_case(self) -> frozenset[str]:
+        """The single words looked for whatever their case."""
+        return frozenset(s[0] for s in self._sequences if len(s) == 1 and s[0] in self._any_case)  # fmt: skip
+
+    def _add_runs(self, found: list[str], *, title: bool = False) -> None:
+        """Neighbouring words of a name written as one: ``Jeanluc``, ``ODea``. In a title, plain words side by side (``open science``) count with a capital, or written as one."""
         common = policy_words("not_alone") | policy_words("capital_only")
         for i in range(len(found)):
             for j in range(i + 2, min(len(found), i + 4) + 1):
                 if any(len(w) > 1 and w not in common for w in found[i:j]):
-                    self._add(found[i:j])
+                    self._add(found[i:j], capital=title and all(map(_is_plain, found[i:j])))  # fmt: skip
 
     def _add_loose(self, form: str, nobody: frozenset[str], but: frozenset[str]) -> None:
         for spelling in _spellings(form) | {_split_humps(form)}:
@@ -337,9 +363,17 @@ class Names:
         common = form in policy_words("capital_only") or form in policy_words("not_alone")
         self._forms.add(form)
         self._sequences.add(tuple(sequence))
-        if len(sequence) == 1 and (capital or len(form) == 1 or common):
+        if len(sequence) == 1 and (len(form) == 1 or common):
             self._capital.add(form)
-        elif _is_spaceless(form):
+            return
+        if not capital:
+            self._any_case.add(form)
+        elif len(sequence) == 1:
+            self._capital.add(form)
+            return
+        else:
+            self._capital_runs.add(form)
+        if _is_spaceless(form):
             self._spaceless.add(form)
         elif len(form) >= self._least:
             self._inside.setdefault(form[: self._least], set()).add(form)
@@ -359,10 +393,12 @@ class Names:
                 joined += found[j].text
                 if len(joined) > self._longest + 3:
                     break
-                form = next((s for s in _singulars(joined) if s in self._forms), None)
+                form = next((s for s in singulars(joined) if s in self._forms), None)
                 if form is None:
                     continue
                 if form in self._capital and not self._exact and i == j and not first.capital:  # fmt: skip
+                    continue
+                if form in self._capital_runs and i < j and not any(w.capital for w in found[i : j + 1]):  # fmt: skip
                     continue
                 run = [w.text for w in found[i : j + 1]]
                 if (
@@ -378,7 +414,7 @@ class Names:
             word = first.text
             if any(form in word for form in self._spaceless):
                 yield first.start, first.end
-            if any(s in self._pieces for s in _singulars(word)):
+            if any(s in self._pieces for s in singulars(word)):
                 yield first.start, first.end
             for k in range(len(word) - self._least + 1):
                 if any(word.startswith(form, k) for form in self._inside.get(word[k : k + self._least], ())):  # fmt: skip
