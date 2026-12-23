@@ -8,6 +8,7 @@ acquaint.facts
 
    .. autosummary::
    
+      FACTS_HELD_FILE
       OPEN_LABELS
    
    .. rubric:: Functions
@@ -19,4 +20,5 @@ acquaint.facts
       fact_value
       facts
       facts_problems
+      held_problems
    

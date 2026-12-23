@@ -219,6 +219,13 @@ A warning when the data root is, or sits inside, a git repository that is not an
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### lost_files(key)
+
+The files of an entity that are listed but not there: links to nothing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### misnamed()
 
 Entry files on disk the store cannot address: a folder or file name not in lowercase `kind/id/PROFILE.md` form, or a linked folder.
@@ -250,6 +257,17 @@ marked, or when a record that cannot be read might be the marked one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
+#### orphans()
+
+Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+A folder counts as holding records when it is one of `KIND_DIRS` or has at
+least one record; hidden files and a README are not counted. A linked folder inside
+a record is one more (`research/` apart): what it holds is not listed either.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
@@ -261,6 +279,20 @@ Where an entity lives, for a person to open: a real path when on disk, else the 
 
 Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
 config, or this argument): a marker in the repository cannot move it.
+
+#### snapshot()
+
+A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
+
+The files are listed again after they are read, with their times and sizes. When
+something changed meanwhile the store is read once more, and a second time it is
+refused (`StoreChanged`): a record renamed or added in between would be
+missing from the copy, and nobody would know. A store with files it cannot address
+([`misnamed()`](#acquaint.Store.misnamed), [`orphans()`](#acquaint.Store.orphans)), or that are listed and cannot be read (a link
+to nothing), is refused too ([`AcquaintError`](#acquaint.AcquaintError)).
+
+* **Return type:**
+  [`Store`](acquaint.store.html.md#acquaint.store.Store)
 
 ### acquaint.brief(person, `*`, purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
@@ -411,6 +443,7 @@ candidates and `ok: false`.
 | [`asks`](acquaint.asks.html.md#module-acquaint.asks)                 | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
 |--------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`assets`](acquaint.assets.html.md#module-acquaint.assets)             | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
+| [`callers`](acquaint.callers.html.md#module-acquaint.callers)           | Caller mode: when a request comes from a caller that may see only some records, the answer is filtered too.                                                                      |
 | [`contributor`](acquaint.contributor.html.md#module-acquaint.contributor)   | How far a person's contributions are known: one level the operator set, read by handle.                                                                                          |
 | [`deslop`](acquaint.deslop.html.md#module-acquaint.deslop)             | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
 | [`digests`](acquaint.digests.html.md#module-acquaint.digests)           | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
@@ -423,6 +456,7 @@ candidates and `ok: false`.
 | [`pack`](acquaint.pack.html.md#module-acquaint.pack)                 | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
 | [`prompt_names`](acquaint.prompt_names.html.md#module-acquaint.prompt_names) | Names in a prompt, resolved before an agent answers it: the `acquaint-prompt-names` hook.                                                                                        |
 | [`records`](acquaint.records.html.md#module-acquaint.records)           | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
+| [`redact`](acquaint.redact.html.md#module-acquaint.redact)             | Finding a name in free text, however it is written: the matcher behind caller mode.                                                                                              |
 | [`refresh`](acquaint.refresh.html.md#module-acquaint.refresh)           | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
 | [`render`](acquaint.render.html.md#module-acquaint.render)             | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
 | [`resources`](acquaint.resources.html.md#module-acquaint.resources)       | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |

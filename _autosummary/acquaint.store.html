@@ -68,6 +68,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2 current"><a class="reference internal" href="acquaint.html">acquaint</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.asks.html">acquaint.asks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.assets.html">acquaint.assets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.callers.html">acquaint.callers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.contributor.html">acquaint.contributor</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
@@ -80,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.pack.html">acquaint.pack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.prompt_names.html">acquaint.prompt_names</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.records.html">acquaint.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.redact.html">acquaint.redact</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.render.html">acquaint.render</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.resources.html">acquaint.resources</a></li>
@@ -105,6 +107,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#acquaint.store.AcquaintError"><code class="docutils literal notranslate"><span class="pre">AcquaintError</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.store.CALLER_ENVVAR"><code class="docutils literal notranslate"><span class="pre">CALLER_ENVVAR</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Entity"><code class="docutils literal notranslate"><span class="pre">Entity</span></code></a><ul>
 <li><a class="reference internal" href="#acquaint.store.Entity.aka"><code class="docutils literal notranslate"><span class="pre">Entity.aka</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Entity.body"><code class="docutils literal notranslate"><span class="pre">Entity.body</span></code></a></li>
@@ -132,14 +135,18 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint.store.Store.find"><code class="docutils literal notranslate"><span class="pre">Store.find()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.find_id"><code class="docutils literal notranslate"><span class="pre">Store.find_id()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.location_warning"><code class="docutils literal notranslate"><span class="pre">Store.location_warning()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.store.Store.lost_files"><code class="docutils literal notranslate"><span class="pre">Store.lost_files()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.misnamed"><code class="docutils literal notranslate"><span class="pre">Store.misnamed()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.move"><code class="docutils literal notranslate"><span class="pre">Store.move()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.operator_key"><code class="docutils literal notranslate"><span class="pre">Store.operator_key()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.operator_scan"><code class="docutils literal notranslate"><span class="pre">Store.operator_scan()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.store.Store.orphans"><code class="docutils literal notranslate"><span class="pre">Store.orphans()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.path_of"><code class="docutils literal notranslate"><span class="pre">Store.path_of()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.Store.self_id"><code class="docutils literal notranslate"><span class="pre">Store.self_id</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.store.Store.snapshot"><code class="docutils literal notranslate"><span class="pre">Store.snapshot()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#acquaint.store.StoreChanged"><code class="docutils literal notranslate"><span class="pre">StoreChanged</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.UNREADABLE"><code class="docutils literal notranslate"><span class="pre">UNREADABLE</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.config_path"><code class="docutils literal notranslate"><span class="pre">config_path()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.store.data_dir"><code class="docutils literal notranslate"><span class="pre">data_dir()</span></code></a></li>
@@ -192,7 +199,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2">_tombstones.yaml             salted hashes of forgotten entities' identifiers
 </span><span data-line="3">people/&lt;slug&gt;/PROFILE.md     the entry file (required)
 </span><span data-line="4">people/&lt;slug&gt;/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
-</span><span data-line="5">              contributor.yaml,
+</span><span data-line="5">              contributor.yaml, facts.yaml, facts-held.yaml,
 </span><span data-line="6">              sources.md, log/YYYY-MM.md, digests/&lt;conversation&gt;.md,
 </span><span data-line="7">              research/…   (each optional)
 </span><span data-line="8">projects/&lt;slug&gt;/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -219,10 +226,13 @@ capitalised folder, a linked folder, <code class="docutils literal notranslate">
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.store.KIND_DIRS" title="acquaint.store.KIND_DIRS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KIND_DIRS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.store.CALLER_ENVVAR" title="acquaint.store.CALLER_ENVVAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALLER_ENVVAR</span></code></a></p></td>
+<td><p>Names the caller being answered (see <a class="reference internal" href="acquaint.callers.html#module-acquaint.callers" title="acquaint.callers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">acquaint.callers</span></code></a>); set, even empty, nothing answers unfiltered.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.store.KIND_DIRS" title="acquaint.store.KIND_DIRS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KIND_DIRS</span></code></a></p></td>
 <td><p>see <a class="reference internal" href="#acquaint.store.kind_dir" title="acquaint.store.kind_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">kind_dir()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.store.UNREADABLE" title="acquaint.store.UNREADABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNREADABLE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.store.UNREADABLE" title="acquaint.store.UNREADABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNREADABLE</span></code></a></p></td>
 <td><p>What undecodable bytes read as.</p></td>
 </tr>
 </tbody>
@@ -270,6 +280,9 @@ capitalised folder, a linked folder, <code class="docutils literal notranslate">
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.store.AcquaintError" title="acquaint.store.AcquaintError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AcquaintError</span></code></a></p></td>
 <td><p>An expected failure with a message meant for the person or agent that asked.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.store.StoreChanged" title="acquaint.store.StoreChanged"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StoreChanged</span></code></a></p></td>
+<td><p>Somebody wrote to the store while it was being read as a whole.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -278,6 +291,12 @@ capitalised folder, a linked folder, <code class="docutils literal notranslate">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">acquaint.store.</span></span><span class="sig-name descname"><span class="pre">AcquaintError</span></span><a class="reference internal" href="../_modules/acquaint/store.html#AcquaintError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.AcquaintError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
 <p>An expected failure with a message meant for the person or agent that asked.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.store.CALLER_ENVVAR">
+<span class="sig-prename descclassname"><span class="pre">acquaint.store.</span></span><span class="sig-name descname"><span class="pre">CALLER_ENVVAR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ACQUAINT_CALLER'</span></span><a class="headerlink" href="#acquaint.store.CALLER_ENVVAR" title="Link to this definition">#</a></dt>
+<dd><p>Names the caller being answered (see <a class="reference internal" href="acquaint.callers.html#module-acquaint.callers" title="acquaint.callers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">acquaint.callers</span></code></a>); set, even empty, nothing answers unfiltered.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -527,6 +546,17 @@ reference reaches outside the data root.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="acquaint.store.Store.lost_files">
+<span class="sig-name descname"><span class="pre">lost_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.lost_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.lost_files" title="Link to this definition">#</a></dt>
+<dd><p>The files of an entity that are listed but not there: links to nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="acquaint.store.Store.misnamed">
 <span class="sig-name descname"><span class="pre">misnamed</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.misnamed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.misnamed" title="Link to this definition">#</a></dt>
 <dd><p>Entry files on disk the store cannot address: a folder or file name not in lowercase <code class="docutils literal notranslate"><span class="pre">kind/id/PROFILE.md</span></code> form, or a linked folder.</p>
@@ -573,6 +603,20 @@ marked, or when a record that cannot be read might be the marked one.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="acquaint.store.Store.orphans">
+<span class="sig-name descname"><span class="pre">orphans</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.orphans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.orphans" title="Link to this definition">#</a></dt>
+<dd><p>Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.</p>
+<p>A folder counts as holding records when it is one of <a class="reference internal" href="#acquaint.store.KIND_DIRS" title="acquaint.store.KIND_DIRS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KIND_DIRS</span></code></a> or has at
+least one record; hidden files and a README are not counted. A linked folder inside
+a record is one more (<code class="docutils literal notranslate"><span class="pre">research/</span></code> apart): what it holds is not listed either.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="acquaint.store.Store.path_of">
 <span class="sig-name descname"><span class="pre">path_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.path_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.path_of" title="Link to this definition">#</a></dt>
 <dd><p>Where an entity lives, for a person to open: a real path when on disk, else the key.</p>
@@ -590,6 +634,30 @@ marked, or when a record that cannot be read might be the marked one.</p>
 config, or this argument): a marker in the repository cannot move it.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="acquaint.store.Store.snapshot">
+<span class="sig-name descname"><span class="pre">snapshot</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/store.html#Store.snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.Store.snapshot" title="Link to this definition">#</a></dt>
+<dd><p>A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.</p>
+<p>The files are listed again after they are read, with their times and sizes. When
+something changed meanwhile the store is read once more, and a second time it is
+refused (<a class="reference internal" href="#acquaint.store.StoreChanged" title="acquaint.store.StoreChanged"><code class="xref py py-class docutils literal notranslate"><span class="pre">StoreChanged</span></code></a>): a record renamed or added in between would be
+missing from the copy, and nobody would know. A store with files it cannot address
+(<a class="reference internal" href="#acquaint.store.Store.misnamed" title="acquaint.store.Store.misnamed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">misnamed()</span></code></a>, <a class="reference internal" href="#acquaint.store.Store.orphans" title="acquaint.store.Store.orphans"><code class="xref py py-meth docutils literal notranslate"><span class="pre">orphans()</span></code></a>), or that are listed and cannot be read (a link
+to nothing), is refused too (<a class="reference internal" href="#acquaint.store.AcquaintError" title="acquaint.store.AcquaintError"><code class="xref py py-class docutils literal notranslate"><span class="pre">AcquaintError</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#acquaint.store.Store" title="acquaint.store.Store"><code class="xref py py-class docutils literal notranslate"><span class="pre">Store</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="acquaint.store.StoreChanged">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">acquaint.store.</span></span><span class="sig-name descname"><span class="pre">StoreChanged</span></span><a class="reference internal" href="../_modules/acquaint/store.html#StoreChanged"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.store.StoreChanged" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#acquaint.store.AcquaintError" title="acquaint.store.AcquaintError"><code class="xref py py-class docutils literal notranslate"><span class="pre">AcquaintError</span></code></a></p>
+<p>Somebody wrote to the store while it was being read as a whole.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -719,7 +787,7 @@ write and never on read, and permanent deletes (never to a trash folder, where
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f81738d5"></script>
+      <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

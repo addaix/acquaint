@@ -1,0 +1,39 @@
+acquaint.callers
+================
+
+.. automodule:: acquaint.callers
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CALLER_TOOLS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      caller_name
+      caller_view
+      calling_as
+      doubtful_text
+      for_callers
+      guarded
+      hiding_words
+      read_caller
+      visible_store
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Caller
+      View
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      CallerError
+   

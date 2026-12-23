@@ -1,0 +1,20 @@
+acquaint.redact
+===============
+
+.. automodule:: acquaint.redact
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      compact
+      policy_words
+      words
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Names
+   

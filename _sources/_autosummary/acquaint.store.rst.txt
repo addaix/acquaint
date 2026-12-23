@@ -8,6 +8,7 @@ acquaint.store
 
    .. autosummary::
    
+      CALLER_ENVVAR
       KIND_DIRS
       UNREADABLE
    
@@ -33,4 +34,5 @@ acquaint.store
    .. autosummary::
    
       AcquaintError
+      StoreChanged
    

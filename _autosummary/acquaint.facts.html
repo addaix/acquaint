@@ -68,6 +68,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2 current"><a class="reference internal" href="acquaint.html">acquaint</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.asks.html">acquaint.asks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.assets.html">acquaint.assets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.callers.html">acquaint.callers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.contributor.html">acquaint.contributor</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.deslop.html">acquaint.deslop</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.digests.html">acquaint.digests</a></li>
@@ -80,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.pack.html">acquaint.pack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.prompt_names.html">acquaint.prompt_names</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.records.html">acquaint.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.redact.html">acquaint.redact</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.refresh.html">acquaint.refresh</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.render.html">acquaint.render</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.resources.html">acquaint.resources</a></li>
@@ -104,12 +106,14 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#acquaint.facts.FACTS_HELD_FILE"><code class="docutils literal notranslate"><span class="pre">FACTS_HELD_FILE</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.OPEN_LABELS"><code class="docutils literal notranslate"><span class="pre">OPEN_LABELS</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.brief_lines"><code class="docutils literal notranslate"><span class="pre">brief_lines()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.current_facts"><code class="docutils literal notranslate"><span class="pre">current_facts()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.fact_value"><code class="docutils literal notranslate"><span class="pre">fact_value()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.facts"><code class="docutils literal notranslate"><span class="pre">facts()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.facts.facts_problems"><code class="docutils literal notranslate"><span class="pre">facts_problems()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.facts.held_problems"><code class="docutils literal notranslate"><span class="pre">held_problems()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -177,6 +181,10 @@ line (<a class="reference internal" href="acquaint.records.html#acquaint.records
 <a class="reference internal" href="#acquaint.facts.fact_value" title="acquaint.facts.fact_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">fact_value()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">who</span> <span class="pre">&lt;id&gt;</span> <span class="pre">-f</span> <span class="pre">name.full</span></code>, <code class="docutils literal notranslate"><span class="pre">clear</span></code> only: a fact with a stricter label
 is refused, since <code class="docutils literal notranslate"><span class="pre">who</span></code> knows nothing about its reader). A fact that fails its own lint, is
 duplicated, is not <code class="docutils literal notranslate"><span class="pre">current</span></code> or is outside its <code class="docutils literal notranslate"><span class="pre">valid_from</span></code>/<code class="docutils literal notranslate"><span class="pre">valid_to</span></code> is never shown.</p>
+<p><code class="docutils literal notranslate"><span class="pre">facts-held.yaml</span></code> beside it holds facts of the same shape that are held back (<code class="docutils literal notranslate"><span class="pre">green</span></code>,
+<code class="docutils literal notranslate"><span class="pre">amber</span></code> or <code class="docutils literal notranslate"><span class="pre">red</span></code>): no tool prints what is in it, to anyone. Two things read it. <code class="docutils literal notranslate"><span class="pre">lint</span></code>
+checks its shape, and says the field at most (<a class="reference internal" href="#acquaint.facts.held_problems" title="acquaint.facts.held_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">held_problems()</span></code></a>); and caller mode
+(<a class="reference internal" href="acquaint.callers.html#module-acquaint.callers" title="acquaint.callers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">acquaint.callers</span></code></a>) learns from it the names to hide.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">facts_problems</span><span class="p">(</span><span class="s2">"schema: acquaint/facts/v1</span><span class="se">\n</span><span class="s2">facts:</span><span class="se">\n</span><span class="s2">  name.full: {value: Ada, label: clear, source: operator, recorded: 2026-11-09}</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">today</span><span class="o">=</span><span class="s2">"2026-11-10"</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">[]</span>
 </span></pre></div>
@@ -185,7 +193,10 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.OPEN_LABELS" title="acquaint.facts.OPEN_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPEN_LABELS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.FACTS_HELD_FILE" title="acquaint.facts.FACTS_HELD_FILE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FACTS_HELD_FILE</span></code></a></p></td>
+<td><p>read by <a class="reference internal" href="#acquaint.facts.held_problems" title="acquaint.facts.held_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">held_problems()</span></code></a> and by caller mode, printed by nothing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.OPEN_LABELS" title="acquaint.facts.OPEN_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPEN_LABELS</span></code></a></p></td>
 <td><p>Labels a fact may be read at without knowing who reads it.</p></td>
 </tr>
 </tbody>
@@ -210,9 +221,23 @@ duplicated, is not <code class="docutils literal notranslate"><span class="pre">
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.facts.facts_problems" title="acquaint.facts.facts_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">facts_problems</span></code></a>(text, *, today)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(severity,</span> <span class="pre">rule,</span> <span class="pre">message)</span></code> for one <code class="docutils literal notranslate"><span class="pre">facts.yaml</span></code>: shape, label, source, dates, repeated keys, a passed <code class="docutils literal notranslate"><span class="pre">review_by</span></code>.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.facts.held_problems" title="acquaint.facts.held_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held_problems</span></code></a>(text, *, today)</p></td>
+<td><p><a class="reference internal" href="#acquaint.facts.facts_problems" title="acquaint.facts.facts_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">facts_problems()</span></code></a> for <code class="docutils literal notranslate"><span class="pre">facts-held.yaml</span></code>, in fixed words: a message says which field at most, never a value, nor a key that may be one (<code class="docutils literal notranslate"><span class="pre">{value:</span> <span class="pre">Ada,</span> <span class="pre">Lovelace}</span></code>).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="acquaint.facts.FACTS_HELD_FILE">
+<span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">FACTS_HELD_FILE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'facts-held.yaml'</span></span><a class="headerlink" href="#acquaint.facts.FACTS_HELD_FILE" title="Link to this definition">#</a></dt>
+<dd><p>read by <a class="reference internal" href="#acquaint.facts.held_problems" title="acquaint.facts.held_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">held_problems()</span></code></a> and by caller mode, printed by nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Facts held back</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="acquaint.facts.OPEN_LABELS">
 <span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">OPEN_LABELS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('clear',)</span></span><a class="headerlink" href="#acquaint.facts.OPEN_LABELS" title="Link to this definition">#</a></dt>
@@ -276,6 +301,21 @@ for more (<code class="docutils literal notranslate"><span class="pre">green</sp
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.facts.held_problems">
+<span class="sig-prename descclassname"><span class="pre">acquaint.facts.</span></span><span class="sig-name descname"><span class="pre">held_problems</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/facts.html#held_problems"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.facts.held_problems" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#acquaint.facts.facts_problems" title="acquaint.facts.facts_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">facts_problems()</span></code></a> for <code class="docutils literal notranslate"><span class="pre">facts-held.yaml</span></code>, in fixed words: a message says which field at most, never a value, nor a key that may be one (<code class="docutils literal notranslate"><span class="pre">{value:</span> <span class="pre">Ada,</span> <span class="pre">Lovelace}</span></code>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">held_problems</span><span class="p">(</span><span class="s2">"schema: acquaint/facts/v1</span><span class="se">\n</span><span class="s2">facts: {name.former: {value: Ada, Lovelace, label: red}}</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">today</span><span class="o">=</span><span class="s2">"2026-11-10"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="2"><span class="go">('error', 'facts-shape', 'fact name.former: not in the shape of facts.yaml')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -318,7 +358,7 @@ for more (<code class="docutils literal notranslate"><span class="pre">green</sp
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f81738d5"></script>
+      <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

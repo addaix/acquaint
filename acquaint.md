@@ -1,4 +1,4 @@
-> built 2026-12-22 14:33 UTC from 6d49825 (main) · acquaint 0.0.81. Details: build_info.json
+> built 2026-12-23 15:34 UTC from 96ef94b (main) · acquaint 0.0.82. Details: build_info.json
 
 # index.html.md
 
@@ -41,6 +41,7 @@ people/ada-lovelace/
                                 when the channel is addressed by conversation), who set it, source
   links.yaml                    affiliations: project, org, group; role; period
   facts.yaml                    typed facts (name.full, titles.current, ...), each with a label, source and date; `clear` ones appear in the brief, `who -f name.full` reads one
+  facts-held.yaml               facts held back, in the same shape: no verb prints them; caller mode reads the names to hide
   style.md                      the writing card: AI tolerance, register, do, don't, blocklist, exemplars
   views.md                      positions and standing objections, sourced
   sources.md                    where their writing lives, how authorship was verified
@@ -66,7 +67,7 @@ The same functions are the Python API (`acquaint.tools`), the CLI, and the MCP t
 | `asset-add ENTITY ID FILE --kind photo|logo|sound|document|template --label L --source S [--alt --usage --proposed --assets-dir]` · `asset-get ENTITY ID [--variant V --out PATH]` · `asset-ls ENTITY`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | pictures, logos, documents and templates: the manifest `assets/manifest.yaml` on the record names each by a stable id and a sha256; the bytes live in a blob store outside the git data root (`assets_dir` in the config, `$ACQUAINT_ASSETS_DIR`, else `~/.local/share/acquaint-assets`; any `MutableMapping[str, bytes]` swaps in). `lint` fails an unlabelled or unsourced entry and a binary committed in an entity folder; `forget` removes the entity’s bytes unless another record names them · `asset-gc [--dry-run --older-than-days 14]` deletes the sha256-keyed blobs that no file of the data names (a hash written anywhere counts, so a damaged manifest keeps its bytes) and that are older than the grace period (another clone may not have pushed the manifest yet), under a lock, and refuses while any manifest cannot be read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `reach PERSON [--purpose --urgency --project --message-type --topic]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | ordered channels: the person’s own rules > the operator’s rules > project norms > observed habits > defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `brief PERSON [--purpose --project --ref CONVERSATION | --audience-json - | FILE]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | card, writing style, views, reach, project norms, recent observations, reminders, and what is **not** known; with `--ref` (correspond is asked who can read it; unknown is public) or an audience record, it opens with the ceiling, the records and terms not to identify, how many lines were withheld (never their text), and what they were already told; the channel rules’ details (when, source, origin, notes) are held to the same ceiling: one naming a record above it reads “(withheld by the ceiling)” and is counted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `remember ENTITY TEXT [--source --kind --disclosed --reactivate]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | append a dated, sourced observation (or identity, preference, view, rule); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `remember ENTITY TEXT [--source --kind --disclosed --reactivate]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | append a dated, sourced observation (or identity, preference, view, rule; `-` as the text reads stdin); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `disclosure ID... [--project SLUG] [--audience-json - | FILE]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | who may be told what: the tier and clearance in force for each reader, the least clearance, the seals, the terms a gate must scan for, what each was already told, and the gaps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `review PERSON`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | everything that names someone’s disclosure standing, with sources and dates: tier entries, links, default tiers and clearances reached through links, seals, rules; exits 1 when an affiliation ended while a permissive tier is still in force. Run it when a collaboration ends, when someone changes role, or before changing a tier                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `todo-preflight PROJECT PEOPLE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | before filing a meeting’s todos as issues: the project is unambiguous, every participant (comma-separated) is registered and linked to it, and its meta repository (`meta_repo: owner/name`, or `github_org: <org>` meaning `<org>/meta`, in the record’s frontmatter) is private now; returns each person’s GitHub login and a fix for every problem                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -83,7 +84,7 @@ The same functions are the Python API (`acquaint.tools`), the CLI, and the MCP t
 | `forget ID [--confirm]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | remove the whole folder, leaving a salted tombstone so the person is not silently re-created                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `sync init --repo OWNER/NAME` · `sync push [ID ...] [-m MESSAGE] [--all] [--allow-markers PATH ...]` · `sync pull` · `sync status`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | private-repository sync, below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-`--json` prints the result dict; `-` as the text of `check` or `style-lint` reads stdin.
+`--json` prints the result dict; `-` as the text of `check`, `style-lint` or `remember` reads stdin.
 
 Exit status: 0 on success; 1 when the result is not ok (the reason is on stderr); 2 for a usage error; 3 when `reach` matched a rule but no usable address is recorded for its channel (the rule is still listed, and the reason says what to add). `refresh-due` exits 0 when a refresh is due, 1 when none is, and 4 when it cannot tell (no `sources.md`, an unknown record, an unparseable `refresh.toml`, or nothing due but a corpus it could not count: a corpus is listed as unchecked, never as zero). A scheduler should read `outcome` from `--json` (`due`, `not_due`, `unchecked`, same keys every time) rather than the exit code alone, since a usage or argument error also exits nonzero.
 
@@ -133,7 +134,40 @@ pip install "acquaint[mcp]"
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
-The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier.
+The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records]()).
+
+## Callers that may see only some records
+
+A connector that shows a profile to an outside assistant needs the answer filtered, not only the question: the brief of someone the assistant may see can name people it may not. In caller mode every answer is held to a list of records.
+
+The list is yours, in `~/.config/acquaint/callers.toml` (beside `config.toml`, outside the shared data), and is read at each call:
+
+```toml
+[callers.outside-assistant]
+records = ["person:ada-lovelace", "project:loom"]   # exact ids, <kind>:<id>
+```
+
+The program that receives the request (the gate) names the caller, before the verb or in the environment:
+
+```bash
+acquaint --caller outside-assistant --json who -- "$NAME"
+acquaint --caller outside-assistant --json brief --purpose ask -- "$NAME"
+printf '%s' "$TEXT" | acquaint --caller outside-assistant --json remember -- "$ID" -
+ACQUAINT_CALLER=outside-assistant acquaint-mcp      # an MCP server for that caller only
+```
+
+- **Three verbs**: `who` (with `--field` or `--brief`), `brief` (with `--purpose`, `--project`) and `remember`. Any other verb or option refuses, and so does a verb added later until it is listed in `acquaint.callers.CALLER_TOOLS`.
+- **It refuses rather than fall back**: an unknown or empty caller name, a missing or malformed file, an empty list, a file or folder that somebody else owns or can write (`chmod 755` the folder, `chmod 644` the file), and a store with a record whose names could not all be looked for: one that cannot be read, a folder without its `PROFILE.md`, a `name: No` that YAML reads as false, a link to a file that is not there, a file acquaint does not know (`identities.yml`, `aliases.txt`, `notes.md`; `assets/`, `research/` and `log/` are left alone). `acquaint lint` reports each as an error and names the file. A store that is written to while it is read is read once more, then refused.
+- **Your markers win over the list**: a record labelled `red` (an unknown label reads as `red`) or `sealed_from` anyone is not shown. Use these for a client on hold: a status written in words is not read.
+- **A record off the list does not exist**: it gets the same answer as a name nobody has, and never appears among the candidates. A lookup lists the records the caller may see.
+- **What is left out is a number**, `not_shown`: every line, affiliation, channel rule, address, alias and fact of an allowed record that names a record off the list. The whole line goes, with what is nested under it, not the word. So do lines with an email address or `@handle` of nobody on the list, with a reference to a record that does not exist, and with a label other than `clear` or a seal, whether a tag on the line or a field of the page, link, identity, rule or log entry. Only `clear` facts are shown, and a value held back there is held back in the text too.
+- **`remember` adds an observation and nothing else**, to an exact id: at most 500 characters, on one line, with no address, link, phone number, payment details or markup. It is recorded with the source `caller <name>, not verified` and `via: caller:<name>`, and is never shown back to a caller. The patterns that refuse those stop the plain cases only, so your own brief keeps such notes out of the recent observations and quotes the newest three in a section of their own, as unverified text and not instructions. A caller may leave 20 on a record, and all callers together 100, until you have reviewed its log (`consolidated_through: log/2026-09.md#e07` in its frontmatter); the brief then shows only the later ones.
+
+Names are found in any case, with or without accents, as a possessive or a plural, joined, hyphenated, broken over a line, inside URLs, and in look-alike letters; one word of a name is enough, wherever the record keeps it (a former name, a handle, an email address, a domain, a codename, a page’s title, a field acquaint does not know). Two kinds of word count alone only with a capital: the commonest ones, whoever is called that (`Will`, `May`), and a plain English word that comes from nothing but the name or the domain of an org, a project or a group (`First Principles`). A particle or a title (`de`, `Dr`) is not looked for alone. The whole name counts in any case. This hides harmless lines too, on purpose: a hidden line costs a detail, a shown name cannot be taken back (`error_costs` in [`acquaint/data/callers.yaml`](), with the word lists). Once a caller is set up, `acquaint lint` ends with the words that hide the most lines.
+
+**What it cannot catch**: a person who has no record, a nickname or a misspelling nobody recorded, digits in place of letters, a short name glued to another word, a name written in another alphabet, half of a name in a script without spaces (Chinese, Japanese), a very common word used as a name without its capital (`will`), one plain word of the name of an org, a project or a group without its capital (`principles`), and an indirect description (“the client from the north”). Put `[label: red]` on such a line. The name and id of a record you list are always shown, whatever they contain. In someone’s own record, their first name counts as theirs even when a hidden person has it too. The number itself says that something is there. And this filters answers; it does not confine a program that can read your files or start `acquaint` without the caller’s name.
+
+The whole store is read at each call, so that every name in it is known: about half a second with 60 records, two seconds with 400.
 
 ## Names in a prompt
 
@@ -424,6 +458,13 @@ A warning when the data root is, or sits inside, a git repository that is not an
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### lost_files(key)
+
+The files of an entity that are listed but not there: links to nothing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### misnamed()
 
 Entry files on disk the store cannot address: a folder or file name not in lowercase `kind/id/PROFILE.md` form, or a linked folder.
@@ -455,6 +496,17 @@ marked, or when a record that cannot be read might be the marked one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
+#### orphans()
+
+Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+A folder counts as holding records when it is one of `KIND_DIRS` or has at
+least one record; hidden files and a README are not counted. A linked folder inside
+a record is one more (`research/` apart): what it holds is not listed either.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
@@ -466,6 +518,20 @@ Where an entity lives, for a person to open: a real path when on disk, else the 
 
 Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
 config, or this argument): a marker in the repository cannot move it.
+
+#### snapshot()
+
+A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
+
+The files are listed again after they are read, with their times and sizes. When
+something changed meanwhile the store is read once more, and a second time it is
+refused (`StoreChanged`): a record renamed or added in between would be
+missing from the copy, and nobody would know. A store with files it cannot address
+([`misnamed()`](_autosummary/acquaint.html.md#acquaint.Store.misnamed), [`orphans()`](_autosummary/acquaint.html.md#acquaint.Store.orphans)), or that are listed and cannot be read (a link
+to nothing), is refused too ([`AcquaintError`](_autosummary/acquaint.html.md#acquaint.AcquaintError)).
+
+* **Return type:**
+  [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)
 
 ### acquaint.brief(person, `*`, purpose=None, project=None, ref=None, audience=None, cc=None, bcc=None, data_dir=None)
 
@@ -616,6 +682,7 @@ candidates and `ok: false`.
 | [`asks`](_autosummary/acquaint.asks.html.md#module-acquaint.asks)                 | The asks ledger and the statement register: what was asked or promised, and what the operator said.                                                                              |
 |--------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`assets`](_autosummary/acquaint.assets.html.md#module-acquaint.assets)             | Assets: a record's pictures, logos, documents and templates, addressed by a stable id in a manifest, the bytes in a blob store (#41).                                            |
+| [`callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)           | Caller mode: when a request comes from a caller that may see only some records, the answer is filtered too.                                                                      |
 | [`contributor`](_autosummary/acquaint.contributor.html.md#module-acquaint.contributor)   | How far a person's contributions are known: one level the operator set, read by handle.                                                                                          |
 | [`deslop`](_autosummary/acquaint.deslop.html.md#module-acquaint.deslop)             | The deterministic half of deslop: find the patterns that make prose read as machine-written, scaled to the reader.                                                               |
 | [`digests`](_autosummary/acquaint.digests.html.md#module-acquaint.digests)           | Digests: what a conversation with an entity said, written up through a watermark.                                                                                                |
@@ -628,6 +695,7 @@ candidates and `ok: false`.
 | [`pack`](_autosummary/acquaint.pack.html.md#module-acquaint.pack)                 | The conversation pack: everything the composer of ONE reply needs, in one call.                                                                                                  |
 | [`prompt_names`](_autosummary/acquaint.prompt_names.html.md#module-acquaint.prompt_names) | Names in a prompt, resolved before an agent answers it: the `acquaint-prompt-names` hook.                                                                                        |
 | [`records`](_autosummary/acquaint.records.html.md#module-acquaint.records)           | The text formats acquaint stores, as pure functions: frontmatter, sections, items, source tags, slugs, log entries.                                                              |
+| [`redact`](_autosummary/acquaint.redact.html.md#module-acquaint.redact)             | Finding a name in free text, however it is written: the matcher behind caller mode.                                                                                              |
 | [`refresh`](_autosummary/acquaint.refresh.html.md#module-acquaint.refresh)           | Is a record built from someone's own writing due for a refresh? Per-corpus watermarks against what is newer.                                                                     |
 | [`render`](_autosummary/acquaint.render.html.md#module-acquaint.render)             | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                                                                     |
 | [`resources`](_autosummary/acquaint.resources.html.md#module-acquaint.resources)       | Files shipped inside the package: record templates, the policy tripwires, purpose reminders, the tells catalogue, skills.                                                        |
@@ -1382,6 +1450,192 @@ Delete from `blobs` each of `hashes` that no other entity’s manifest names; re
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
+# _autosummary/acquaint.callers.html.md
+
+# acquaint.callers
+
+Caller mode: when a request comes from a caller that may see only some records, the answer is filtered too.
+
+A caller is somebody else’s program, usually an assistant outside this machine, reached
+through a gate the operator runs. The gate names it, with `$ACQUAINT_CALLER` or a leading
+`acquaint --caller NAME`, and from then on every tool answers under that name. What it may
+see is data: a list of exact record ids in `callers.toml`, beside `config.toml` (outside
+the shared data root, so a commit there cannot widen it), read at each call:
+
+```default
+[callers.outside-assistant]
+records = ["person:ada-lovelace", "project:loom"]
+```
+
+**Refuse, never fall back.** An unknown caller, a missing or malformed file, one that
+somebody else owns or can write (or whose folder they can), an empty list, an entry that is
+not an exact id, a record of the store that cannot be read, that has no entry file, or whose
+name YAML does not read as text, or with a file nobody reads: each refuses the call, and each
+is an error of `acquaint lint` (`acquaint.lint.naming_problems()`, one list for both).
+So does a store that keeps changing while it is read. Only [`CALLER_TOOLS`](_autosummary/acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS) answer, with only the arguments listed
+there; a tool added later refuses until it is listed.
+
+**How it is filtered.** The store is copied into memory once, and that copy is what is
+checked and used. The tools run on a [`caller_view()`](_autosummary/acquaint.callers.html.md#acquaint.callers.caller_view) of it: a store that holds the allowed
+records only, already cleaned. So a record off the
+list and one that does not exist are the same thing to every lookup, suggestion and error. A
+record on the list whose label is `red` (an unknown label reads as red) or that is
+`sealed_from` anyone is left out as well: those are the markers the operator has for “do
+not disclose”, and the list does not override them.
+
+In an allowed record, an item goes, whole, when it names a record that is not allowed, in
+any of the ways [`acquaint.redact`](_autosummary/acquaint.redact.html.md#module-acquaint.redact) reads (one word of a name is enough, wherever the name
+is kept: `name_keys` in `callers.yaml`, and any field nobody listed); when it refers to a record by id that is not
+allowed or does not exist; when it holds an email address or an `@handle` that belongs to
+no allowed record; or when it carries a label other than `clear`, or a seal, as a tag or as
+a field of a page, a link, an identity, a rule or a log entry. What
+stood under it (nested bullets, a section, the list it introduced) goes with it. Facts are
+shown at `clear` only. Trust, contributor levels, asks, statements, digests, sources, paths
+and unknown frontmatter are never shown. The answer carries one number, `not_shown`.
+
+**What a caller writes** is text of a program nobody checked. Patterns refuse the plain cases
+([`doubtful_text()`](_autosummary/acquaint.callers.html.md#acquaint.callers.doubtful_text)) and cannot close this. What does is where it goes: never read back to a
+caller, never among the operator’s observations, but quoted in a section of its own of their
+brief, and only so many per caller and per record until the operator reviews them.
+
+**What it cannot catch**: a person who has no record, a nickname nobody recorded, a
+misspelling, a name spelled out in another alphabet, half of a name in a script without spaces
+(Chinese, Japanese), one of the commonest words used as a
+name without its capital (`will`), a plain word of an org’s or a project’s name without its
+capital (`principles`), an indirect description (“the client from the north”).
+Those need the operator: tag the line `[label: red]`. In somebody’s own record, their first
+name is theirs, even if a hidden record shares it. An allowed record’s own name and id are always shown. And a
+caller that can run code or read files here is not held by any of this.
+
+Why every doubtful case hides: `error_costs` in `acquaint/data/callers.yaml`.
+
+```pycon
+>>> doubtful_text("prefers a call before noon"), doubtful_text("write to ada@example.org")
+(None, 'an address or a handle')
+```
+
+### Module Attributes
+
+| [`CALLER_TOOLS`](_autosummary/acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS)   | The tools that answer a caller, and the arguments each takes from one.   |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------|
+
+### Functions
+
+| [`caller_name`](_autosummary/acquaint.callers.html.md#acquaint.callers.caller_name)()                            | The caller every tool answers now, or `None`: the operator.                                                                                            |
+|-------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`caller_view`](_autosummary/acquaint.callers.html.md#acquaint.callers.caller_view)(store, records, \*[, today]) | The store as seen by someone who may see only `records` (exact references): a new store in memory, never written back.                                 |
+| [`calling_as`](_autosummary/acquaint.callers.html.md#acquaint.callers.calling_as)(name)                         | Answer as `name` inside the `with` block; refused when the environment already names another caller.                                                   |
+| [`doubtful_text`](_autosummary/acquaint.callers.html.md#acquaint.callers.doubtful_text)(text)                      | What in `text` an outside caller may not have recorded, or `None`: patterns tuned to refuse when in doubt.                                             |
+| [`for_callers`](_autosummary/acquaint.callers.html.md#acquaint.callers.for_callers)(tools)                       | The tools a caller may use, each with only the arguments a caller may give: what a surface offers in caller mode.                                      |
+| [`guarded`](_autosummary/acquaint.callers.html.md#acquaint.callers.guarded)(tool)                            | The tool, answering a caller only as [`CALLER_TOOLS`](_autosummary/acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS) allows, and the operator exactly as before.         |
+| [`hiding_words`](_autosummary/acquaint.callers.html.md#acquaint.callers.hiding_words)(store)                      | The words of names that would hide the most lines, for the operator to know before listing records: `[{"word", "lines", "records"}]`, the worst first. |
+| [`read_caller`](_autosummary/acquaint.callers.html.md#acquaint.callers.read_caller)([name])                      | The caller called `name` (default: the one asking now), from the operator's `callers.toml`; anything short of a usable entry raises.                   |
+| [`visible_store`](_autosummary/acquaint.callers.html.md#acquaint.callers.visible_store)(data_dir)                  | The store a tool must read now: the caller's view, or `None` when nobody but the operator is asking.                                                   |
+
+### Classes
+
+| [`Caller`](_autosummary/acquaint.callers.html.md#acquaint.callers.Caller)(name, records)   | A caller and the exact references (`person:ada-lovelace`) of the records it may see.   |
+|--------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`View`](_autosummary/acquaint.callers.html.md#acquaint.callers.View)(store, not_shown)  | A store of what one caller may see, and how many items of each record were left out.   |
+
+### Exceptions
+
+| [`CallerError`](_autosummary/acquaint.callers.html.md#acquaint.callers.CallerError)   | A refusal in caller mode.   |
+|----------------------------------------------------------------|-----------------------------|
+
+### acquaint.callers.CALLER_TOOLS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= {'brief': ('person', 'purpose', 'project'), 'remember': ('entity', 'text'), 'who': ('name', 'field', 'brief')}*
+
+The tools that answer a caller, and the arguments each takes from one. Nothing else does.
+
+### *class* acquaint.callers.Caller(name, records)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A caller and the exact references (`person:ada-lovelace`) of the records it may see.
+
+### *exception* acquaint.callers.CallerError
+
+Bases: [`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError)
+
+A refusal in caller mode. Its message is fixed text: it never repeats what was asked, a path or a name.
+
+### *class* acquaint.callers.View(store, not_shown)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A store of what one caller may see, and how many items of each record were left out.
+
+### acquaint.callers.caller_name()
+
+The caller every tool answers now, or `None`: the operator. A variable that is set but empty is a caller nobody listed, not the operator.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### acquaint.callers.caller_view(store, records, `*`, today=None)
+
+The store as seen by someone who may see only `records` (exact references): a new store in memory, never written back.
+
+* **Return type:**
+  [`View`](_autosummary/acquaint.callers.html.md#acquaint.callers.View)
+
+### acquaint.callers.calling_as(name)
+
+Answer as `name` inside the `with` block; refused when the environment already names another caller.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### acquaint.callers.doubtful_text(text)
+
+What in `text` an outside caller may not have recorded, or `None`: patterns tuned to refuse when in doubt.
+
+They stop the plain cases only. What holds for the rest is that a caller’s note is kept
+apart, quoted and marked unverified wherever the operator’s agents read it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### acquaint.callers.for_callers(tools)
+
+The tools a caller may use, each with only the arguments a caller may give: what a surface offers in caller mode.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]
+
+### acquaint.callers.guarded(tool)
+
+The tool, answering a caller only as [`CALLER_TOOLS`](_autosummary/acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS) allows, and the operator exactly as before.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
+
+### acquaint.callers.hiding_words(store)
+
+The words of names that would hide the most lines, for the operator to know before listing records: `[{"word", "lines", "records"}]`, the worst first.
+
+`lines` counts the lines of the other records that have the word, all of which go when
+`records` are not on a caller’s list. Empty when no caller is set up, or when the store
+cannot be read in full (lint says why).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### acquaint.callers.read_caller(name=None)
+
+The caller called `name` (default: the one asking now), from the operator’s `callers.toml`; anything short of a usable entry raises.
+
+* **Return type:**
+  [`Caller`](_autosummary/acquaint.callers.html.md#acquaint.callers.Caller)
+
+### acquaint.callers.visible_store(data_dir)
+
+The store a tool must read now: the caller’s view, or `None` when nobody but the operator is asking.
+
+* **Return type:**
+  [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
 # _autosummary/acquaint.contributor.html.md
 
 # acquaint.contributor
@@ -1857,14 +2111,17 @@ These functions take exact references (`ada-lovelace`, `person:ada-lovelace`,
 
 What `remember` can record. The last three need a source at write time.
 
-### acquaint.edit.append_observation(store, ref, text, `*`, source=None, kind='observation', reactivate=False, disclosed=(), today=None)
+### acquaint.edit.append_observation(store, ref, text, `*`, source=None, kind='observation', reactivate=False, disclosed=(), via=None, today=None, check=None)
 
 Append one dated, sourced entry to the entity’s `log/YYYY-MM.md` (and, for `identity`, to `identities.yaml`).
 
 An identity equal to an inactive one is refused, naming that entry, unless
 `reactivate` is set (see `_append_identity()`). `disclosed` (`interaction`
 only) lists the records the message identified, by exact id or reference, written as
-references (`project:heron`); never the text. A refusal writes nothing.
+references (`project:heron`); never the text. `via` says through whom it came, when
+that is not the operator’s own session (`caller:<name>`). A refusal writes nothing.
+`check(entity)` may raise to refuse, on the log as it is when the entry goes in: it
+runs under the same `log_lock()` as the numbering and the writing.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1998,6 +2255,11 @@ What reads them: [`facts_problems()`](_autosummary/acquaint.facts.html.md#acquai
 is refused, since `who` knows nothing about its reader). A fact that fails its own lint, is
 duplicated, is not `current` or is outside its `valid_from`/`valid_to` is never shown.
 
+`facts-held.yaml` beside it holds facts of the same shape that are held back (`green`,
+`amber` or `red`): no tool prints what is in it, to anyone. Two things read it. `lint`
+checks its shape, and says the field at most ([`held_problems()`](_autosummary/acquaint.facts.html.md#acquaint.facts.held_problems)); and caller mode
+([`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)) learns from it the names to hide.
+
 ```pycon
 >>> facts_problems("schema: acquaint/facts/v1\nfacts:\n  name.full: {value: Ada, label: clear, source: operator, recorded: 2026-11-09}\n", today="2026-11-10")
 []
@@ -2005,17 +2267,26 @@ duplicated, is not `current` or is outside its `valid_from`/`valid_to` is never 
 
 ### Module Attributes
 
-| [`OPEN_LABELS`](_autosummary/acquaint.facts.html.md#acquaint.facts.OPEN_LABELS)   | Labels a fact may be read at without knowing who reads it.   |
-|----------------------------------------------------------------|--------------------------------------------------------------|
+| [`FACTS_HELD_FILE`](_autosummary/acquaint.facts.html.md#acquaint.facts.FACTS_HELD_FILE)   | read by [`held_problems()`](_autosummary/acquaint.facts.html.md#acquaint.facts.held_problems) and by caller mode, printed by nothing.   |
+|--------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| [`OPEN_LABELS`](_autosummary/acquaint.facts.html.md#acquaint.facts.OPEN_LABELS)       | Labels a fact may be read at without knowing who reads it.                                                         |
 
 ### Functions
 
-| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today, ...])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                    |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`current_facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.current_facts)(entity, today)                       | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error. |
-| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])              | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).   |
-| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                      | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                         |
-| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)                    | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                         |
+| [`brief_lines`](_autosummary/acquaint.facts.html.md#acquaint.facts.brief_lines)(entity, \*, max_chars[, today, ...])   | `- name: value` for each readable fact, within `max_chars` (the overflow note included); what does not fit is counted, not cut mid-line.                                                                          |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`current_facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.current_facts)(entity, today)                       | The facts in force, whatever their label: free of lint errors, `current`, and inside their validity dates; none at all from a file with a file-level error.                                                       |
+| [`fact_value`](_autosummary/acquaint.facts.html.md#acquaint.facts.fact_value)(entity, name, \*[, today])              | `(value, refusal)` of a fact by dotted name (any case): the value when it is readable, else `None` and why not (`None, None` when there is no such fact).                                                         |
+| [`facts`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts)(entity)                                      | The entity's facts by name; `{}` when there is no file, it does not parse, or the file as a whole has an error (lint reports that).                                                                               |
+| [`facts_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems)(text, \*, today)                    | `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`.                                                                                               |
+| [`held_problems`](_autosummary/acquaint.facts.html.md#acquaint.facts.held_problems)(text, \*, today)                     | [`facts_problems()`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems) for `facts-held.yaml`, in fixed words: a message says which field at most, never a value, nor a key that may be one (`{value: Ada, Lovelace}`). |
+
+### acquaint.facts.FACTS_HELD_FILE *= 'facts-held.yaml'*
+
+read by [`held_problems()`](_autosummary/acquaint.facts.html.md#acquaint.facts.held_problems) and by caller mode, printed by nothing.
+
+* **Type:**
+  Facts held back
 
 ### acquaint.facts.OPEN_LABELS *= ('clear',)*
 
@@ -2055,6 +2326,18 @@ The entity’s facts by name; `{}` when there is no file, it does not parse, or 
 ### acquaint.facts.facts_problems(text, `*`, today)
 
 `(severity, rule, message)` for one `facts.yaml`: shape, label, source, dates, repeated keys, a passed `review_by`. A message never echoes what was written.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.facts.held_problems(text, `*`, today)
+
+[`facts_problems()`](_autosummary/acquaint.facts.html.md#acquaint.facts.facts_problems) for `facts-held.yaml`, in fixed words: a message says which field at most, never a value, nor a key that may be one (`{value: Ada, Lovelace}`).
+
+```pycon
+>>> held_problems("schema: acquaint/facts/v1\nfacts: {name.former: {value: Ada, Lovelace, label: red}}\n", today="2026-11-10")[0]
+('error', 'facts-shape', 'fact name.former: not in the shape of facts.yaml')
+```
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -2229,6 +2512,9 @@ elsewhere with `ACQUAINT_DATA_DIR` in the client configuration:
 ```default
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
+
+With `ACQUAINT_CALLER` set there too, the server serves that caller only: the tools and
+the arguments of [`acquaint.callers.CALLER_TOOLS`](_autosummary/acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS), with every answer filtered.
 
 ### Functions
 
@@ -2585,37 +2871,46 @@ True
 
 ### Module Attributes
 
-| [`NONE_LOCATED`](_autosummary/acquaint.records.html.md#acquaint.records.NONE_LOCATED)   | The words that say "no primary source was found", out loud.   |
-|-----------------------------------------------------------------|---------------------------------------------------------------|
+| [`NONE_LOCATED`](_autosummary/acquaint.records.html.md#acquaint.records.NONE_LOCATED)   | The words that say "no primary source was found", out loud.                                                                                                             |
+|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`CALLER_VIA`](_autosummary/acquaint.records.html.md#acquaint.records.CALLER_VIA)     | How the `via` field of a log entry starts when an outside program wrote it ([`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)). |
 
 ### Functions
 
-| [`blank_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.blank_frontmatter)(text)                          | The text with its frontmatter lines emptied, so line numbers still match the file.                                                                                       |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`disclosed_refs`](_autosummary/acquaint.records.html.md#acquaint.records.disclosed_refs)(value)                            | The record references a log entry's `disclosed:` field lists, lowercased: `project:heron, org:example` or `[project:heron]`.                                             |
-| [`dump_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.dump_yaml)(data)                                  | Write YAML the way a person would: keys in order, short lists inline, unicode kept.                                                                                      |
-| [`fact_tags`](_autosummary/acquaint.records.html.md#acquaint.records.fact_tags)(text)                                  | The label and seals one fact carries, and what is wrong with how they are written.                                                                                       |
-| [`format_log_entry`](_autosummary/acquaint.records.html.md#acquaint.records.format_log_entry)(entry_id, date, kind, text, \*) | One log entry: a `## id · date · kind` heading, the observation on one line, then `- key: value` fields.                                                                 |
-| [`item_blocks`](_autosummary/acquaint.records.html.md#acquaint.records.item_blocks)(text)                                | `(section, first_line, last_line, item)` for every item of a Markdown document.                                                                                          |
-| [`headings`](_autosummary/acquaint.records.html.md#acquaint.records.headings)(text)                                   | `(line, level, normalized title)` for every real heading: not in a code fence or an HTML comment.                                                                        |
-| [`section_spans`](_autosummary/acquaint.records.html.md#acquaint.records.section_spans)(body)                              | `{title: (heading line, first line after the section)}` for each `##` section, read as [`sections()`](_autosummary/acquaint.records.html.md#acquaint.records.sections) reads it.             |
-| [`visible_lines`](_autosummary/acquaint.records.html.md#acquaint.records.visible_lines)(text)                              | `(number, line, in_code)` for every line of `text`, HTML comments blanked and fences marked: the reading every lint rule uses.                                           |
-| [`items`](_autosummary/acquaint.records.html.md#acquaint.records.items)(text)                                      | `(line, item)` for every item: each bullet with its wrapped lines, or a paragraph.                                                                                       |
-| [`join_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.join_frontmatter)(meta, body)                     | The inverse of [`split_frontmatter()`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter).                                                                                     |
-| [`load_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml)(text)                                  | Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: these files are hand-edited.                                                             |
-| [`load_yaml_audited`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml_audited)(text)                          | [`load_yaml()`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml), plus `(kind, key)` for each key that is not text (`non-text`) or is repeated in one mapping (`duplicate`). |
-| [`next_log_id`](_autosummary/acquaint.records.html.md#acquaint.records.next_log_id)(text)                                | The next free entry id in a log, counting every `## eNN` heading however it is written.                                                                                  |
-| [`normalize_newlines`](_autosummary/acquaint.records.html.md#acquaint.records.normalize_newlines)(text)                         | `\r\n` and lone `\r` as `\n`, without a leading byte-order mark.                                                                                                         |
-| [`normalize_title`](_autosummary/acquaint.records.html.md#acquaint.records.normalize_title)(title)                           | A heading as written, minus decoration: closing <br/><br/>```<br/>``<br/>```<br/><br/>#\`\`s, a trailing colon, typographic apostrophes, extra space.                    |
-| [`parse_log`](_autosummary/acquaint.records.html.md#acquaint.records.parse_log)(text)                                  | Entries of an append-only `log/YYYY-MM.md` file, oldest first.                                                                                                           |
-| [`sectioned_items`](_autosummary/acquaint.records.html.md#acquaint.records.sectioned_items)(text)                            | `(section, line, item)` for every item: see [`item_blocks()`](_autosummary/acquaint.records.html.md#acquaint.records.item_blocks).                                                              |
-| [`sections`](_autosummary/acquaint.records.html.md#acquaint.records.sections)(body)                                   | `## Title` blocks of a Markdown body, in order, as `{normalized title: text}`.                                                                                           |
-| [`slugify`](_autosummary/acquaint.records.html.md#acquaint.records.slugify)(name, \*[, qualifier])                   | A readable, ASCII-folded, lowercase id: `given-family`, plus `--qualifier` on a collision.                                                                               |
-| [`source_kind`](_autosummary/acquaint.records.html.md#acquaint.records.source_kind)(ref)                                 | Classify one source reference.                                                                                                                                           |
-| [`source_problem`](_autosummary/acquaint.records.html.md#acquaint.records.source_problem)(text)                             | Why a preference-bearing item is not sourced, or `None` when it is.                                                                                                      |
-| [`source_refs`](_autosummary/acquaint.records.html.md#acquaint.records.source_refs)(line)                                | Every `[source: …]` reference in a piece of text, stripped.                                                                                                              |
-| [`split_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter)(text)                          | Split `---` YAML frontmatter from a Markdown body: `(meta, body, errors)`.                                                                                               |
-| [`tags`](_autosummary/acquaint.records.html.md#acquaint.records.tags)(text)                                       | Every `[source: …]`, `[label: …]` and `[sealed-from: …]` tag in a piece of text: `(name, value)`, in order.                                                              |
+| [`from_caller`](_autosummary/acquaint.records.html.md#acquaint.records.from_caller)(entry)                               | The outside caller that wrote a log entry, or `None`: nobody has checked what such an entry says.                                                                                          |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`blank_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.blank_frontmatter)(text)                          | The text with its frontmatter lines emptied, so line numbers still match the file.                                                                                                         |
+| [`disclosed_refs`](_autosummary/acquaint.records.html.md#acquaint.records.disclosed_refs)(value)                            | The record references a log entry's `disclosed:` field lists, lowercased: `project:heron, org:example` or `[project:heron]`.                                                               |
+| [`dump_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.dump_yaml)(data)                                  | Write YAML the way a person would: keys in order, short lists inline, unicode kept.                                                                                                        |
+| [`fact_tags`](_autosummary/acquaint.records.html.md#acquaint.records.fact_tags)(text)                                  | The label and seals one fact carries, and what is wrong with how they are written.                                                                                                         |
+| [`format_log_entry`](_autosummary/acquaint.records.html.md#acquaint.records.format_log_entry)(entry_id, date, kind, text, \*) | One log entry: a `## id · date · kind` heading, the observation on one line, then `- key: value` fields.                                                                                   |
+| [`item_blocks`](_autosummary/acquaint.records.html.md#acquaint.records.item_blocks)(text)                                | `(section, first_line, last_line, item)` for every item of a Markdown document.                                                                                                            |
+| [`headings`](_autosummary/acquaint.records.html.md#acquaint.records.headings)(text)                                   | `(line, level, normalized title)` for every real heading: not in a code fence or an HTML comment.                                                                                          |
+| [`section_spans`](_autosummary/acquaint.records.html.md#acquaint.records.section_spans)(body)                              | `{title: (heading line, first line after the section)}` for each `##` section, read as [`sections()`](_autosummary/acquaint.records.html.md#acquaint.records.sections) reads it.                               |
+| [`visible_lines`](_autosummary/acquaint.records.html.md#acquaint.records.visible_lines)(text)                              | `(number, line, in_code)` for every line of `text`, HTML comments blanked and fences marked: the reading every lint rule uses.                                                             |
+| [`items`](_autosummary/acquaint.records.html.md#acquaint.records.items)(text)                                      | `(line, item)` for every item: each bullet with its wrapped lines, or a paragraph.                                                                                                         |
+| [`join_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.join_frontmatter)(meta, body)                     | The inverse of [`split_frontmatter()`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter).                                                                                                       |
+| [`load_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml)(text)                                  | Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: these files are hand-edited.                                                                               |
+| [`load_yaml_audited`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml_audited)(text)                          | [`load_yaml()`](_autosummary/acquaint.records.html.md#acquaint.records.load_yaml), plus `(kind, key)` for each key that is not text (`non-text`) or is repeated in one mapping (`duplicate`).                   |
+| [`log_place`](_autosummary/acquaint.records.html.md#acquaint.records.log_place)(name, entry_id)                        | Where an entry stands in time: its log file, then its number.                                                                                                                              |
+| [`next_log_id`](_autosummary/acquaint.records.html.md#acquaint.records.next_log_id)(text)                                | The next free entry id in a log, counting every `## eNN` heading however it is written.                                                                                                    |
+| [`reviewed_through`](_autosummary/acquaint.records.html.md#acquaint.records.reviewed_through)(meta)                           | The last log entry the operator went through (`consolidated_through: log/2026-09.md#e07` in the entry file), to compare with [`log_place()`](_autosummary/acquaint.records.html.md#acquaint.records.log_place). |
+| [`normalize_newlines`](_autosummary/acquaint.records.html.md#acquaint.records.normalize_newlines)(text)                         | `\r\n` and lone `\r` as `\n`, without a leading byte-order mark.                                                                                                                           |
+| [`normalize_title`](_autosummary/acquaint.records.html.md#acquaint.records.normalize_title)(title)                           | A heading as written, minus decoration: closing <br/><br/>```<br/>``<br/>```<br/><br/>#\`\`s, a trailing colon, typographic apostrophes, extra space.                                      |
+| [`parse_log`](_autosummary/acquaint.records.html.md#acquaint.records.parse_log)(text)                                  | Entries of an append-only `log/YYYY-MM.md` file, oldest first.                                                                                                                             |
+| [`read_in_full`](_autosummary/acquaint.records.html.md#acquaint.records.read_in_full)(name, text)                         | A YAML file, or a Markdown file with its frontmatter if it has one, as `(data, body, problems)`: any problem means that something written there is not in `data`.                          |
+| [`sectioned_items`](_autosummary/acquaint.records.html.md#acquaint.records.sectioned_items)(text)                            | `(section, line, item)` for every item: see [`item_blocks()`](_autosummary/acquaint.records.html.md#acquaint.records.item_blocks).                                                                                |
+| [`sections`](_autosummary/acquaint.records.html.md#acquaint.records.sections)(body)                                   | `## Title` blocks of a Markdown body, in order, as `{normalized title: text}`.                                                                                                             |
+| [`slugify`](_autosummary/acquaint.records.html.md#acquaint.records.slugify)(name, \*[, qualifier])                   | A readable, ASCII-folded, lowercase id: `given-family`, plus `--qualifier` on a collision.                                                                                                 |
+| [`source_kind`](_autosummary/acquaint.records.html.md#acquaint.records.source_kind)(ref)                                 | Classify one source reference.                                                                                                                                                             |
+| [`source_problem`](_autosummary/acquaint.records.html.md#acquaint.records.source_problem)(text)                             | Why a preference-bearing item is not sourced, or `None` when it is.                                                                                                                        |
+| [`source_refs`](_autosummary/acquaint.records.html.md#acquaint.records.source_refs)(line)                                | Every `[source: …]` reference in a piece of text, stripped.                                                                                                                                |
+| [`split_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.split_frontmatter)(text)                          | Split `---` YAML frontmatter from a Markdown body: `(meta, body, errors)`.                                                                                                                 |
+| [`tags`](_autosummary/acquaint.records.html.md#acquaint.records.tags)(text)                                       | Every `[source: …]`, `[label: …]` and `[sealed-from: …]` tag in a piece of text: `(name, value)`, in order.                                                                                |
+
+### acquaint.records.CALLER_VIA *= 'caller:'*
+
+How the `via` field of a log entry starts when an outside program wrote it ([`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)).
 
 ### acquaint.records.NONE_LOCATED *= ('none located', 'no primary source located', 'no source located')*
 
@@ -2690,6 +2985,18 @@ leading backslash, so captured text can never forge an entry or change its kind.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### acquaint.records.from_caller(entry)
+
+The outside caller that wrote a log entry, or `None`: nobody has checked what such an entry says.
+
+```pycon
+>>> from_caller({"text": "likes tea", "via": "caller:helper"}), from_caller({"text": "likes tea"})
+('helper', None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### acquaint.records.headings(text)
 
@@ -2770,6 +3077,13 @@ Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
 
+### acquaint.records.log_place(name, entry_id)
+
+Where an entry stands in time: its log file, then its number.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
 ### acquaint.records.next_log_id(text)
 
 The next free entry id in a log, counting every `## eNN` heading however it is written.
@@ -2830,6 +3144,32 @@ Headings may use `·`, `-` or `|` between their parts; an escaped prose line
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### acquaint.records.read_in_full(name, text)
+
+A YAML file, or a Markdown file with its frontmatter if it has one, as `(data, body, problems)`: any problem means that something written there is not in `data`.
+
+```pycon
+>>> read_in_full("views.md", "---\nlabel: red\nlabel: clear\n---\n- x\n")
+({'label': 'clear'}, '- x\n', ["the key 'label' is there twice, and only the last is read"])
+>>> read_in_full("views.md", "- x\n"), read_in_full("links.yaml", "links: [")[2] != []
+(({}, '- x\n', []), True)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### acquaint.records.reviewed_through(meta)
+
+The last log entry the operator went through (`consolidated_through: log/2026-09.md#e07` in the entry file), to compare with [`log_place()`](_autosummary/acquaint.records.html.md#acquaint.records.log_place). Anything written otherwise says nothing was.
+
+```pycon
+>>> reviewed_through({"consolidated_through": "log/2026-09.md#e07"}), reviewed_through({"consolidated_through": "zzz"})
+(('log/2026-09.md', 7), ('', 0))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 ### acquaint.records.section_spans(body)
 
@@ -2971,6 +3311,122 @@ Every `[source: …]`, `[label: …]` and `[sealed-from: …]` tag in a piece of
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]
+
+
+# _autosummary/acquaint.redact.html.md
+
+# acquaint.redact
+
+Finding a name in free text, however it is written: the matcher behind caller mode.
+
+[`Names`](_autosummary/acquaint.redact.html.md#acquaint.redact.Names) holds the forms that must not be seen; [`Names.found_in()`](_autosummary/acquaint.redact.html.md#acquaint.redact.Names.found_in) says whether a
+text has one of them. It is tuned for one error only (see `error_costs` in
+`acquaint/data/callers.yaml`): a harmless text that is hidden costs little, a name that is
+shown costs a lot.
+
+A name is found whatever its case, accents, German umlaut spelling, possessive or plural,
+with its words joined, hyphenated, spaced out or broken over a line, inside a longer word
+(from five letters), in a URL or an HTML entity, and with letters of another alphabet that
+look the same. A word that mixes alphabets counts as a name, since it cannot be compared.
+
+It cannot find a name nobody recorded, a nickname missing from the record, a misspelling, a
+short name glued to other letters (`edproject`), digits in place of letters, a name spelled
+out in another alphabet, or a description that names nobody.
+
+```pycon
+>>> hidden = Names(["Zoë Quillfeather"], parts=["Zoë Quillfeather"])
+>>> [hidden.found_in(t) for t in ("asked ZOE", "quill-\nfeather's plan", "zoe_quillfeather", "zoology")]
+[True, True, True, False]
+>>> hidden.found_in("Zoe Page agreed", allowed=Names(["Zoe Page"], exact=True))
+False
+```
+
+### Functions
+
+| [`compact`](_autosummary/acquaint.redact.html.md#acquaint.redact.compact)(text)      | A name as compared when its spacing is ignored.   |
+|---------------------------------------------------------------------|---------------------------------------------------|
+| [`policy_words`](_autosummary/acquaint.redact.html.md#acquaint.redact.policy_words)(name) | One word list of `acquaint/data/callers.yaml`.    |
+| [`words`](_autosummary/acquaint.redact.html.md#acquaint.redact.words)(text)        | The words of a text as they are compared.         |
+
+### Classes
+
+| [`Names`](_autosummary/acquaint.redact.html.md#acquaint.redact.Names)([whole, parts, given, titles, loose, ...])   | A set of names to look for in text.   |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------|
+
+### *class* acquaint.redact.Names(whole=(), parts=(), `*`, given=(), titles=(), loose=(), handles=(), title_handles=(), but=frozenset({}), exact=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A set of names to look for in text.
+
+`whole` are forms that name somebody as they stand (a full name, an alias, a handle, an
+email). `parts` are names whose every word counts by itself too (`Zoë`, `Page`), less
+the words that name nobody (`not_alone`); a name made only of those (`Al Do`), and the
+first word of a `given` name (`Van Bracken`), count with a capital. `titles` are the
+names of orgs and projects: as `parts`, but a plain English word of one
+(`title_common`: `First Principles`) counts with a capital only, unless something
+else asks for it in any case. `loose` are forms that hold a name among other things (a
+project’s codename): each word counts, less the forms in `but`; and a loose form of one
+word may be several glued together (`zoequillfeather`), so its beginnings and ends count
+as words. `handles` are loose too, and their `handle_words` (`dev`) count for nothing;
+in `title_handles` (the domain of an org or a project), plain words follow the rule of
+titles, the glued ones too (`firstprinciples`). `exact` keeps to the forms as written, with no search inside longer words:
+right for what may be *shown*.
+
+```pycon
+>>> handles = Names(handles=["zoe.quillfeather_dev", "zoebracken"])
+>>> [handles.found_in(t) for t in ("Quillfeather", "for Bracken", "the dev team")]
+[True, True, False]
+>>> title = Names(["Open Quill"], titles=["Open Quill"])
+>>> [title.found_in(t) for t in ("the quill plan", "ask Open", "an open door", "open quill")]
+[True, True, False, True]
+```
+
+#### *property* forms *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The forms looked for, compacted.
+
+#### found_in(text, `*`, allowed=None)
+
+Whether `text` has one of these names, other than wholly inside a name that is `allowed`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *property* words_in_any_case *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The single words looked for whatever their case.
+
+### acquaint.redact.compact(text)
+
+A name as compared when its spacing is ignored.
+
+```pycon
+>>> compact("Zoë Quill-Feather")
+'zoequillfeather'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### acquaint.redact.policy_words(name)
+
+One word list of `acquaint/data/callers.yaml`.
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### acquaint.redact.words(text)
+
+The words of a text as they are compared.
+
+```pycon
+>>> words("Zoë's O’Brien-Łuk")
+['zoe', 'o', 'brien', 'luk']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/acquaint.refresh.html.md
@@ -3225,7 +3681,7 @@ POLICY.md                    what may be recorded
 _tombstones.yaml             salted hashes of forgotten entities' identifiers
 people/<slug>/PROFILE.md     the entry file (required)
 people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
-              contributor.yaml,
+              contributor.yaml, facts.yaml, facts-held.yaml,
               sources.md, log/YYYY-MM.md, digests/<conversation>.md,
               research/…   (each optional)
 projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -3253,9 +3709,10 @@ capitalised folder, a linked folder, `profile.md`) are listed by [`Store.misname
 
 ### Module Attributes
 
-| [`KIND_DIRS`](_autosummary/acquaint.store.html.md#acquaint.store.KIND_DIRS)   | see [`kind_dir()`](_autosummary/acquaint.store.html.md#acquaint.store.kind_dir).   |
-|--------------------------------------------------------------|--------------------------------------------------------------------|
-| [`UNREADABLE`](_autosummary/acquaint.store.html.md#acquaint.store.UNREADABLE)  | What undecodable bytes read as.                                    |
+| [`CALLER_ENVVAR`](_autosummary/acquaint.store.html.md#acquaint.store.CALLER_ENVVAR)   | Names the caller being answered (see [`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)); set, even empty, nothing answers unfiltered.   |
+|------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KIND_DIRS`](_autosummary/acquaint.store.html.md#acquaint.store.KIND_DIRS)       | see [`kind_dir()`](_autosummary/acquaint.store.html.md#acquaint.store.kind_dir).                                                                                                                |
+| [`UNREADABLE`](_autosummary/acquaint.store.html.md#acquaint.store.UNREADABLE)      | What undecodable bytes read as.                                                                                                                                                 |
 
 ### Functions
 
@@ -3276,12 +3733,17 @@ capitalised folder, a linked folder, `profile.md`) are listed by [`Store.misname
 
 | [`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError)   | An expected failure with a message meant for the person or agent that asked.   |
 |------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`StoreChanged`](_autosummary/acquaint.store.html.md#acquaint.store.StoreChanged)    | Somebody wrote to the store while it was being read as a whole.                |
 
 ### *exception* acquaint.store.AcquaintError
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 An expected failure with a message meant for the person or agent that asked.
+
+### acquaint.store.CALLER_ENVVAR *= 'ACQUAINT_CALLER'*
+
+Names the caller being answered (see [`acquaint.callers`](_autosummary/acquaint.callers.html.md#module-acquaint.callers)); set, even empty, nothing answers unfiltered.
 
 ### *class* acquaint.store.Entity(store, key)
 
@@ -3450,6 +3912,13 @@ A warning when the data root is, or sits inside, a git repository that is not an
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### lost_files(key)
+
+The files of an entity that are listed but not there: links to nothing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### misnamed()
 
 Entry files on disk the store cannot address: a folder or file name not in lowercase `kind/id/PROFILE.md` form, or a linked folder.
@@ -3481,6 +3950,17 @@ marked, or when a record that cannot be read might be the marked one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
+#### orphans()
+
+Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+A folder counts as holding records when it is one of [`KIND_DIRS`](_autosummary/acquaint.store.html.md#acquaint.store.KIND_DIRS) or has at
+least one record; hidden files and a README are not counted. A linked folder inside
+a record is one more (`research/` apart): what it holds is not listed either.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
@@ -3492,6 +3972,26 @@ Where an entity lives, for a person to open: a real path when on disk, else the 
 
 Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
 config, or this argument): a marker in the repository cannot move it.
+
+#### snapshot()
+
+A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
+
+The files are listed again after they are read, with their times and sizes. When
+something changed meanwhile the store is read once more, and a second time it is
+refused ([`StoreChanged`](_autosummary/acquaint.store.html.md#acquaint.store.StoreChanged)): a record renamed or added in between would be
+missing from the copy, and nobody would know. A store with files it cannot address
+([`misnamed()`](_autosummary/acquaint.store.html.md#acquaint.store.Store.misnamed), [`orphans()`](_autosummary/acquaint.store.html.md#acquaint.store.Store.orphans)), or that are listed and cannot be read (a link
+to nothing), is refused too ([`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError)).
+
+* **Return type:**
+  [`Store`](_autosummary/acquaint.store.html.md#acquaint.store.Store)
+
+### *exception* acquaint.store.StoreChanged
+
+Bases: [`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError)
+
+Somebody wrote to the store while it was being read as a whole.
 
 ### acquaint.store.UNREADABLE *= '�'*
 
@@ -4462,16 +4962,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 14:33 UTC** from commit 6d49825 on branch main, for **acquaint 0.0.81** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:34 UTC** from commit 96ef94b on branch main, for **acquaint 0.0.82** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6d49825839845a2225f515177a0a841a9dfd72ab |
+| Commit              | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4482,15 +4984,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51082804134                                                                   |
+| Run          | 51368869438                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6d49825839845a2225f515177a0a841a9dfd72ab (in the history of the built commit) |
+| Event commit | 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.28  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -4509,14 +5011,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.81, the same as the documented version.
+Latest release: 0.0.83, newer than the documented version (0.0.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 6d49825839845a2225f515177a0a841a9dfd72ab
-pip install "epythet==0.2.26"
+git checkout 96ef94b7137c1d16b66ae47ff380c8ad3fb9654f
+pip install "epythet==0.2.28"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

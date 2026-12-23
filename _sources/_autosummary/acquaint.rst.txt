@@ -48,6 +48,7 @@
 
    asks
    assets
+   callers
    contributor
    deslop
    digests
@@ -60,6 +61,7 @@
    pack
    prompt_names
    records
+   redact
    refresh
    render
    resources

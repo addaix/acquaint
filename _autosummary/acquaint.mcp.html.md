@@ -18,6 +18,9 @@ elsewhere with `ACQUAINT_DATA_DIR` in the client configuration:
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
+With `ACQUAINT_CALLER` set there too, the server serves that caller only: the tools and
+the arguments of [`acquaint.callers.CALLER_TOOLS`](acquaint.callers.html.md#acquaint.callers.CALLER_TOOLS), with every answer filtered.
+
 ### Functions
 
 | [`main`](#acquaint.mcp.main)()                   | Serve the default tools over stdio.                                                      |

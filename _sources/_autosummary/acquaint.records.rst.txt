@@ -9,11 +9,13 @@ acquaint.records
    .. autosummary::
    
       NONE_LOCATED
+      CALLER_VIA
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      from_caller
       blank_frontmatter
       disclosed_refs
       dump_yaml
@@ -27,10 +29,13 @@ acquaint.records
       join_frontmatter
       load_yaml
       load_yaml_audited
+      log_place
       next_log_id
+      reviewed_through
       normalize_newlines
       normalize_title
       parse_log
+      read_in_full
       sectioned_items
       sections
       slugify

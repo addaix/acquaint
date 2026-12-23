@@ -9,7 +9,7 @@ POLICY.md                    what may be recorded
 _tombstones.yaml             salted hashes of forgotten entities' identifiers
 people/<slug>/PROFILE.md     the entry file (required)
 people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
-              contributor.yaml,
+              contributor.yaml, facts.yaml, facts-held.yaml,
               sources.md, log/YYYY-MM.md, digests/<conversation>.md,
               research/…   (each optional)
 projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -37,9 +37,10 @@ capitalised folder, a linked folder, `profile.md`) are listed by [`Store.misname
 
 ### Module Attributes
 
-| [`KIND_DIRS`](#acquaint.store.KIND_DIRS)   | see [`kind_dir()`](#acquaint.store.kind_dir).   |
-|--------------------------------------------------------------|--------------------------------------------------------------------|
-| [`UNREADABLE`](#acquaint.store.UNREADABLE)  | What undecodable bytes read as.                                    |
+| [`CALLER_ENVVAR`](#acquaint.store.CALLER_ENVVAR)   | Names the caller being answered (see [`acquaint.callers`](acquaint.callers.html.md#module-acquaint.callers)); set, even empty, nothing answers unfiltered.   |
+|------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KIND_DIRS`](#acquaint.store.KIND_DIRS)       | see [`kind_dir()`](#acquaint.store.kind_dir).                                                                                                                |
+| [`UNREADABLE`](#acquaint.store.UNREADABLE)      | What undecodable bytes read as.                                                                                                                                                 |
 
 ### Functions
 
@@ -60,12 +61,17 @@ capitalised folder, a linked folder, `profile.md`) are listed by [`Store.misname
 
 | [`AcquaintError`](#acquaint.store.AcquaintError)   | An expected failure with a message meant for the person or agent that asked.   |
 |------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`StoreChanged`](#acquaint.store.StoreChanged)    | Somebody wrote to the store while it was being read as a whole.                |
 
 ### *exception* acquaint.store.AcquaintError
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 An expected failure with a message meant for the person or agent that asked.
+
+### acquaint.store.CALLER_ENVVAR *= 'ACQUAINT_CALLER'*
+
+Names the caller being answered (see [`acquaint.callers`](acquaint.callers.html.md#module-acquaint.callers)); set, even empty, nothing answers unfiltered.
 
 ### *class* acquaint.store.Entity(store, key)
 
@@ -234,6 +240,13 @@ A warning when the data root is, or sits inside, a git repository that is not an
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### lost_files(key)
+
+The files of an entity that are listed but not there: links to nothing.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### misnamed()
 
 Entry files on disk the store cannot address: a folder or file name not in lowercase `kind/id/PROFILE.md` form, or a linked folder.
@@ -265,6 +278,17 @@ marked, or when a record that cannot be read might be the marked one.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
+#### orphans()
+
+Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+A folder counts as holding records when it is one of [`KIND_DIRS`](#acquaint.store.KIND_DIRS) or has at
+least one record; hidden files and a README are not counted. A linked folder inside
+a record is one more (`research/` apart): what it holds is not listed either.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### path_of(key)
 
 Where an entity lives, for a person to open: a real path when on disk, else the key.
@@ -276,6 +300,26 @@ Where an entity lives, for a person to open: a real path when on disk, else the 
 
 Who the operator is, anchored outside the shared data (`self = "<id>"` in the local
 config, or this argument): a marker in the repository cannot move it.
+
+#### snapshot()
+
+A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
+
+The files are listed again after they are read, with their times and sizes. When
+something changed meanwhile the store is read once more, and a second time it is
+refused ([`StoreChanged`](#acquaint.store.StoreChanged)): a record renamed or added in between would be
+missing from the copy, and nobody would know. A store with files it cannot address
+([`misnamed()`](#acquaint.store.Store.misnamed), [`orphans()`](#acquaint.store.Store.orphans)), or that are listed and cannot be read (a link
+to nothing), is refused too ([`AcquaintError`](#acquaint.store.AcquaintError)).
+
+* **Return type:**
+  [`Store`](#acquaint.store.Store)
+
+### *exception* acquaint.store.StoreChanged
+
+Bases: [`AcquaintError`](#acquaint.store.AcquaintError)
+
+Somebody wrote to the store while it was being read as a whole.
 
 ### acquaint.store.UNREADABLE *= '�'*
 
