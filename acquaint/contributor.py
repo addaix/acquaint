@@ -220,7 +220,7 @@ def _unread(text: str) -> list[_Doubt]:
         for entry in entries
         for key in _DECISIVE
     )
-    if odd_keys or numbers:  # else the text is read as it was written
+    if odd_keys or numbers or "<<" in text:  # else it is read as it was written
         found += [
             _Doubt(message, key not in ("platform", "status"))
             for key, message in rows_read_wrong(text, _ROWS, _DECISIVE)
