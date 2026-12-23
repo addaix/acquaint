@@ -1,6 +1,7 @@
 """Names the prompt hook missed or misread (#150). Everybody here is invented."""
 
 import json
+import time
 
 import pytest
 
@@ -51,12 +52,23 @@ def test_an_alias_that_no_old_id_starts_with_is_no_former_name():
         "name: Bram Tester\naka:\n- Abe\n%todo\n",
         "name: Bram Tester\n@todo\naka: [Abe]\n",
         "name: [\naka: [Abe]\n",
+        "name: Bram Tester\nsome words\naka: [Abe]\n",
+        "name: Bram Tester\n*todo* ask\naka: [Abe]\n",
+        "name: Bram Tester\naka: [Abe]\n(todo)\nmore\n",
+        "name: Bram Tester\naka: [Abe]\n\tq\n",
+        "name: Bram Tester\n<<<<<<< HEAD\naka: [Abe]\n=======\naka: [Abe, Bo]\n>>>>>>> x\n",
     ],
 )
 def test_a_line_that_is_no_yaml_costs_no_other_line(head):
     files = {"people/bram-tester/PROFILE.md": f"---\n{head}---\n"}
     assert "Abe" in _frontmatter(files["people/bram-tester/PROFILE.md"])["aka"]
     assert said(files, "ask Abe") == ["Abe"]
+
+
+@pytest.mark.parametrize("line", ["some words", "]", "- ask", "<<<<<<< HEAD"])
+def test_the_name_above_a_broken_line_is_kept(line):
+    files = {"people/x/PROFILE.md": f"---\nname: Bram Tester\n{line}\naka: [Abe]\n---\n"}
+    assert said(files, "ask Bram, then Abe") == ["Bram"], "one person, said once"
 
 
 def test_a_name_is_kept_when_the_aka_cannot_be_read():
@@ -68,6 +80,8 @@ def test_a_name_is_kept_when_the_aka_cannot_be_read():
     ("prompt", "found"),
     [
         ("add Anna LeBlanc", False), ("add Anna DeVries", False), ("add Anna DiExample", False), ("add Anna VanDyke", False),
+        ("add Anna DaExample", False), ("add Anna DuExample", False), ("add Anna LaExample", False), ("add Anna DesExample", False),
+        ("add Anna DelExample", False), ("add Anna VonExample", False), ("add Anna DeLaExample", False), ("add Anna VanDerExample", False),
         ("add Anna FitzExample", False), ("add Anna Weber-LeBlanc", False), ("add Anna MacDonald's file", False),
         ("give Anna DevOps access", True), ("give Anna GitHub access", True), ("tell Anna LaTeX is fine", True), ("ask Anna DM me", True),
         ("add Anna Page", True),
@@ -90,6 +104,9 @@ def test_a_surname_with_a_capital_inside_is_somebody_elses(prompt, found):
         ("mail Ada Lovelace and the others. Ada knows why", ["Ada Lovelace"]),
         ("mail Ada Lovelace and the other, Ada knows why", ["Ada Lovelace"]),
         ("the other Ada Lovelace", ["Ada Lovelace"]),
+        ("Ada Lovelace und die andere Ada", ["Ada Lovelace", "Ada"]),
+        ("Ada Lovelace, und der anderen Ada auch", ["Ada Lovelace", "Ada"]),
+        ("Ada Lovelace and Ada Babbage, and the other Ada", ["Ada Lovelace", "Ada Babbage"]),
     ],
 )
 def test_the_other_one_of_a_name_is_asked_about(prompt, names):
@@ -99,3 +116,56 @@ def test_the_other_one_of_a_name_is_asked_about(prompt, names):
     assert said(files, prompt) == names
     asked = [line for line in lines_for(prompt, names_in(files)) if "ask which" in line]
     assert len(asked) == names.count("Ada")
+    assert not any("ada-l" in line for line in asked), "the one who was named is not the other one"
+
+
+def test_the_other_ada_is_not_the_only_one_known():
+    files = {}
+    person(files, "ada-l", "Ada Lovelace", ["Countess"])
+    for prompt in ("another Ada wrote", "mail the other Ada", "the other Countess"):
+        assert said(files, prompt) == []
+    assert said(files, "another Ada wrote to Ada Lovelace") == ["Ada Lovelace"]
+
+
+def test_five_people_named_in_full_are_still_said_with_the_other_one():
+    files, names = {}, ["Ada Abel", "Ada Babel", "Ada Cabel", "Ada Dabel", "Ada Ebel"]
+    for name in names:
+        person(files, name.lower().replace(" ", "-"), name)
+    assert said(files, ", ".join(names) + " or the other Ada") == names
+
+
+@pytest.mark.parametrize("name", ["Anna Page (Анна)", "Anna Анна Page"])
+def test_a_former_name_may_have_a_word_in_another_script(name):
+    files = {}
+    person(files, "vera-weber", "Vera Weber", ["Vera", name, "Anna", "Page", "anna-page--acme"])
+    assert said(files, "open the page") == []
+
+
+def _seconds(call):
+    """The best of three, so that a busy machine does not count."""
+    times = []
+    for _ in range(3):
+        start = time.perf_counter()
+        call()
+        times.append(time.perf_counter() - start)
+    return min(times)
+
+
+@pytest.mark.parametrize("part", ["Data", "Design", "Van", "DeLa", "Lead"])
+def test_a_long_compound_after_a_name_takes_no_time(part):
+    files = {}
+    person(files, "anna-page", "Anna Page")
+    prompt = "ask Anna " + "-".join([part] * 300) + "-X"
+    assert _seconds(lambda: said(files, prompt)) < 0.5
+
+
+def test_a_record_full_of_names_and_ids_takes_no_time():
+    files = {}
+    ids = [f"ab{n}-cd{n}--x" for n in range(1000)]
+    person(files, "anna-page", "Anna Page", [f"Xy{n} Zw{n}" for n in range(1000)] + ids)
+    assert _seconds(lambda: list(names_in(files))) < 0.5
+
+
+def test_a_broken_record_takes_no_time():
+    text = "---\n(\n" + "aka: [\n" * 8000 + "---\n"
+    assert _seconds(lambda: _frontmatter(text)) < 0.5

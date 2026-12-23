@@ -35,7 +35,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -130,8 +130,13 @@ _ENDS = ".!?:|\n\u2026"
 _NOTHING_YET = re.compile(r"[\W_]*(?:\[[xX]\][\W_]*)?(?:(?:\d{1,3}[.)]|[a-z]\))[\W_]*)?")
 #: The word French runs into the next one: "d'Anna", "qu'Anna".
 _ELIDED = re.compile(r"(?:[cdjlmnst]|qu)['\u2019](?=[^\W\d_])", re.I)
-#: One part of a surname, which may have one capital inside, after a prefix: "LeBlanc".
-_SURNAME_PART = r"(?:Mc|Mac|Fitz|Le|La|De|Del|Des|Di|Da|Du|Van|Von)?(?!\d)\w[^\W\d_A-Z]+"
+#: One part of a surname, which may have a capital inside, after a prefix: "LeBlanc",
+#: "DeLaCruz". A prefix is one only before a capital: with two ways to read "Data", a long
+#: compound would take for ever.
+_SURNAME_PART = (
+    r"(?:(?:Mc|Mac|Fitz|Le|La|De|Del|Der|Des|Di|Da|Du|Van|Von)(?=[A-Z])){0,2}"
+    r"(?!\d)\w[^\W\d_A-Z]+"
+)
 #: What looks like a surname: "Weber", "Weber-Smith", "O'Brien", "McDonald", "DeVries"; not
 #: "OK", "PR" or "GitHub".
 _SURNAME = re.compile(
@@ -148,6 +153,10 @@ _JOINED = re.compile(
 _NAMES_ONLY = re.compile(
     r"^(?:name|aka)[ \t]*:.*(?:\n(?![\w\"'?{][^\n]*:|[@`%]).*)*", re.M
 )
+#: How many of these entries are read, and how many lines are left out of them in all, to
+#: find what can be read of a broken record: it is not worth more time.
+MAX_ENTRIES = 20
+MAX_LEFT_OUT = 10
 #: The longest id that is printed.
 MAX_SLUG = 80
 #: Code is not about people. (A fence that is not closed ends with the prompt.)
@@ -221,8 +230,8 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
     # old name there, beside the old id: they are not what somebody is called beside it. A
     # first name written in small letters, unlike the name's, is.
     own = {normalize(word) for word in name.split()}
-    ids = [a for a in aka if a.islower() and "-" in a]
-    old = [a.split() for a in aka if len(a.split()) > 1 and _is_former(a, ids)]
+    starts = _id_starts(a for a in aka if a.islower() and "-" in a)
+    old = [a.split() for a in aka if len(a.split()) > 1 and _is_former(a, starts)]
     first = {normalize(former[0]) for former in old}
     later = {normalize(word) for former in old for word in former[1:]}
     called, once_first, once_later = [], [], []
@@ -253,23 +262,32 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
     )
 
 
-def _is_former(name: str, ids: Collection[str]) -> bool:
-    """Whether one of the old ``ids`` was made from ``name``: it is its words, or starts
-    with them (a qualifier or a number may follow).
+def _id_starts(ids: Iterable[str]) -> set[str]:
+    """What each of the ``ids`` starts with, word by word.
 
-    >>> _is_former("Anna Page", ["anna-page--acme"]), _is_former("Anna P", ["anna-page"])
+    >>> sorted(_id_starts(["anna-page--acme"]))
+    ['anna', 'anna-page', 'anna-page-', 'anna-page--acme']
+    """
+    return {
+        "-".join(words[:n])
+        for words in (id_.split("-") for id_ in ids)
+        for n in range(1, len(words) + 1)
+    }
+
+
+def _is_former(name: str, starts: Collection[str]) -> bool:
+    """Whether an old id was made from ``name``: it is its words, or starts with them (a
+    qualifier or a number may follow). ``starts`` is what the ids start with.
+
+    >>> starts = _id_starts(["anna-page--acme"])
+    >>> _is_former("Anna Page", starts), _is_former("Anna P", starts)
     (True, False)
     """
-    key = _key(name)
     try:
-        slug = slugify(name)  # "O'Example" is two words of an id, and one of a name
+        slug = slugify(name)
     except ValueError:  # no letter an id is made of
-        slug = ""
-    return any(
-        _key(id_)[: len(key)] == key or slug and f"{id_}-".startswith(f"{slug}-")
-        for id_ in ids
-        if key
-    )
+        return False
+    return "-" in slug and slug in starts  # one word of several says too little
 
 
 def _is_plain(name: str) -> bool:
@@ -306,13 +324,20 @@ def _frontmatter(text: str) -> dict:
     found = _FRONTMATTER.match(normalize_newlines(text))
     if not found:
         return {}
-    entries = _NAMES_ONLY.findall(found.group(1))
+    entries = _NAMES_ONLY.findall(found.group(1))[:MAX_ENTRIES]
     meta = _mapping("\n".join(entries))
     if not meta.get("name"):  # written in some other way, or not at all
         meta = _mapping(found.group(1))
     if not meta:  # what is wrong with one line is no reason to lose the others
+        left_out = 0
         for entry in entries:
-            meta |= _mapping(entry)
+            lines = entry.split("\n")
+            # a line that is no YAML was taken for a part of the entry above it
+            while not (read := _mapping("\n".join(lines))) and len(lines) > 1:
+                if (left_out := left_out + 1) > MAX_LEFT_OUT:
+                    break
+                del lines[-1]
+            meta |= read
     return meta
 
 
@@ -354,12 +379,11 @@ def lines_for(
                     needs[key] = min(capital, needs.get(key, 2))
     for word in ignore:
         owners.pop(_key(word), None)
-    said: dict[tuple[str, ...], str] = {}
+    said: dict[tuple[str, ...], str] = {}  # what was written, by whose name it is
     own: dict[tuple[str, ...], set[str]] = {}  # the words of whoever has a name
     sure = set()  # who was named by a name nobody else has
-    others = (
-        set()
-    )  # the people of a name that is said to be somebody else's: "the other Ada"
+    others = set()  # whose name is said to be somebody else's: "the other Ada"
+    known = {}
     prompt = unicodedata.normalize("NFC", prompt[:MAX_PROMPT]).translate(_HYPHENS)
     for written, key, capital, beside, other in _runs(_CODE.sub(" ` ", prompt), owners):
         needed = needs[key]
@@ -380,30 +404,33 @@ def lines_for(
                 continue
         if capital < needed:
             continue
-        found = list(owners[key].values())
-        who = tuple(p.slug for p in found)
+        who = tuple(owners[key])
+        if other and len(who) == len(key) == 1:
+            continue  # not the one who is known
+        known |= owners[key]
         if len(who) == 1:
             sure.add(who[0])
         if other:
             others.add(who)
-        if who in said:
-            continue
+        said.setdefault(who, written)
+    lines = []
+    for who, written in said.items():
+        if len(who) > 1 and who in others:  # none of those who were named in full
+            left = [slug for slug in who if slug not in sure]
+        else:
+            left = who if len(who) == 1 or not sure & {*who} else ()
         refs = [
-            f"person:{p.slug} ({p.name})" if p.name else f"person:{p.slug}"
-            for p in found[:MAX_LINES]
+            f"person:{slug} ({known[slug].name})"
+            if known[slug].name
+            else f"person:{slug}"
+            for slug in left[:MAX_LINES]
         ]
-        if len(found) > MAX_LINES:
-            refs.append(f"{len(found) - MAX_LINES} more")
-        said[who] = (
-            f'acquaint: "{written}" is {refs[0]}'
-            if len(refs) == 1
-            else f'acquaint: "{written}" may be {" or ".join(refs)}: ask which'
-        )
-    lines = [
-        line
-        for who, line in said.items()
-        if len(who) == 1 or who in others or not sure & {*who}
-    ]
+        if len(left) > MAX_LINES:
+            refs.append(f"{len(left) - MAX_LINES} more")
+        if len(who) == 1:
+            lines.append(f'acquaint: "{written}" is {refs[0]}')
+        elif refs:
+            lines.append(f'acquaint: "{written}" may be {" or ".join(refs)}: ask which')
     return lines if len(lines) <= MAX_LINES else []
 
 
