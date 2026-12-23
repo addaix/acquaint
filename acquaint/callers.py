@@ -75,7 +75,13 @@ from urllib.parse import unquote
 
 from acquaint.brief import BRIEF_SECTIONS, render_brief
 from acquaint.edit import append_observation
-from acquaint.facts import FACTS_FILE, OPEN_LABELS, SCHEMA as FACTS_SCHEMA, current_facts
+from acquaint.facts import (
+    FACTS_FILE,
+    FACTS_HELD_FILE,
+    OPEN_LABELS,
+    SCHEMA as FACTS_SCHEMA,
+    current_facts,
+)
 from acquaint.lint import SOURCED_FILES, files_with_names, naming_problems, policy_hits
 from acquaint.lookup import find_entity, normalise_handle
 from acquaint.records import (
@@ -381,9 +387,9 @@ def _checked(entity: _Copied) -> None:
 
 @dataclass
 class _KnownBy:
-    """What names a record, in the terms of :class:`acquaint.redact.Names`; its email and web ``domains``; and the ids it gives (``refs``, each with whether it is an org's or a project's). ``own`` is what the record itself is called. ``person`` says whether it is one: the names of anything else are titles."""
+    """What names a record, in the terms of :class:`acquaint.redact.Names`; its email and web ``domains``; and the ids it gives (``refs``, each with whether it is an org's or a project's). ``own`` is what the record itself is called. ``titled`` says that it is an org, a project or a group, whose names are titles; anything else is as strict as a person."""
 
-    person: bool = True
+    titled: bool = False
     own: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
     given: list[str] = field(default_factory=list)
@@ -398,7 +404,7 @@ class _KnownBy:
         """What the record is called: every word counts."""
         self.own.append(value)
         self.whole.append(value)
-        (self.names if self.person else self.titles).append(value)
+        (self.titles if self.titled else self.names).append(value)
 
     def add(
         self,
@@ -461,7 +467,7 @@ class _KnownBy:
         """Every field of some parsed YAML, by what ``callers.yaml`` says of its key: a name, a handle, the id of a record, or nothing. A key it does not know holds a name, or is one (:func:`_keys_that_name`)."""
         for key, leaf in _fields(value, skip=policy_words("generic_keys") | {"id"}):
             key = _key(key)
-            own = not self.person and key in _plain_names()
+            own = self.titled and key in _plain_names()
             title = own or key in policy_words("title_keys")
             if key in policy_words("record_keys"):
                 self.add_ref(leaf, title=title)
@@ -489,7 +495,7 @@ class _KnownBy:
         for piece in re.split(r"\s[·|:—–-]\s|:\s", title):
             kept = [w for w in piece.split() if not policy_words("title_words") & set(words(w))]  # fmt: skip
             if kept:
-                self.add(" ".join(kept), title=own and not self.person)
+                self.add(" ".join(kept), title=own and self.titled)
 
 
 def _domain_forms(domain: str) -> tuple[list[str], list[str]]:
@@ -508,9 +514,9 @@ def _domain_forms(domain: str) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys([domain, ".".join(labels[-end - 1 :])])), named
 
 
-def _listed_facts(entity: _Copied) -> Mapping[str, Any]:
-    """Every fact as written, usable or not (:func:`_checked` made sure the file is a list of facts)."""
-    return entity.yaml(FACTS_FILE)["facts"] if FACTS_FILE in entity else {}
+def _listed_facts(entity: _Copied, file: str = FACTS_FILE) -> list[tuple[str, Any]]:
+    """Every fact of a file as written, usable or not (:func:`_checked` made sure the file is a list of facts)."""
+    return list(entity.yaml(file)["facts"].items()) if file in entity else []
 
 
 def _fact_values(fact: Any) -> Iterator[str]:
@@ -519,11 +525,11 @@ def _fact_values(fact: Any) -> Iterator[str]:
 
 def _known_by(entity: _Copied) -> _KnownBy:
     """Everything recorded that names an entity, from every file that can hold such a thing (``record_files`` in ``callers.yaml``)."""
-    found = _KnownBy(person=entity.kind == "person")
+    found = _KnownBy(titled=entity.kind in policy_words("title_kinds"))
     slug, _, qualifier = entity.slug.partition("--")
     for name in (slug, entity.name, *entity.aka):
         found.add_name(name)
-    if found.person:
+    if not found.titled:
         found.given = [entity.name, *entity.aka]
     found.whole.append(entity.slug)
     if qualifier:  # `john-smith--example-org`: most often an org's or a project's name
@@ -540,7 +546,11 @@ def _known_by(entity: _Copied) -> _KnownBy:
             titles = [title for _, level, title in headings(body) if level == 1]
             for title in [*titles, *_UNDERLINED_TITLE.findall(body)]:
                 found.add_title(title, own=name == ENTRY_FILE)
-        elif name not in ("rules.yaml", FACTS_FILE):  # below, field by field
+        elif name not in (
+            "rules.yaml",
+            FACTS_FILE,
+            FACTS_HELD_FILE,
+        ):  # below, field by field
             data = entity.yaml(name)
             # a list is the rows of the file, whatever it is called
             lists = [v for v in data.values() if isinstance(v, list)] if isinstance(data, Mapping) else [data]  # fmt: skip
@@ -549,14 +559,14 @@ def _known_by(entity: _Copied) -> _KnownBy:
                 found.add_fields({k: v for k, v in data.items() if not isinstance(v, list)})  # fmt: skip
     for url in _URL.findall(entity.text("sources.md")):  # where their writing lives
         found.add(url)
-    for name, fact in _listed_facts(entity).items():
+    for name, fact in [*_listed_facts(entity), *_listed_facts(entity, FACTS_HELD_FILE)]:
         topic = str(name).split(".")[0]
         if topic in policy_words("generic_facts"):
             continue
         for value in _fact_values(fact):
             if topic in _NAME_FACTS:
                 found.add_name(value)
-                found.given += [value] if found.person else []
+                found.given += [] if found.titled else [value]
             if _is_form(value):
                 found.add(
                     value,
@@ -808,7 +818,7 @@ def caller_view(
     allowed = {k: e for k, e in everyone.items() if e.ref in records and not _marked(e)}
     ids = _ids(everyone.values())
 
-    known = _KnownBy()
+    known, org_domains = _KnownBy(), set()
     for key, entity in everyone.items():
         about = _known_by(entity)
         # an id nobody made a record for still names somebody
@@ -818,7 +828,7 @@ def caller_view(
         if key not in allowed:
             for name in ("own", "names", "given", "titles", "whole", "loose", "handles"):
                 getattr(known, name).extend(getattr(about, name))
-            known.domains |= about.domains
+            (org_domains if about.titled else known.domains).update(about.domains)
     theirs = [e.name for e in allowed.values()]
     # an allowed record named in a hidden one (its owner, say) is still allowed
     public = Names([*theirs, *(e.slug for e in allowed.values())], exact=True)
@@ -856,12 +866,15 @@ def caller_view(
 
     # a mail domain names its owner, unless an allowed record has an address there as well
     shared = {a.partition("@")[2] for a in addresses(builder(hidden_names))}
-    forms = [_domain_forms(domain) for domain in known.domains - shared]
+    # one that an org or a project gives as its own is a title, whoever has an address there
+    titled = [_domain_forms(domain) for domain in org_domains - shared]
+    forms = [_domain_forms(domain) for domain in known.domains - org_domains - shared]
     built = builder(
         hidden_names,
         Names(
-            [w for whole, _ in forms for w in whole],
+            [w for whole, _ in [*forms, *titled] for w in whole],
             handles=[label for _, labels in forms for label in labels],
+            title_handles=[label for _, labels in titled for label in labels],
             but=spared,
         ),
     )
@@ -896,7 +909,8 @@ def hiding_words(store: Store) -> list[dict[str, Any]]:
             about.names,
             titles=about.titles,
             loose=about.loose,
-            handles=[*about.handles, *labels],
+            handles=[*about.handles, *([] if about.titled else labels)],
+            title_handles=labels if about.titled else (),
         )
         for word in looked_for.words_in_any_case:
             named.setdefault(word, []).append(key)
@@ -1065,7 +1079,8 @@ class _Builder:
             for name, fact in current.items()
             if fact.get("label") in OPEN_LABELS and fact.get("pointer") is None
         }
-        others = [f for n, f in _listed_facts(entity).items() if n not in clear]
+        others = [f for n, f in _listed_facts(entity) if n not in clear]
+        others += [f for _, f in _listed_facts(entity, FACTS_HELD_FILE)]
         values = _KnownBy()
         for fact in others:
             for value in _fact_values(fact):

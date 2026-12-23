@@ -6,7 +6,7 @@ Layout under the data root (one folder per entity, one entry file each)::
     _tombstones.yaml             salted hashes of forgotten entities' identifiers
     people/<slug>/PROFILE.md     the entry file (required)
     people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
-                  contributor.yaml,
+                  contributor.yaml, facts.yaml, facts-held.yaml,
                   sources.md, log/YYYY-MM.md, digests/<conversation>.md,
                   research/…   (each optional)
     projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -32,7 +32,6 @@ capitalised folder, a linked folder, ``profile.md``) are listed by :meth:`Store.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import re
 import shutil
@@ -209,6 +208,20 @@ def text_files(root: str | os.PathLike) -> MutableMapping[str, str]:
         value_decoder=lambda b: normalize_newlines(b.decode("utf-8", errors="replace")),
         value_encoder=lambda s: s.encode("utf-8"),
     )
+
+
+#: What the package reads as text in a record.
+_TEXTS = (".md", ".yaml", ".yml")
+_DEFAULT_RULES = "_defaults/rules.yaml"
+
+
+def _is_entry(path: str) -> bool:
+    return path.count("/") == 2 and path.lower().endswith("/" + ENTRY_FILE.lower())
+
+
+def _kinds(paths: list[str]) -> set[str]:
+    """The top-level folders that hold records: the kinds that ship, and any with an entry file."""
+    return set(KIND_DIRS.values()) | {p.split("/")[0] for p in paths if _is_entry(p)}
 
 
 def _as_list(value: Any) -> list:
@@ -607,8 +620,8 @@ class Store(MutableMapping):
         a record is one more (``research/`` apart): what it holds is not listed either.
         """
         paths = self._paths()
-        entries = {p.rpartition("/")[0] for p in paths if p.count("/") == 2 and p.lower().endswith("/" + ENTRY_FILE.lower())}  # fmt: skip
-        kinds = set(KIND_DIRS.values()) | {e.split("/")[0] for e in entries}
+        entries = {p.rpartition("/")[0] for p in paths if _is_entry(p) and self._is_there(p)}  # fmt: skip
+        kinds = _kinds(paths)
         found = set()
         for path in paths:
             parts = path.split("/")
@@ -627,6 +640,14 @@ class Store(MutableMapping):
             elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
                 found.add(path)
         return sorted(found)
+
+    def _is_there(self, path: str) -> bool:
+        """Whether a listed file can be reached: a link to nothing cannot."""
+        return self.root is None or os.path.exists(self.root / path)
+
+    def lost_files(self, key: str) -> list[str]:
+        """The files of an entity that are listed but not there: links to nothing."""
+        return [n for n in self._entity_files(key) if not self._is_there(f"{key}/{n}")]
 
     def _paths(self) -> list[str]:
         """Every file under the store's top-level folders, as ``folder/…``, whatever its name; linked folders are listed one level deep."""
@@ -649,19 +670,26 @@ class Store(MutableMapping):
         return found
 
     def snapshot(self) -> Store:
-        """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used.
+        """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
 
         The files are listed again after they are read, with their times and sizes. When
         something changed meanwhile the store is read once more, and a second time it is
         refused (:class:`StoreChanged`): a record renamed or added in between would be
         missing from the copy, and nobody would know. A store with files it cannot address
-        (:meth:`misnamed`, :meth:`orphans`) is refused too (:class:`AcquaintError`).
+        (:meth:`misnamed`, :meth:`orphans`), or that are listed and cannot be read (a link
+        to nothing), is refused too (:class:`AcquaintError`).
         """
         for _ in range(2):
             before = self._stamps()
             unseen = [*self.misnamed(), *self.orphans()]
             files = {}
-            for path in before:
+            for path, stamp in before.items():
+                if stamp is None:  # listed, and not there
+                    unseen.append(path)
+                    continue
+                if self.root is not None and not path.lower().endswith(_TEXTS):
+                    files[path] = ""
+                    continue
                 try:
                     files[path] = self.files[path]
                 except (KeyError, OSError):  # it went away, or may not be opened
@@ -674,19 +702,25 @@ class Store(MutableMapping):
             raise AcquaintError("the store has files it cannot read; run `acquaint lint`")
         return Store(files=files, self_id=self.self_id)
 
-    def _stamps(self) -> dict[str, tuple]:
-        """Every text file of the records and the defaults, with what changes when it is written to: its time, size and place on the disk."""
-        texts = (".md", ".yaml", ".yml")
+    def _stamps(self) -> dict[str, tuple | None]:
+        """Every file of the records and the defaults, with what changes when it is written to: its time, size and place on the disk; ``None`` for one that is listed and cannot be looked at."""
         if self.root is None:
             return {p: (hash(t),) for p, t in list(self.files.items())}
-        paths = {*self._paths(), "_defaults/rules.yaml"}
+        listed = self._paths()
+        kinds = _kinds(listed)
+        paths = {p for p in listed if p.split("/")[0] in kinds}
+        if os.path.lexists(self.root / _DEFAULT_RULES):
+            paths.add(_DEFAULT_RULES)
         found = {}
         for path in sorted(paths):
-            hidden = any(part.startswith(".") for part in path.split("/"))
-            if path.lower().endswith(texts) and not hidden:
-                with contextlib.suppress(FileNotFoundError):
-                    at = os.stat(self.root / path)
-                    found[path] = (at.st_mtime_ns, at.st_ctime_ns, at.st_size, at.st_ino)
+            if any(part.startswith(".") for part in path.split("/")):
+                continue
+            try:
+                at = os.stat(self.root / path)
+            except OSError:
+                found[path] = None
+            else:
+                found[path] = (at.st_mtime_ns, at.st_ctime_ns, at.st_size, at.st_ino)
         return found
 
     def misnamed(self) -> list[str]:

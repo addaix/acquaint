@@ -256,7 +256,7 @@ def _build(store, put):
             "asks.yaml": dump_yaml({"asks": [{"id": "a1", "ask": c}]}),
             "said.yaml": dump_yaml({"said": [{"id": "s1", "claims": [c]}]}),
             "contributor.yaml": dump_yaml({"note": c}),
-            "notes.md": f"{c}",
+            "research/notes.md": f"{c}",
             "log/kestrel.md": f"## e01 · 2026-09-30 · observation\n{c} fine\n- source: operator\n",
             "log/2026-09.md": "\n".join(
                 [

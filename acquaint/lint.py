@@ -37,8 +37,8 @@ Errors fail ``acquaint lint``; warnings ask a person to look. The rules:
   ``[source: …]`` anchor (**error**); a quote longer than 25 words in one (**warning**);
 - ``operator:`` anywhere but as ``true`` on a person, or on more than one record (**error**); ``acquaint.lookup.SELF`` then names that one record;
   no record marked in a store that keeps typed facts (a person's ``facts.yaml``) and has no anchor in the local config (**warning**): the operator's own card has nothing to read;
-- files of a record without its entry file, a name or alias YAML does not read as text (``name: No``), a key repeated in one mapping, a YAML file no part of the package reads (``identities.yml``) (**error**), and a label or seal written where none is read (**warning**): an outside caller (:mod:`acquaint.callers`) is refused or kept from it (:func:`naming_problems` is the list of what refuses, for both);
-- a ``facts.yaml`` (:mod:`acquaint.facts`) whose facts lack a value, a known label, a usable source or a ``YYYY-MM-DD`` ``recorded`` date (**error**), or whose ``review_by`` has passed (**warning**);
+- files of a record without its entry file, a name or alias YAML does not read as text (``name: No``), a key repeated in one mapping, a file no part of the package reads (``identities.yml``, ``aliases.txt``), a link to a file that is not there (**error**), and a label or seal written where none is read (**warning**): an outside caller (:mod:`acquaint.callers`) is refused or kept from it (:func:`naming_problems` is the list of what refuses, for both);
+- a ``facts.yaml`` (:mod:`acquaint.facts`) whose facts lack a value, a known label, a usable source or a ``YYYY-MM-DD`` ``recorded`` date (**error**), or whose ``review_by`` has passed (**warning**); the same for ``facts-held.yaml``, in words that repeat nothing of it but the field;
 - a file that does not parse, or is not valid UTF-8, an entry file the store cannot
   address (a capitalised or linked folder, ``profile.md``), and a broken
   ``_tombstones.yaml`` are **errors**, reported and skipped, never a crash;
@@ -75,7 +75,7 @@ from acquaint.records import (
 from acquaint.asks import ask_problems
 from acquaint.digests import digest_problems
 from acquaint.assets import MANIFEST, asset_problems, binary_files
-from acquaint.facts import FACTS_FILE, facts_problems
+from acquaint.facts import FACTS_FILE, FACTS_HELD_FILE, facts_problems, held_problems
 from acquaint.resources import data_yaml
 from acquaint.store import ENTRY_FILE, UNREADABLE, AcquaintError, Entity, Store, kind_dir
 from acquaint.contributor import CONTRIBUTOR_FILE, handles_of, read_level
@@ -115,6 +115,9 @@ PREFERENCE_SECTIONS = {
     "now",
 }
 SOURCED_FILES = ("style.md", "views.md")
+_FACTS_FILES = (FACTS_FILE, FACTS_HELD_FILE)
+#: A finding that already says that a file does not belong where it is.
+_SAYS_IT_ALL = {"assets-binary-committed": "unknown-file"}
 AI_TOLERANCES = ("tolerant", "neutral", "averse")
 _NEEDS_SOURCE = {"preference", "view", "rule"}
 _UNTIL_RE = re.compile(r"\(until:\s*(\d{4}-\d{2}-\d{2})\)")
@@ -482,6 +485,11 @@ def names_not_text(entity: Entity) -> list[tuple[str, str]]:
     return found
 
 
+def _kept(names: list[str]) -> list[str]:
+    """Without what a running writer leaves beside the data (``.log.lock``): on Windows a held lock cannot be read."""
+    return [n for n in names if not re.fullmatch(r"\..*\.(?:lock|tmp)", n.rpartition("/")[2])]  # fmt: skip
+
+
 def _record_files(which: str) -> set[str]:
     listed = data_yaml("callers.yaml")["record_files"][which]
     return set(listed.split() if isinstance(listed, str) else listed)
@@ -497,16 +505,21 @@ def files_with_names(entity: Entity) -> list[str]:
     ]
 
 
-def _unknown_yaml(entity: Entity) -> list[str]:
-    """YAML files the package does not know (``identities.yml``): nothing reads them, so a name kept there would be looked for by nobody. A folder listed with its ``/`` is left alone."""
+#: Folders whose files are read by nobody, on purpose; a YAML file in them is unknown all the same.
+_LEFT_ALONE = ("assets/", "log/")
+
+
+def _unknown_files(entity: Entity) -> list[str]:
+    """Files the package does not know (``identities.yml``, ``aliases.txt``): nothing reads them, so a name kept there would be looked for by nobody. A folder listed with its ``/`` is left alone."""
     known = _record_files("read") | _record_files("not_read")
     folders = tuple(name for name in known if name.endswith("/"))
     return [
         name
         for name in entity
-        if name.lower().endswith((".yaml", ".yml"))
-        and name not in known
+        if name not in known
         and not name.startswith(folders)
+        and not (name.startswith("digests/") and name.endswith(".md"))
+        and (name.lower().endswith((".yaml", ".yml")) or not name.startswith(_LEFT_ALONE))
     ]
 
 
@@ -528,8 +541,10 @@ def naming_problems(
         data, _, problems = read(name)
         for problem in problems:
             rule = "repeated-key" if "twice" in problem else "unparseable"
+            if name == FACTS_HELD_FILE:  # its words are never repeated
+                problem = "it cannot be read in full"
             found.append((name, rule, problem))
-        if name == FACTS_FILE and not problems:
+        if name in _FACTS_FILES and not problems:
             if not (isinstance(data, Mapping) and isinstance(data.get("facts"), Mapping)):  # fmt: skip
                 found.append((name, "unparseable", "it has no `facts:` mapping"))
     found += [(file, "name-not-text", message) for file, message in names_not_text(entity)]  # fmt: skip
@@ -537,9 +552,13 @@ def naming_problems(
         (
             name,
             "unknown-file",
-            "no part of acquaint reads this file, so a name in it would be missed; rename it (`.yaml`, one of the documented names) or move it to research/",
+            "no part of acquaint reads this file, so a name in it would be missed; use one of the documented files, or move it to research/",
         )
-        for name in _unknown_yaml(entity)
+        for name in _unknown_files(entity)
+    ]
+    found += [
+        (name, "unreadable", "it is a link to a file that is not there")
+        for name in entity.store.lost_files(entity.key)
     ]
     return found
 
@@ -571,7 +590,12 @@ def _lint_entity(
     """Every finding on one record, whatever refuses an outside caller among them (:func:`naming_problems`), each said once."""
     found = _record_findings(store, key, today, keys, ids)
     said = {
-        (f["file"], "unparseable" if f["file"] == FACTS_FILE else f["rule"])
+        (
+            f["file"],
+            _SAYS_IT_ALL.get(f["rule"], f["rule"])
+            if f["file"] not in _FACTS_FILES
+            else "unparseable",
+        )
         for f in found
         if f["severity"] == "error"
     }
@@ -604,14 +628,17 @@ def _record_findings(
                 f"not valid UTF-8 (undecodable bytes shown as {UNREADABLE})",
             )
 
-    if FACTS_FILE in entity:
-        for severity, rule, message in facts_problems(entity[FACTS_FILE], today=today):
-            add(severity, FACTS_FILE, None, rule, message)
+    for file, problems in zip(_FACTS_FILES, (facts_problems, held_problems)):
+        if file in entity:
+            for severity, rule, message in problems(entity[file], today=today):
+                add(severity, file, None, rule, message)
 
     if MANIFEST in entity:
         for severity, rule, message in asset_problems(entity[MANIFEST], today=today):
             add(severity, MANIFEST, None, rule, message)
-    for name in binary_files(store.all_files(key), lambda n: store.files[f"{key}/{n}"]):
+    for name in binary_files(
+        _kept(store.all_files(key)), lambda n: store.files[f"{key}/{n}"]
+    ):
         add(
             "error",
             name,
@@ -650,7 +677,7 @@ def _record_findings(
         )
     for name in text_files:
         for problem in read_in_full(name, entity[name])[2]:
-            if "twice" in problem and name != FACTS_FILE:
+            if "twice" in problem and name not in _FACTS_FILES:
                 add("error", name, None, "repeated-key", problem)
     for file, where in _misplaced_labels(entity):
         add(
@@ -677,7 +704,7 @@ def _record_findings(
             ENTRY_FILE,
             None,
             "long",
-            f"{lines} lines; keep the entry file under {budgets['profile_lines_warn']} and link the rest from More",
+            f"{lines} lines; keep the entry file under {budgets['profile_lines_warn']} and link the rest (research/) from More",
         )
 
     for section, number, item in sectioned_items(blank_frontmatter(profile)):
@@ -871,7 +898,9 @@ def _record_findings(
 
     _lint_disclosure(store, entity, today, keys, ids, add)
 
-    for file in (name for name in text_files if not name.startswith("research/")):
+    for file in text_files:
+        if file.startswith("research/") or file == FACTS_HELD_FILE:
+            continue
         for number, line in enumerate(entity[file].splitlines(), start=1):
             for category, message in policy_hits(line):
                 add("warning", file, number, category, message)

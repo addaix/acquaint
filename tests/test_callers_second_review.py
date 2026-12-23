@@ -65,6 +65,15 @@ REASONS = {
     "another unknown YAML file": ("people.yaml", "people: []\n"),
     "an unknown YAML file further down": ("notes/names.yaml", "x: 1\n"),
     "an unknown YAML file in capitals": ("aliases.YAML", "x: 1\n"),
+    "an unknown text file": ("aliases.txt", "Osric Larkfield\n"),
+    "an unknown JSON file": ("identities.json", "{}"),
+    "an unknown page": ("aliases.md", "- Osric Larkfield\n"),
+    "a file without a type": ("aliases", "Osric Larkfield\n"),
+    "an unknown file in a folder": ("digests/aliases.csv", "Osric Larkfield\n"),
+    "a picture in a record": ("osric.png", b"\x89PNG\x00"),
+    "facts held back that do not parse": ("facts-held.yaml", "x: ["),
+    "facts held back that are no facts": ("facts-held.yaml", "- x\n"),
+    "facts held back with a key twice": ("facts-held.yaml", "schema: acquaint/facts/v1\nfacts: {}\nfacts: {}\n"),
 }  # fmt: skip
 
 
@@ -115,14 +124,14 @@ def test_lint_reports_a_file_that_cannot_be_read_once(tmp_path, put):
 def test_the_files_searched_for_names_are_the_files_that_are_checked(put, monkeypatch):
     """One function lists them for both: a file added there is read by both, and one that is not is read by neither."""
     lint = sys.modules["acquaint.lint"]  # `acquaint.lint` is the tool of that name
-    store = _store(put, {"zzz.md": "# Osric Larkfield\n"}, "Larkfield")
+    store = _store(put, {"research/zzz.md": "# Osric Larkfield\n"}, "Larkfield")
     assert "called" in _body(store)
     plain = lint.files_with_names
     for module in (lint, callers):
-        monkeypatch.setattr(module, "files_with_names", lambda e: [*plain(e), *(n for n in e if n == "zzz.md")])
+        monkeypatch.setattr(module, "files_with_names", lambda e: [*plain(e), *(n for n in e if n == "research/zzz.md")])
     assert "called" not in _body(store)
-    broken = _store(put, {"zzz.md": BAD_MD}, "x")
-    assert "zzz.md" in {f["file"] for f in lint_store(broken)["errors"]}
+    broken = _store(put, {"research/zzz.md": BAD_MD}, "x")
+    assert "research/zzz.md" in {f["file"] for f in lint_store(broken)["errors"]}
     with pytest.raises(callers.CallerError):
         _body(broken)
 

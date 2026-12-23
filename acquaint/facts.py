@@ -30,6 +30,11 @@ What reads them: :func:`facts_problems` (``lint``), :func:`brief_lines` (the bri
 is refused, since ``who`` knows nothing about its reader). A fact that fails its own lint, is
 duplicated, is not ``current`` or is outside its ``valid_from``/``valid_to`` is never shown.
 
+``facts-held.yaml`` beside it holds facts of the same shape that are held back (``green``,
+``amber`` or ``red``): no tool prints what is in it, to anyone. Two things read it. ``lint``
+checks its shape, and says the field at most (:func:`held_problems`); and caller mode
+(:mod:`acquaint.callers`) learns from it the names to hide.
+
 >>> facts_problems("schema: acquaint/facts/v1\\nfacts:\\n  name.full: {value: Ada, label: clear, source: operator, recorded: 2026-11-09}\\n", today="2026-11-10")
 []
 """
@@ -47,6 +52,7 @@ from acquaint.trust import LABELS, is_iso_date
 
 __all__ = [
     "FACTS_FILE",
+    "FACTS_HELD_FILE",
     "OPEN_LABELS",
     "SCHEMA",
     "STATUSES",
@@ -55,9 +61,12 @@ __all__ = [
     "fact_value",
     "facts",
     "facts_problems",
+    "held_problems",
 ]
 
 FACTS_FILE = "facts.yaml"
+#: Facts held back: read by :func:`held_problems` and by caller mode, printed by nothing.
+FACTS_HELD_FILE = "facts-held.yaml"
 SCHEMA = "acquaint/facts/v1"
 STATUSES = ("current", "proposed", "conflicting")
 #: Labels a fact may be read at without knowing who reads it.
@@ -256,6 +265,38 @@ def facts_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
                 ("warning", "facts-review", f"fact {name} was due for review on {review}")
             )
     return found
+
+
+#: What :func:`held_problems` says of each rule: no word of it comes from the file.
+_HELD_SAYS = {
+    "unparseable": "it does not parse as YAML",
+    "facts-shape": "not in the shape of facts.yaml",
+    "facts-duplicate": "something is listed twice",
+    "facts-label": f"label must be one of {', '.join(LABELS)}",
+    "facts-unsourced": "no usable source (a date alone is not one)",
+    "facts-date": "a date is missing or is not YYYY-MM-DD",
+    "facts-review": "due for review",
+}
+
+
+def held_problems(text: str, *, today: str) -> list[tuple[str, str, str]]:
+    """:func:`facts_problems` for ``facts-held.yaml``, in fixed words: a message says which field at most, never a value, nor a key that may be one (``{value: Ada, Lovelace}``).
+
+    >>> held_problems("schema: acquaint/facts/v1\\nfacts: {name.former: {value: Ada, Lovelace, label: red}}\\n", today="2026-11-10")[0]
+    ('error', 'facts-shape', 'fact name.former: not in the shape of facts.yaml')
+    """
+    data, errors, key_problems = load_yaml_audited(text)
+    if errors:
+        return [("error", "unparseable", _HELD_SAYS["unparseable"])]
+    found = [(s, rule, _HELD_SAYS[rule]) for s, rule, _ in _file_problems(data, key_problems)]  # fmt: skip
+    listed = data.get("facts") if isinstance(data, Mapping) else None
+    for name, fact in listed.items() if isinstance(listed, Mapping) else []:
+        rows = _fact_problems(str(name), fact)
+        review = fact.get("review_by") if isinstance(fact, Mapping) else None
+        if review is not None and is_iso_date(str(review)) and str(review) < today:
+            rows.append(("warning", "facts-review", ""))
+        found += [(s, rule, f"fact {_safe_name(name)}: {_HELD_SAYS[rule]}") for s, rule, _ in rows]  # fmt: skip
+    return list(dict.fromkeys(found))
 
 
 def facts(entity: Entity) -> dict[str, dict]:

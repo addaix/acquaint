@@ -255,6 +255,9 @@ record_keys: >-
 title_keys: >-
   project projects org orgs group groups affiliation affiliations organization organizations
   organisation organisations company employer
+# The kinds of record whose names follow that rule. Any other kind is as strict as a person.
+title_kinds: >-
+  org project group
 # The value names nobody, or is prose (a sentence about somebody is not a name for them):
 generic_keys: >-
   schema kind updated checked date review_due consolidated_through through content style
@@ -279,14 +282,17 @@ whole_facts: >-
 # The files of a record: which are read for its names, and why the others are not.
 record_files:
   read: >-
-    PROFILE.md identities.yaml links.yaml rules.yaml facts.yaml asks.yaml said.yaml
+    PROFILE.md identities.yaml links.yaml rules.yaml facts.yaml facts-held.yaml asks.yaml said.yaml
     contributor.yaml style.md views.md sources.md
   not_read:
     trust.yaml: "tiers and dates; its sources are prose"
     assets/manifest.yaml: "alt texts and hashes, about the record itself"
+    reads.jsonl: "which fact was read, when and for whom; never shown to a caller"
+    refresh.toml: "where the corpora are on this machine; never shown to a caller"
     research/: "working papers, never shown to a caller; a name in them is in no answer"
-  # digests/*.md are read (the conversation and its title); log/ is prose. Any other YAML file
-  # in a record is an error in lint and refuses every caller: nobody would read a name in it.
+  # digests/*.md are read (the conversation and its title); log/ is prose, assets/ is files.
+  # Any other file in a record is an error in lint and refuses every caller: nobody would read
+  # a name in it.
   not_in_a_record: >-
     POLICY.md _tombstones.yaml _defaults/rules.yaml
 
