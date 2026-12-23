@@ -19,11 +19,13 @@ import os
 import re
 import secrets
 import shlex
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date, timedelta
 from string import Template
 from typing import Any
 
+from acquaint.asks import DFLT_LOCK_TIMEOUT, ledger_lock
 from acquaint.contributor import CONTRIBUTOR_FILE, uncover
 from acquaint.lint import policy_hits
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
@@ -33,6 +35,8 @@ from acquaint.records import (
     join_frontmatter,
     load_yaml,
     next_log_id,
+    normalize_newlines,
+    parse_log,
     slugify,
     source_kind,
     source_problem,
@@ -241,6 +245,17 @@ def new_entity(
 # ----------------------------------------------------------------------- remember
 
 
+#: How long a writer waits for another that is adding to the same record's log.
+LOG_LOCK_TIMEOUT = DFLT_LOCK_TIMEOUT
+
+
+@contextmanager
+def log_lock(entity: Entity) -> Iterator[None]:
+    """Hold the exclusive right to add to an entity's log (every month of it): what is counted or numbered inside is still so when the entry is written. See :func:`acquaint.asks.ledger_lock`: the system frees it when its holder ends, however it ends."""
+    with ledger_lock(entity, "log", timeout=LOG_LOCK_TIMEOUT):
+        yield
+
+
 def append_observation(
     store: Store,
     ref: str,
@@ -250,14 +265,19 @@ def append_observation(
     kind: str = "observation",
     reactivate: bool = False,
     disclosed: Sequence[str] = (),
+    via: str | None = None,
     today: str | None = None,
+    check: Callable[[Entity], None] | None = None,
 ) -> dict[str, Any]:
     """Append one dated, sourced entry to the entity's ``log/YYYY-MM.md`` (and, for ``identity``, to ``identities.yaml``).
 
     An identity equal to an inactive one is refused, naming that entry, unless
     ``reactivate`` is set (see :func:`_append_identity`). ``disclosed`` (``interaction``
     only) lists the records the message identified, by exact id or reference, written as
-    references (``project:heron``); never the text. A refusal writes nothing.
+    references (``project:heron``); never the text. ``via`` says through whom it came, when
+    that is not the operator's own session (``caller:<name>``). A refusal writes nothing.
+    ``check(entity)`` may raise to refuse, on the log as it is when the entry goes in: it
+    runs under the same :func:`log_lock` as the numbering and the writing.
     """
     if kind not in OBSERVATION_KINDS:
         raise AcquaintError(
@@ -275,6 +295,7 @@ def append_observation(
     text = " ".join(text.split())
     if not text:
         raise AcquaintError("nothing to remember: the text is empty")
+    _check_readable(text, source, via)
     if source is not None:
         problem = source_problem(f"[source: {source}]")
         if problem:
@@ -288,53 +309,58 @@ def append_observation(
     entity = store[key]
     today = _today(today)
     log_name = f"log/{today[:7]}.md"
-    existing = entity.text(log_name)
-    if UNREADABLE in existing:
-        raise AcquaintError(
-            f"{key}/{log_name} is not valid UTF-8; fix its encoding before appending to it"
-        )
-    warnings = [message for _, message in policy_hits(text)]
-
-    identity = None
-    if kind == "identity":
-        platform, sep, value = text.partition(":")
-        if not sep or not platform.strip() or not value.strip():
+    with log_lock(entity):
+        if check is not None:
+            check(entity)
+        existing = entity.text(log_name)
+        if UNREADABLE in existing:
             raise AcquaintError(
-                "an identity is written platform:value, e.g. 'email:ada@example.org'"
+                f"{key}/{log_name} is not valid UTF-8; fix its encoding before appending to it"
             )
-        identity = _append_identity(
-            entity,
-            platform.strip().lower(),
-            value.strip(),
-            source,
+        warnings = [message for _, message in policy_hits(text)]
+        entry_id = next_log_id(existing)
+        entry = format_log_entry(
+            entry_id,
             today,
-            reactivate=reactivate,
+            kind,
+            text,
+            source=source or _UNSOURCED,
+            disclosed=", ".join(dict.fromkeys(disclosed_refs)),
+            via=via or "",
         )
-        if reactivate and identity["change"] != "reactivated":
-            warnings.append(
-                f"--reactivate had nothing to do: {identity['handle']} was "
-                + (
-                    "not recorded before"
-                    if identity["change"] == "added"
-                    else "already usable"
-                )
-            )
+        separator = (
+            ""
+            if not existing or existing.endswith("\n\n")
+            else ("\n" if existing.endswith("\n") else "\n\n")
+        )
+        _check_appends(existing, separator + entry, entry_id, text)
 
-    entry_id = next_log_id(existing)
-    entry = format_log_entry(
-        entry_id,
-        today,
-        kind,
-        text,
-        source=source or _UNSOURCED,
-        disclosed=", ".join(dict.fromkeys(disclosed_refs)),
-    )
-    separator = (
-        ""
-        if not existing or existing.endswith("\n\n")
-        else ("\n" if existing.endswith("\n") else "\n\n")
-    )
-    store.append_text(key, log_name, separator + entry)
+        identity = None
+        if kind == "identity":
+            platform, sep, value = text.partition(":")
+            if not sep or not platform.strip() or not value.strip():
+                raise AcquaintError(
+                    "an identity is written platform:value, e.g. 'email:ada@example.org'"
+                )
+            identity = _append_identity(
+                entity,
+                platform.strip().lower(),
+                value.strip(),
+                source,
+                today,
+                reactivate=reactivate,
+            )
+            if reactivate and identity["change"] != "reactivated":
+                warnings.append(
+                    f"--reactivate had nothing to do: {identity['handle']} was "
+                    + (
+                        "not recorded before"
+                        if identity["change"] == "added"
+                        else "already usable"
+                    )
+                )
+
+        store.append_text(key, log_name, separator + entry)
     if source is None:
         warnings.append(
             "recorded without a source: it stays an observation and cannot be promoted "
@@ -352,6 +378,36 @@ def append_observation(
         "disclosed": list(dict.fromkeys(disclosed_refs)),
         "warnings": warnings,
     }
+
+
+def _check_readable(*texts: str | None) -> None:
+    """Refuse what cannot be written as UTF-8 and read back: a log that holds it can never be appended to again."""
+    for text in filter(None, texts):
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            raise AcquaintError("the text is not valid Unicode") from None
+        if UNREADABLE in text:
+            raise AcquaintError(
+                f"the text holds {UNREADABLE}, which stands for bytes that could not be read; "
+                "give it again in UTF-8"
+            )
+
+
+def _check_appends(existing: str, added: str, entry_id: str, text: str) -> None:
+    """Read the log as it will be, before anything is written: it must hold what it held, and one entry more that says ``text``.
+
+    The log itself is appended to, not replaced, so that two writers do not erase each other.
+    """
+    after = normalize_newlines((existing + added).encode("utf-8").decode("utf-8"))
+    before, entries = parse_log(existing), parse_log(after)
+    if (
+        UNREADABLE in after
+        or not entries
+        or entries[:-1] != before
+        or (entries[-1]["id"], entries[-1]["text"]) != (entry_id, text)
+    ):
+        raise AcquaintError("this text would not read back from the log as written")
 
 
 def _append_identity(

@@ -812,9 +812,7 @@ def _commit(
 def _ensure_ignored(root: Path, patterns: Sequence[str] = _RUNTIME_IGNORES) -> None:
     """Add the :data:`_RUNTIME_IGNORES` a store's ``.gitignore`` lacks (a store set up before they existed)."""
     path = root / ".gitignore"
-    if not path.exists():
-        return
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
     missing = [p for p in patterns if p not in text.splitlines()]
     if missing:
         sep = "" if text.endswith("\n") or not text else "\n"

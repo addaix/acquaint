@@ -6,7 +6,7 @@ Layout under the data root (one folder per entity, one entry file each)::
     _tombstones.yaml             salted hashes of forgotten entities' identifiers
     people/<slug>/PROFILE.md     the entry file (required)
     people/<slug>/identities.yaml, rules.yaml, links.yaml, trust.yaml, style.md, views.md,
-                  contributor.yaml,
+                  contributor.yaml, facts.yaml, facts-held.yaml,
                   sources.md, log/YYYY-MM.md, digests/<conversation>.md,
                   research/…   (each optional)
     projects/<slug>/PROFILE.md   (and orgs/, groups/, or any other kind)
@@ -43,6 +43,7 @@ from typing import Any
 from acquaint.records import load_yaml, normalize_newlines, sections, split_frontmatter
 
 __all__ = [
+    "CALLER_ENVVAR",
     "DATA_DIR_ENVVAR",
     "ENTRY_FILE",
     "KIND_DIRS",
@@ -50,6 +51,7 @@ __all__ = [
     "AcquaintError",
     "Entity",
     "Store",
+    "StoreChanged",
     "config_path",
     "data_dir",
     "kind_dir",
@@ -59,6 +61,8 @@ __all__ = [
 
 APP_NAME = "acquaint"
 DATA_DIR_ENVVAR = "ACQUAINT_DATA_DIR"
+#: Names the caller being answered (see :mod:`acquaint.callers`); set, even empty, nothing answers unfiltered.
+CALLER_ENVVAR = "ACQUAINT_CALLER"
 ENTRY_FILE = "PROFILE.md"
 #: The kinds that ship, singular -> folder. The vocabulary is open: see :func:`kind_dir`.
 KIND_DIRS = {"person": "people", "project": "projects", "org": "orgs", "group": "groups"}
@@ -76,6 +80,10 @@ _YAML_LISTS = (
 
 class AcquaintError(Exception):
     """An expected failure with a message meant for the person or agent that asked."""
+
+
+class StoreChanged(AcquaintError):
+    """Somebody wrote to the store while it was being read as a whole."""
 
 
 # ------------------------------------------------------------------------- paths
@@ -200,6 +208,20 @@ def text_files(root: str | os.PathLike) -> MutableMapping[str, str]:
         value_decoder=lambda b: normalize_newlines(b.decode("utf-8", errors="replace")),
         value_encoder=lambda s: s.encode("utf-8"),
     )
+
+
+#: What the package reads as text in a record.
+_TEXTS = (".md", ".yaml", ".yml")
+_DEFAULT_RULES = "_defaults/rules.yaml"
+
+
+def _is_entry(path: str) -> bool:
+    return path.count("/") == 2 and path.lower().endswith("/" + ENTRY_FILE.lower())
+
+
+def _kinds(paths: list[str]) -> set[str]:
+    """The top-level folders that hold records: the kinds that ship, and any with an entry file."""
+    return set(KIND_DIRS.values()) | {p.split("/")[0] for p in paths if _is_entry(p)}
 
 
 def _as_list(value: Any) -> list:
@@ -589,6 +611,117 @@ class Store(MutableMapping):
             return
         path = f"{key}/{name}"
         self.files[path] = (self.files[path] if path in self.files else "") + text
+
+    def orphans(self) -> list[str]:
+        """Folders of records with files but no entry file, and files that lie beside the folders: the store lists neither, so nobody would see whom they name.
+
+        A folder counts as holding records when it is one of :data:`KIND_DIRS` or has at
+        least one record; hidden files and a README are not counted. A linked folder inside
+        a record is one more (``research/`` apart): what it holds is not listed either.
+        """
+        paths = self._paths()
+        entries = {p.rpartition("/")[0] for p in paths if _is_entry(p) and self._is_there(p)}  # fmt: skip
+        kinds = _kinds(paths)
+        found = set()
+        for path in paths:
+            parts = path.split("/")
+            if parts[0] not in kinds or any(part.startswith(".") for part in parts):
+                continue
+            if len(parts) > 2 and "/".join(parts[:2]) not in entries:
+                found.add("/".join(parts[:2]))
+            elif (  # a folder that is a link: the store does not list what is in it
+                self.root is not None
+                and len(parts) > 3
+                and parts[2] != "research"
+                and path.lower().endswith((".md", ".yaml", ".yml"))
+                and os.path.islink(self.root.joinpath(*parts[:-1]))
+            ):
+                found.add("/".join(parts[:-1]))
+            elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
+                found.add(path)
+        return sorted(found)
+
+    def _is_there(self, path: str) -> bool:
+        """Whether a listed file can be reached: a link to nothing cannot."""
+        return self.root is None or os.path.exists(self.root / path)
+
+    def lost_files(self, key: str) -> list[str]:
+        """The files of an entity that are listed but not there: links to nothing."""
+        return [n for n in self._entity_files(key) if not self._is_there(f"{key}/{n}")]
+
+    def _paths(self) -> list[str]:
+        """Every file under the store's top-level folders, as ``folder/…``, whatever its name; linked folders are listed one level deep."""
+        if self.root is None:
+            return [str(k) for k in list(self.files) if "/" in str(k)]
+        found = []
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            relative = Path(dirpath).relative_to(self.root)
+            depth = len(relative.parts)
+            if depth == 0:
+                dirnames[:] = [d for d in dirnames if not d.startswith((".", "_"))]
+                continue
+            linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+            found += [(relative / name).as_posix() for name in filenames]
+            found += [
+                (relative / d / name).as_posix()
+                for d in linked
+                for name in os.listdir(os.path.join(dirpath, d))
+            ]
+        return found
+
+    def snapshot(self) -> Store:
+        """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
+
+        The files are listed again after they are read, with their times and sizes. When
+        something changed meanwhile the store is read once more, and a second time it is
+        refused (:class:`StoreChanged`): a record renamed or added in between would be
+        missing from the copy, and nobody would know. A store with files it cannot address
+        (:meth:`misnamed`, :meth:`orphans`), or that are listed and cannot be read (a link
+        to nothing), is refused too (:class:`AcquaintError`).
+        """
+        for _ in range(2):
+            before = self._stamps()
+            unseen = [*self.misnamed(), *self.orphans()]
+            files = {}
+            for path, stamp in before.items():
+                if stamp is None:  # listed, and not there
+                    unseen.append(path)
+                    continue
+                if self.root is not None and not path.lower().endswith(_TEXTS):
+                    files[path] = ""
+                    continue
+                try:
+                    files[path] = self.files[path]
+                except (KeyError, OSError):  # it went away, or may not be opened
+                    unseen.append(path)
+            if self._stamps() == before:
+                break
+        else:
+            raise StoreChanged("the store changed while it was read; try again")
+        if unseen:
+            raise AcquaintError("the store has files it cannot read; run `acquaint lint`")
+        return Store(files=files, self_id=self.self_id)
+
+    def _stamps(self) -> dict[str, tuple | None]:
+        """Every file of the records and the defaults, with what changes when it is written to: its time, size and place on the disk; ``None`` for one that is listed and cannot be looked at."""
+        if self.root is None:
+            return {p: (hash(t),) for p, t in list(self.files.items())}
+        listed = self._paths()
+        kinds = _kinds(listed)
+        paths = {p for p in listed if p.split("/")[0] in kinds}
+        if os.path.lexists(self.root / _DEFAULT_RULES):
+            paths.add(_DEFAULT_RULES)
+        found = {}
+        for path in sorted(paths):
+            if any(part.startswith(".") for part in path.split("/")):
+                continue
+            try:
+                at = os.stat(self.root / path)
+            except OSError:
+                found[path] = None
+            else:
+                found[path] = (at.st_mtime_ns, at.st_ctime_ns, at.st_size, at.st_ino)
+        return found
 
     def misnamed(self) -> list[str]:
         """Entry files on disk the store cannot address: a folder or file name not in lowercase ``kind/id/PROFILE.md`` form, or a linked folder."""

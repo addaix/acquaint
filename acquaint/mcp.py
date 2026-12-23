@@ -13,6 +13,9 @@ removed too: a model that could set the date could revive a lapsed tier. Point t
 elsewhere with ``ACQUAINT_DATA_DIR`` in the client configuration::
 
     {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
+
+With ``ACQUAINT_CALLER`` set there too, the server serves that caller only: the tools and
+the arguments of :data:`acquaint.callers.CALLER_TOOLS`, with every answer filtered.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import importlib
 import inspect
 from collections.abc import Callable, Iterable
 
+from acquaint.callers import caller_name, for_callers
 from acquaint.tools import SIDE_EFFECTS, TOOLS
 
 __all__ = [
@@ -84,8 +88,13 @@ def mk_server(*, effects: Iterable[str] = DEFAULT_EFFECTS):
     """A FastMCP server over the selected tools, with :data:`HIDDEN_PARAMETERS` hidden (not started)."""
     from py2mcp import mk_mcp_server
 
+    served = [_resolve(ref) for ref in refs(effects=effects)]
+    if (
+        caller_name() is not None
+    ):  # a server run for a caller offers what a caller may use
+        served = for_callers(served)
     return mk_mcp_server(
-        [_without(_resolve(ref)) for ref in refs(effects=effects)],
+        [_without(tool) for tool in served],
         name="acquaint",
         instructions=INSTRUCTIONS,
     )

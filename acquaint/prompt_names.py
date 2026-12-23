@@ -44,7 +44,14 @@ import yaml
 
 from acquaint.lookup import normalize
 from acquaint.records import normalize_newlines
-from acquaint.store import _SEGMENT_RE, ENTRY_FILE, KIND_DIRS, config_path, data_dir
+from acquaint.store import (
+    _SEGMENT_RE,
+    CALLER_ENVVAR,
+    ENTRY_FILE,
+    KIND_DIRS,
+    config_path,
+    data_dir,
+)
 
 __all__ = ["Named", "entry_files", "lines_for", "main", "names_in", "settings"]
 
@@ -490,7 +497,8 @@ def main() -> None:
     :func:`lines_for` finds, and always ends with 0."""
     try:
         said = settings()
-        if said["enabled"]:
+        # it names people from the whole store, so a caller that may see only some gets nothing
+        if said["enabled"] and CALLER_ENVVAR not in os.environ:
             prompt = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
             prompt = prompt.get("prompt") if isinstance(prompt, dict) else None
             if isinstance(prompt, str) and prompt.strip():

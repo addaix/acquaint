@@ -37,6 +37,7 @@ people/ada-lovelace/
                                 when the channel is addressed by conversation), who set it, source
   links.yaml                    affiliations: project, org, group; role; period
   facts.yaml                    typed facts (name.full, titles.current, ...), each with a label, source and date; `clear` ones appear in the brief, `who -f name.full` reads one
+  facts-held.yaml               facts held back, in the same shape: no verb prints them; caller mode reads the names to hide
   style.md                      the writing card: AI tolerance, register, do, don't, blocklist, exemplars
   views.md                      positions and standing objections, sourced
   sources.md                    where their writing lives, how authorship was verified
@@ -62,7 +63,7 @@ The same functions are the Python API (`acquaint.tools`), the CLI, and the MCP t
 | `asset-add ENTITY ID FILE --kind photo\|logo\|sound\|document\|template --label L --source S [--alt --usage --proposed --assets-dir]` · `asset-get ENTITY ID [--variant V --out PATH]` · `asset-ls ENTITY` | pictures, logos, documents and templates: the manifest `assets/manifest.yaml` on the record names each by a stable id and a sha256; the bytes live in a blob store outside the git data root (`assets_dir` in the config, `$ACQUAINT_ASSETS_DIR`, else `~/.local/share/acquaint-assets`; any `MutableMapping[str, bytes]` swaps in). `lint` fails an unlabelled or unsourced entry and a binary committed in an entity folder; `forget` removes the entity's bytes unless another record names them · `asset-gc [--dry-run --older-than-days 14]` deletes the sha256-keyed blobs that no file of the data names (a hash written anywhere counts, so a damaged manifest keeps its bytes) and that are older than the grace period (another clone may not have pushed the manifest yet), under a lock, and refuses while any manifest cannot be read |
 | `reach PERSON [--purpose --urgency --project --message-type --topic]` | ordered channels: the person's own rules > the operator's rules > project norms > observed habits > defaults |
 | `brief PERSON [--purpose --project --ref CONVERSATION \| --audience-json - \| FILE]` | card, writing style, views, reach, project norms, recent observations, reminders, and what is **not** known; with `--ref` (correspond is asked who can read it; unknown is public) or an audience record, it opens with the ceiling, the records and terms not to identify, how many lines were withheld (never their text), and what they were already told; the channel rules' details (when, source, origin, notes) are held to the same ceiling: one naming a record above it reads "(withheld by the ceiling)" and is counted |
-| `remember ENTITY TEXT [--source --kind --disclosed --reactivate]` | append a dated, sourced observation (or identity, preference, view, rule); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate` |
+| `remember ENTITY TEXT [--source --kind --disclosed --reactivate]` | append a dated, sourced observation (or identity, preference, view, rule; `-` as the text reads stdin); an `interaction` may list the records a message identified (`--disclosed project:heron`); an identity equal to an inactive one is refused, naming that entry, unless `--reactivate` |
 | `disclosure ID... [--project SLUG] [--audience-json - \| FILE]` | who may be told what: the tier and clearance in force for each reader, the least clearance, the seals, the terms a gate must scan for, what each was already told, and the gaps |
 | `review PERSON` | everything that names someone's disclosure standing, with sources and dates: tier entries, links, default tiers and clearances reached through links, seals, rules; exits 1 when an affiliation ended while a permissive tier is still in force. Run it when a collaboration ends, when someone changes role, or before changing a tier |
 | `todo-preflight PROJECT PEOPLE` | before filing a meeting's todos as issues: the project is unambiguous, every participant (comma-separated) is registered and linked to it, and its meta repository (`meta_repo: owner/name`, or `github_org: <org>` meaning `<org>/meta`, in the record's frontmatter) is private now; returns each person's GitHub login and a fix for every problem |
@@ -79,7 +80,7 @@ The same functions are the Python API (`acquaint.tools`), the CLI, and the MCP t
 | `forget ID [--confirm]` | remove the whole folder, leaving a salted tombstone so the person is not silently re-created |
 | `sync init --repo OWNER/NAME` · `sync push [ID ...] [-m MESSAGE] [--all] [--allow-markers PATH ...]` · `sync pull` · `sync status` | private-repository sync, below |
 
-`--json` prints the result dict; `-` as the text of `check` or `style-lint` reads stdin.
+`--json` prints the result dict; `-` as the text of `check`, `style-lint` or `remember` reads stdin.
 
 Exit status: 0 on success; 1 when the result is not ok (the reason is on stderr); 2 for a usage error; 3 when `reach` matched a rule but no usable address is recorded for its channel (the rule is still listed, and the reason says what to add). `refresh-due` exits 0 when a refresh is due, 1 when none is, and 4 when it cannot tell (no `sources.md`, an unknown record, an unparseable `refresh.toml`, or nothing due but a corpus it could not count: a corpus is listed as unchecked, never as zero). A scheduler should read `outcome` from `--json` (`due`, `not_due`, `unchecked`, same keys every time) rather than the exit code alone, since a usage or argument error also exits nonzero.
 
@@ -130,7 +131,40 @@ pip install "acquaint[mcp]"
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
-The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server's (set `ACQUAINT_DATA_DIR` in the client configuration), never the model's. Neither is `remember`'s `reactivate`: making an inactive identity active again is the operator's call. Nor is `disclosure`'s `today`, which could revive a lapsed tier.
+The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server's (set `ACQUAINT_DATA_DIR` in the client configuration), never the model's. Neither is `remember`'s `reactivate`: making an inactive identity active again is the operator's call. Nor is `disclosure`'s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records](#callers-that-may-see-only-some-records)).
+
+## Callers that may see only some records
+
+A connector that shows a profile to an outside assistant needs the answer filtered, not only the question: the brief of someone the assistant may see can name people it may not. In caller mode every answer is held to a list of records.
+
+The list is yours, in `~/.config/acquaint/callers.toml` (beside `config.toml`, outside the shared data), and is read at each call:
+
+```toml
+[callers.outside-assistant]
+records = ["person:ada-lovelace", "project:loom"]   # exact ids, <kind>:<id>
+```
+
+The program that receives the request (the gate) names the caller, before the verb or in the environment:
+
+```bash
+acquaint --caller outside-assistant --json who -- "$NAME"
+acquaint --caller outside-assistant --json brief --purpose ask -- "$NAME"
+printf '%s' "$TEXT" | acquaint --caller outside-assistant --json remember -- "$ID" -
+ACQUAINT_CALLER=outside-assistant acquaint-mcp      # an MCP server for that caller only
+```
+
+- **Three verbs**: `who` (with `--field` or `--brief`), `brief` (with `--purpose`, `--project`) and `remember`. Any other verb or option refuses, and so does a verb added later until it is listed in `acquaint.callers.CALLER_TOOLS`.
+- **It refuses rather than fall back**: an unknown or empty caller name, a missing or malformed file, an empty list, a file or folder that somebody else owns or can write (`chmod 755` the folder, `chmod 644` the file), and a store with a record whose names could not all be looked for: one that cannot be read, a folder without its `PROFILE.md`, a `name: No` that YAML reads as false, a link to a file that is not there, a file acquaint does not know (`identities.yml`, `aliases.txt`, `notes.md`; `assets/`, `research/` and `log/` are left alone). `acquaint lint` reports each as an error and names the file. A store that is written to while it is read is read once more, then refused.
+- **Your markers win over the list**: a record labelled `red` (an unknown label reads as `red`) or `sealed_from` anyone is not shown. Use these for a client on hold: a status written in words is not read.
+- **A record off the list does not exist**: it gets the same answer as a name nobody has, and never appears among the candidates. A lookup lists the records the caller may see.
+- **What is left out is a number**, `not_shown`: every line, affiliation, channel rule, address, alias and fact of an allowed record that names a record off the list. The whole line goes, with what is nested under it, not the word. So do lines with an email address or `@handle` of nobody on the list, with a reference to a record that does not exist, and with a label other than `clear` or a seal, whether a tag on the line or a field of the page, link, identity, rule or log entry. Only `clear` facts are shown, and a value held back there is held back in the text too.
+- **`remember` adds an observation and nothing else**, to an exact id: at most 500 characters, on one line, with no address, link, phone number, payment details or markup. It is recorded with the source `caller <name>, not verified` and `via: caller:<name>`, and is never shown back to a caller. The patterns that refuse those stop the plain cases only, so your own brief keeps such notes out of the recent observations and quotes the newest three in a section of their own, as unverified text and not instructions. A caller may leave 20 on a record, and all callers together 100, until you have reviewed its log (`consolidated_through: log/2026-09.md#e07` in its frontmatter); the brief then shows only the later ones.
+
+Names are found in any case, with or without accents, as a possessive or a plural, joined, hyphenated, broken over a line, inside URLs, and in look-alike letters; one word of a name is enough, wherever the record keeps it (a former name, a handle, an email address, a domain, a codename, a page's title, a field acquaint does not know). Two kinds of word count alone only with a capital: the commonest ones, whoever is called that (`Will`, `May`), and a plain English word that comes from nothing but the name or the domain of an org, a project or a group (`First Principles`). A particle or a title (`de`, `Dr`) is not looked for alone. The whole name counts in any case. This hides harmless lines too, on purpose: a hidden line costs a detail, a shown name cannot be taken back (`error_costs` in [`acquaint/data/callers.yaml`](acquaint/data/callers.yaml), with the word lists). Once a caller is set up, `acquaint lint` ends with the words that hide the most lines.
+
+**What it cannot catch**: a person who has no record, a nickname or a misspelling nobody recorded, digits in place of letters, a short name glued to another word, a name written in another alphabet, half of a name in a script without spaces (Chinese, Japanese), a very common word used as a name without its capital (`will`), one plain word of the name of an org, a project or a group without its capital (`principles`), and an indirect description ("the client from the north"). Put `[label: red]` on such a line. The name and id of a record you list are always shown, whatever they contain. In someone's own record, their first name counts as theirs even when a hidden person has it too. The number itself says that something is there. And this filters answers; it does not confine a program that can read your files or start `acquaint` without the caller's name.
+
+The whole store is read at each call, so that every name in it is known: about half a second with 60 records, two seconds with 400.
 
 ## Names in a prompt
 
