@@ -134,13 +134,15 @@ _ELIDED = re.compile(r"(?:[cdjlmnst]|qu)['\u2019](?=[^\W\d_])", re.I)
 #: "DeLaCruz". A prefix is one only before a capital: with two ways to read "Data", a long
 #: compound would take for ever.
 _SURNAME_PART = (
-    r"(?:(?:Mc|Mac|Fitz|Le|La|De|Del|Der|Des|Di|Da|Du|Van|Von)(?=[A-Z])){0,2}"
+    r"(?:(?:Mc|Mac|Fitz|St|Le|La|De|Del|Della|Den|Der|Des|Di|Da|Dos|Du|Van|Von)"
+    r"(?=[A-Z])){0,2}"
     r"(?!\d)\w[^\W\d_A-Z]+"
 )
 #: What looks like a surname: "Weber", "Weber-Smith", "O'Brien", "McDonald", "DeVries"; not
 #: "OK", "PR" or "GitHub".
 _SURNAME = re.compile(
-    rf"(?:[A-Z]['\u2019])?{_SURNAME_PART}(?:['\u2019-]{_SURNAME_PART})*"
+    rf"(?:[A-Z]['\u2019])?{_SURNAME_PART}"
+    rf"(?:['\u2019-](?:[A-Z]['\u2019])?{_SURNAME_PART})*"
 )
 #: What joins a first name to such a surname.
 _JOINED = re.compile(
@@ -213,7 +215,8 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
         'Ada Countess B. Lovelace', 'Ada Lovelace', 'Countess', 'Bram'),
         first=('Ada',), parts=('Lovelace',))
     """
-    name = _line(meta.get("name")) or slug
+    said = _line(meta.get("name"))
+    name = said or slug
     aka = meta.get("aka") or ()
     aka = [_line(a) for a in (aka if isinstance(aka, (list, tuple)) else [aka])]
     written = _NOTE.sub(" ", name).split()
@@ -247,6 +250,9 @@ def _named(slug: str, meta: Mapping[str, Any]) -> Named:
             (once_first if normalize(a) in first else once_later).append(a)
         else:
             called.append(a)
+    if not said:  # nothing tells which of these words are only a part of the name
+        once_later += [a for a in called if len(a.split()) == 1]
+        called = [a for a in called if len(a.split()) > 1]
     alone = {normalize(word) for word in usual}
     forms = [slug, name, " ".join(words), " ".join(usual), *nicknames]
     if len(usual) > 2:
@@ -490,7 +496,9 @@ def _runs(
                 continue
             first = prompt[start].isupper() * (1 if _starts(prompt, run[0]) else 2)
             previous = words[at - 1].group() if at and longest[at - 1] > 1 else ""
-            other = normalize(_ELIDED.sub("", previous)) in OTHERS
+            other = normalize(_ELIDED.sub("", previous)) in OTHERS and not (
+                at > 1 and normalize(words[at - 2].group()) == "each"  # "each other"
+            )
             if count > 1:
                 capital = 2 if any(w.group()[0].isupper() for w in run[1:]) else first
                 return written, key, capital, ("", ""), other

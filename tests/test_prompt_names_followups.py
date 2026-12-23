@@ -71,6 +71,16 @@ def test_the_name_above_a_broken_line_is_kept(line):
     assert said(files, "ask Bram, then Abe") == ["Bram"], "one person, said once"
 
 
+@pytest.mark.parametrize("name", ["name: Anna Page: designer", 'name: "Anna Page', "nom: Anna Page"])
+def test_without_a_name_the_words_of_the_aka_need_a_capital(name):
+    """`acquaint new` puts every word of the name there: "page" is nobody."""
+    files = {"people/anna-page/PROFILE.md": f"---\n{name}\naka: [Anna, Page, Annie P]\nlinks: [\n---\n"}
+    for prompt in ("can you open the page?", "add anna weber", "Page the team"):
+        assert said(files, prompt) == [], prompt
+    assert said(files, "ask Anna") == ["Anna"]
+    assert said(files, "mail annie p") == ["annie p"]
+
+
 def test_a_name_is_kept_when_the_aka_cannot_be_read():
     files = {"people/x/PROFILE.md": "---\nname: Bram Tester\naka: [Abe\nlinks: {\n---\n"}
     assert said(files, "ask Bram") == ["Bram"]
@@ -82,7 +92,8 @@ def test_a_name_is_kept_when_the_aka_cannot_be_read():
         ("add Anna LeBlanc", False), ("add Anna DeVries", False), ("add Anna DiExample", False), ("add Anna VanDyke", False),
         ("add Anna DaExample", False), ("add Anna DuExample", False), ("add Anna LaExample", False), ("add Anna DesExample", False),
         ("add Anna DelExample", False), ("add Anna VonExample", False), ("add Anna DeLaExample", False), ("add Anna VanDerExample", False),
-        ("add Anna FitzExample", False), ("add Anna Weber-LeBlanc", False), ("add Anna MacDonald's file", False),
+        ("add Anna VanDenExample", False), ("add Anna DosExample", False), ("add Anna DellaExample", False), ("add Anna StExample", False),
+        ("add Anna Weber-O'Example", False), ("add Anna FitzExample", False), ("add Anna Weber-LeBlanc", False), ("add Anna MacDonald's file", False),
         ("give Anna DevOps access", True), ("give Anna GitHub access", True), ("tell Anna LaTeX is fine", True), ("ask Anna DM me", True),
         ("add Anna Page", True),
     ],
@@ -101,6 +112,7 @@ def test_a_surname_with_a_capital_inside_is_somebody_elses(prompt, found):
         ("Ada Lovelace et l'autre Ada", ["Ada Lovelace", "Ada"]),
         ("Ada wrote; Ada Lovelace did not, the other Ada did", ["Ada", "Ada Lovelace"]),
         ("mail Ada Lovelace. Ada knows why", ["Ada Lovelace"]),
+        ("tell each other Ada is away, and Ada Lovelace too", ["Ada Lovelace"]),
         ("mail Ada Lovelace and the others. Ada knows why", ["Ada Lovelace"]),
         ("mail Ada Lovelace and the other, Ada knows why", ["Ada Lovelace"]),
         ("the other Ada Lovelace", ["Ada Lovelace"]),
