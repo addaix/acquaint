@@ -193,8 +193,9 @@ def _unread(text: str) -> list[str]:
     ]
     entries = data
     if isinstance(data, dict):
-        found += _misspelt(data, (_ROWS,))
-        if _ROWS not in data and set(data) - {_SCHEMA}:
+        misspelt = _misspelt(data, (_ROWS,))
+        found += misspelt
+        if _ROWS not in data and not misspelt and set(data) - {_SCHEMA}:
             found.append(f"it has no {_ROWS!r}")
         entries = data.get(_ROWS) or []
     if not isinstance(entries, list):
