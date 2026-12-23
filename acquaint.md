@@ -1,4 +1,4 @@
-> built 2026-12-23 18:09 UTC from b85d9df (main) · acquaint 0.0.83. Details: build_info.json
+> built 2026-12-23 18:17 UTC from dcb3dd2 (main) · acquaint 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -5048,7 +5048,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 18:09 UTC** from commit b85d9df on branch main, for **acquaint 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-23 18:17 UTC** from commit dcb3dd2 on branch main, for **acquaint 0.0.84** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5057,7 +5057,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b85d9df1e160606eaa919303328901d2a2c673ae |
+| Commit              | dcb3dd245e053f8cbf9cc5609267708cd9cfa2e1 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5068,9 +5068,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51401543742                                                                   |
+| Run          | 51403477463                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b85d9df1e160606eaa919303328901d2a2c673ae (in the history of the built commit) |
+| Event commit | dcb3dd245e053f8cbf9cc5609267708cd9cfa2e1 (in the history of the built commit) |
 
 ## Tools
 
@@ -5095,13 +5095,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.83, the same as the documented version.
+Latest release: 0.0.84, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout b85d9df1e160606eaa919303328901d2a2c673ae
+git checkout dcb3dd245e053f8cbf9cc5609267708cd9cfa2e1
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
