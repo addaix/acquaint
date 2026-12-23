@@ -41,7 +41,10 @@ Everything fails closed, and every doubt is listed under ``gaps``, never guessed
 - a record whose entry file cannot be read, or whose seal names nobody, is withheld from
   every reader (its names are then read from the raw text, as far as they can be); an
   ambiguous reader is a stranger who also counts as each candidate for seals; a seal on an
-  org, group or project covers every person whose links cannot all be followed.
+  org, group or project covers every person whose links cannot all be followed;
+- what withholds nothing by itself is reported all the same: an ``identities.yaml`` that
+  cannot be read whole (handles may be missing from ``vocabulary``), and a seal on an org,
+  group or project nobody is currently linked to (it reaches nobody).
 
 A caller deciding whether content may flow should not act on an answer whose
 ``gaps.unreadable`` or ``gaps.unresolved_seals`` is not empty without the operator: the
@@ -59,6 +62,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
+from acquaint.contributor import unread_identities
 from acquaint.lookup import find_entity, resolve_handle
 from acquaint.records import disclosed_refs, normalize_newlines, parse_log, source_kind
 from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store
@@ -114,6 +118,8 @@ _PERSON_KIND = "person"
 _INTERACTION = "interaction"
 _LINKS_FILE = "links.yaml"
 _IDENTITIES_FILE = "identities.yaml"
+#: How a seal ends in ``gaps`` when what it names has nobody linked to it.
+REACHES_NOBODY = "(nobody is linked to it)"
 _RAW_FIELD_RE = re.compile(r"^\s*(name|aka|vocabulary)\s*:\s*(.*)$")
 _RAW_ITEM_RE = re.compile(r"^\s*-\s+(.*)$")
 _BLOCK_INDICATORS = {"", "|", ">", "|-", ">-", "|+", ">+"}
@@ -386,9 +392,7 @@ def _resolve_reader(store: Store, text: str) -> tuple[str | None, str | None, li
         m["key"] for m in found["matches"] + found["inactive"] + found["by_name"]
     }
     candidates |= {
-        k
-        for k in store
-        if store[k].kind == _PERSON_KIND and _broken(store[k], _IDENTITIES_FILE)
+        k for k in store if store[k].kind == _PERSON_KIND and unread_identities(store[k])
     }
     return None, "ambiguous" if owners else "unrecorded", sorted(candidates)
 
@@ -595,14 +599,14 @@ def _sealed(
     entity: Entity,
     links_of: Mapping[str, list[tuple[Entity, bool]]],
     uncertain: set[str],
-) -> tuple[set[str], list[str]]:
-    """Person keys the record is sealed from, and the seal entries that name no record.
+) -> tuple[set[str], list[str], list[str]]:
+    """Person keys the record is sealed from, the seal entries that name no record, and those that name one nobody is linked to.
 
     A seal naming an org, group or project seals every person currently linked to it
     (a link's source and dates do not matter here: a seal only restricts), and every
     person in ``uncertain``, whose links cannot all be followed.
     """
-    keys, unresolved = set(), []
+    keys, unresolved, unlinked = set(), [], []
     for ref in id_list(entity.meta.get("sealed_from")):
         key = person_key(store, ref, handle_prefix=True)
         if key is None:
@@ -610,12 +614,15 @@ def _sealed(
         elif store[key].kind == _PERSON_KIND:
             keys.add(key)
         else:
-            keys |= {
+            linked = {
                 person
                 for person, links in links_of.items()
-                if any(other.key == key for other, _ in links) or person in uncertain
+                if any(other.key == key for other, _ in links)
             }
-    return keys, unresolved
+            if not linked:
+                unlinked.append(ref)
+            keys |= linked | uncertain
+    return keys, unresolved, unlinked
 
 
 # ------------------------------------------------------------------------ the answer
@@ -706,8 +713,15 @@ def disclose(
         entity = store[key]
         unreadable = _broken(entity, ENTRY_FILE)
         gaps["unreadable"] += unreadable
-        sealed_keys, unresolved = _sealed(store, entity, links_of, uncertain)
+        gaps["unreadable"] += [
+            f"{entity.key}/{problem}"
+            for problem in unread_identities(entity, lost_only=True)
+        ]
+        sealed_keys, unresolved, unlinked = _sealed(store, entity, links_of, uncertain)
         gaps["unresolved_seals"] += [f"{entity.ref}: {ref}" for ref in unresolved]
+        gaps["unresolved_seals"] += [
+            f"{entity.ref}: {ref} {REACHES_NOBODY}" for ref in unlinked
+        ]
         withheld = bool(unreadable or unresolved)  # nobody can be shown to be cleared
         label = _MOST_RESTRICTIVE_LABEL if unreadable else _label(entity)
         cleared, not_cleared, sealed = [], [], []
