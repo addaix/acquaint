@@ -47,7 +47,13 @@ from acquaint.asks import (
 )
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
-from acquaint.disclosure import disclose, may_see, parse_audience, person_key
+from acquaint.disclosure import (
+    REACHES_NOBODY,
+    disclose,
+    may_see,
+    parse_audience,
+    person_key,
+)
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
 from acquaint.lookup import NO_CHANNEL_NAMED, identity_status, reach_channels
@@ -426,6 +432,21 @@ def _words(record: Mapping) -> str:
     return words
 
 
+def _undecided(answer: Mapping, ref: str) -> list[str]:
+    """The gaps of a disclosure answer after which nobody can be shown to be cleared for the
+    record ``ref``. Handles that were lost are not among them, nor is a seal of another
+    record that reaches nobody: neither says anything about who may read this one."""
+    return [
+        gap
+        for gap in answer["gaps"]["unreadable"]
+        if not gap.partition(": ")[0].endswith("/identities.yaml")
+    ] + [
+        gap
+        for gap in answer["gaps"]["unresolved_seals"]
+        if gap.startswith(f"{ref}: ") or not gap.endswith(REACHES_NOBODY)
+    ]
+
+
 def audience_clearance(
     store: Store,
     entity,
@@ -444,10 +465,9 @@ def audience_clearance(
         return "clear", _SCOPE_WORDS["public"], [], False
     record, words, warnings = _audience_record(ref, audience, audience_reader)
     answer = disclose(store, [entity.ref], audience=record, today=today)
-    sealed = (
-        any(s["entity"] == entity.ref for s in answer["seals"])
-        or bool(answer["gaps"]["unreadable"])
-        or any(g.startswith(f"{entity.ref}:") for g in answer["gaps"]["unresolved_seals"])
+    sealed = any(s["entity"] == entity.ref for s in answer["seals"]) or any(
+        gap in answer["gaps"]["unreadable"] or gap.startswith(f"{entity.ref}: ")
+        for gap in _undecided(answer, entity.ref)
     )
     return answer["least_clearance"], words or _words(record), warnings, sealed
 
@@ -508,7 +528,10 @@ def _ceiling(
             },
         )
         row["terms"].append(term["term"])
-    if answer["gaps"]["unreadable"] or answer["gaps"]["unresolved_seals"]:
+    undecided = _undecided(answer, entity.ref)
+    if (
+        undecided or answer["gaps"]["unreadable"]
+    ):  # a lost handle is a term not named here
         warnings.append(
             "some records could not be read, or a seal reaches nobody; ask the operator before relying on this ceiling"
         )
@@ -531,8 +554,7 @@ def _ceiling(
             or (answer["entities"].get(entity.ref) or {}).get(
                 "above_unlisted_readers", True
             )
-            or answer["gaps"]["unreadable"]
-            or answer["gaps"]["unresolved_seals"]
+            or undecided
         ),
         "reader_keys": sorted(readers),
         # a register row is shown only to a named audience that lists everyone who will read it

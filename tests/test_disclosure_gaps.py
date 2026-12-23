@@ -7,9 +7,11 @@ import json
 
 import pytest
 
+from acquaint import tools
 from acquaint.brief import audience_clearance
 from acquaint.disclosure import disclose
 from acquaint.records import dump_yaml
+from acquaint.store import Store
 from test_disclosure_schema import ADA, BRAM, HERON, TODAY, _edit_meta, build
 
 RIVAL, CY = "orgs/rival", "people/cy"
@@ -151,3 +153,37 @@ def test_writing_to_somebody_sealed_by_such_a_seal_is_refused(store, put):
     assert refused() is False
     _edit_meta(store, BRAM, sealed_from=["org:rival"])
     assert refused() is True
+
+
+NAMED = {"ref": "email:x", "scope": "named", "complete": True, "readers": ["bram"]}
+
+
+@pytest.mark.parametrize("damaged", ["identities: [\n", "identities:\n- {platform: github, value: 0123}\n"])
+def test_a_lost_handle_closes_no_other_record_to_a_reader(store, put, damaged):
+    """It says that a term may be missing, and nothing about who may be told what."""
+    build(store, put)
+    store.files[f"{ADA}/identities.yaml"] = damaged
+    assert _unreadable(store, audience=json.dumps(NAMED))
+    assert audience_clearance(store, store[BRAM], audience=NAMED, today=TODAY)[3] is False
+
+
+def test_a_phone_number_without_quotes_is_no_gap(store, put):
+    build(store, put)
+    store.files[f"{ADA}/identities.yaml"] = "identities:\n- {platform: phone, value: +33612345678}\n-\n"
+    assert _unreadable(store, audience=PUBLIC) == []
+
+
+def _brief(data):
+    return tools.brief("bram", audience=json.dumps(NAMED), data_dir=data)
+
+
+def test_a_seal_made_in_advance_warns_only_about_its_own_record(tmp_path, put):
+    store = Store(tmp_path)
+    build(store, put)
+    put(store, RIVAL, meta={"id": "rival", "name": "Rival"})
+    warns = lambda: any("reaches nobody" in w for w in _brief(str(tmp_path))["warnings"])  # noqa: E731
+    before = warns()
+    _edit_meta(store, HERON, sealed_from=["org:rival"])
+    assert warns() == before is False
+    _edit_meta(store, BRAM, sealed_from=["org:rival"])
+    assert warns() is True

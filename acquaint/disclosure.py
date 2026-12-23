@@ -118,6 +118,8 @@ _PERSON_KIND = "person"
 _INTERACTION = "interaction"
 _LINKS_FILE = "links.yaml"
 _IDENTITIES_FILE = "identities.yaml"
+#: How a seal ends in ``gaps`` when what it names has nobody linked to it.
+REACHES_NOBODY = "(nobody is linked to it)"
 _RAW_FIELD_RE = re.compile(r"^\s*(name|aka|vocabulary)\s*:\s*(.*)$")
 _RAW_ITEM_RE = re.compile(r"^\s*-\s+(.*)$")
 _BLOCK_INDICATORS = {"", "|", ">", "|-", ">-", "|+", ">+"}
@@ -718,7 +720,7 @@ def disclose(
         sealed_keys, unresolved, unlinked = _sealed(store, entity, links_of, uncertain)
         gaps["unresolved_seals"] += [f"{entity.ref}: {ref}" for ref in unresolved]
         gaps["unresolved_seals"] += [
-            f"{entity.ref}: {ref} (nobody is linked to it)" for ref in unlinked
+            f"{entity.ref}: {ref} {REACHES_NOBODY}" for ref in unlinked
         ]
         withheld = bool(unreadable or unresolved)  # nobody can be shown to be cleared
         label = _MOST_RESTRICTIVE_LABEL if unreadable else _label(entity)
