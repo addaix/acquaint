@@ -219,6 +219,14 @@ def _is_entry(path: str) -> bool:
     return path.count("/") == 2 and path.lower().endswith("/" + ENTRY_FILE.lower())
 
 
+def _names_in(folder: Path) -> list[str]:
+    """What a folder holds, sorted; nothing for one that may not be listed (:meth:`Store.orphans` names it)."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return []
+
+
 def _kinds(paths: list[str]) -> set[str]:
     """The top-level folders that hold records: the kinds that ship, and any with an entry file."""
     return set(KIND_DIRS.values()) | {p.split("/")[0] for p in paths if _is_entry(p)}
@@ -639,10 +647,11 @@ class Store(MutableMapping):
                 found.add("/".join(parts[:-1]))
             elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
                 found.add(path)
+        found |= set(self._closed(kinds))
         return sorted(found)
 
     def unlisted(self, name: str) -> list[str]:
-        """The files that look like a record's ``name`` and that nothing reads, as paths: in a folder that is no record (see :meth:`orphans` and :meth:`misnamed`), or beside an entry file in other letters or as ``.yml``."""
+        """The files that look like a record's ``name`` and that nothing reads, as paths: in a folder that is no record (see :meth:`orphans` and :meth:`misnamed`), or beside an entry file in other letters or as ``.yml``. A folder that may not be listed is one more: it may hold such a file."""
         paths = self._paths()
         kinds = _kinds(paths)
         stem = name.rpartition(".")[0]
@@ -657,7 +666,13 @@ class Store(MutableMapping):
                 return len(between) == 1 and file != name
             return True
 
-        return sorted(filter(is_missed, paths))
+        closed = [
+            path
+            for path in self._closed(kinds)
+            # what a record keeps in a folder of its own is not read as one of its files
+            if path.count("/") < 2 or "/".join(path.split("/")[:2]) not in self
+        ]
+        return sorted({*filter(is_missed, paths), *closed})
 
     def _is_there(self, path: str) -> bool:
         """Whether a listed file can be reached: a link to nothing cannot."""
@@ -669,23 +684,58 @@ class Store(MutableMapping):
 
     def _paths(self) -> list[str]:
         """Every file under the store's top-level folders, as ``folder/…``, whatever its name; linked folders are listed one level deep."""
+        return self._walk()[0]
+
+    def _closed(self, kinds: set[str]) -> list[str]:
+        """The folders among :meth:`_paths` that may not be listed, and that may hold a record or a file of one: a folder of a kind or one that could be, a record, and what is in a record of ``kinds`` (but for ``research/`` and ``assets/``, whose files say nothing of whose handle one is)."""
+
+        def may_hold_one(path: str) -> bool:
+            kind, *inside = path.split("/")
+            if kind in kinds:
+                return not {"research", "assets"} & set(inside[1:2])
+            return len(inside) < 2 and _SEGMENT_RE.match(kind) is not None
+
+        return [path for path in self._walk()[1] if may_hold_one(path)]
+
+    def _walk(self) -> tuple[list[str], list[str]]:
+        """:meth:`_paths` and :meth:`_closed`."""
         if self.root is None:
-            return [str(k) for k in list(self.files) if "/" in str(k)]
-        found = []
-        for dirpath, dirnames, filenames in os.walk(self.root):
+            return [str(k) for k in list(self.files) if "/" in str(k)], []
+        found, closed = [], []
+
+        def is_closed(error: OSError) -> None:
+            if not isinstance(error, (FileNotFoundError, NotADirectoryError)):
+                path = Path(error.filename).relative_to(self.root)
+                if not any(part.startswith(".") for part in path.parts):
+                    closed.append(path.as_posix())
+
+        def listed(folder: str) -> list[str]:
+            try:
+                return os.listdir(self.root / folder)
+            except OSError as error:
+                is_closed(error)
+                return []
+
+        for dirpath, dirnames, filenames in os.walk(self.root, onerror=is_closed):
             relative = Path(dirpath).relative_to(self.root)
             depth = len(relative.parts)
             if depth == 0:
                 dirnames[:] = [d for d in dirnames if not d.startswith((".", "_"))]
+                # a link is not walked into: what is in it is listed here
+                for d in dirnames:
+                    if os.path.islink(os.path.join(dirpath, d)):
+                        for name in listed(d):
+                            if os.path.isdir(os.path.join(dirpath, d, name)):
+                                found += [
+                                    f"{d}/{name}/{n}" for n in listed(f"{d}/{name}")
+                                ]
                 continue
             linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
             found += [(relative / name).as_posix() for name in filenames]
-            found += [
-                (relative / d / name).as_posix()
-                for d in linked
-                for name in os.listdir(os.path.join(dirpath, d))
-            ]
-        return found
+            for d in linked:
+                folder = (relative / d).as_posix()
+                found += [f"{folder}/{name}" for name in listed(folder)]
+        return found, closed
 
     def snapshot(self) -> Store:
         """A copy in memory of every text file of the records and the defaults, each read once: what is checked is then what is used. A file of another type is listed, with no text.
@@ -746,15 +796,15 @@ class Store(MutableMapping):
         if self.root is None or not self.root.is_dir():
             return []
         found = []
-        for kind_path in sorted(self.root.iterdir()):
-            if not kind_path.is_dir() or kind_path.name.startswith((".", "_")):
+        for kind_path in (self.root / name for name in _names_in(self.root)):
+            if not os.path.isdir(kind_path) or kind_path.name.startswith((".", "_")):
                 continue
-            for entity_path in sorted(kind_path.iterdir()):
-                if not entity_path.is_dir():
+            for entity_path in (kind_path / name for name in _names_in(kind_path)):
+                if not os.path.isdir(entity_path):
                     continue
                 entries = [
                     name
-                    for name in os.listdir(entity_path)
+                    for name in _names_in(entity_path)
                     if name.lower() == ENTRY_FILE.lower()
                 ]
                 key = f"{kind_path.name}/{entity_path.name}"

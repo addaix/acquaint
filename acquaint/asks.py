@@ -1663,13 +1663,21 @@ def _open_proposals(
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
+            message = (fields["ref"], fields["at"], fields["sender"])
+            promised = fields.get("kind") == "promise"
+            if promised and any(
+                row.get("kind") == "promise"
+                and row.get("ask") == fields["ask"]
+                and same_message(row, *message)
+                for row in rows
+            ):  # settled or not: a promise that was kept is no news
+                return rows, None
             held = [row for row in rows if _same_ask(row, fields)]
             if held:
-                known = any(
-                    row.get(k) == fields[k] for row in held for k in ("source", "ask")
-                )
-                if fields.get("kind") == "promise" and not known:
-                    skipped.append(f"{fields['source']}: a promise, not proposed for {entity.slug}: {held[0].get('id')} is an "
+                if promised and not any(
+                    row.get("source") == fields["source"] for row in held
+                ):
+                    skipped.append(f"{fields['source']}: a promise ({fields['ask']!r}), not proposed for {entity.slug}: {held[0].get('id')} is an "
                                    "open promise of the same message; add it with ask-add if it is another one")  # fmt: skip
                 return rows, None
             made = new_ask(rows, **fields)

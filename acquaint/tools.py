@@ -899,15 +899,18 @@ def trust(handle: str, *, data_dir: str | None = None) -> dict:
     match = people[0]
     said = read_level(store[match["key"]].text(CONTRIBUTOR_FILE))
     broken = {b["key"] for b in found["unreadable"]}
+    handle_asked = {"platform": match["platform"], "value": match["value"]}
     unread = [
         *(b["key"] for b in found["unreadable"]),
         *(
             f"{key}/{problem}"
             for key in store
             if key not in broken
-            for problem in unread_identities(store[key], value=match["value"])
+            for problem in unread_identities(
+                store[key], **handle_asked, own=key == match["key"]
+            )
         ),
-        *unseen_identities(store),
+        *unseen_identities(store, **handle_asked),
     ]
     if unread:
         why = (

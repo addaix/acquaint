@@ -113,6 +113,9 @@ def test_a_surname_with_a_capital_inside_is_somebody_elses(prompt, found):
         ("Ada wrote; Ada Lovelace did not, the other Ada did", ["Ada", "Ada Lovelace"]),
         ("mail Ada Lovelace. Ada knows why", ["Ada Lovelace"]),
         ("tell each other Ada is away, and Ada Lovelace too", ["Ada Lovelace"]),
+        ("tell one another Ada is away, and Ada Lovelace too", ["Ada Lovelace"]),
+        ("Ada Lovelace is one, another Ada is away", ["Ada Lovelace", "Ada"]),
+        ("mail Ada Lovelace, and the one other Ada", ["Ada Lovelace", "Ada"]),
         ("mail Ada Lovelace and the others. Ada knows why", ["Ada Lovelace"]),
         ("mail Ada Lovelace and the other, Ada knows why", ["Ada Lovelace"]),
         ("the other Ada Lovelace", ["Ada Lovelace"]),
@@ -181,3 +184,21 @@ def test_a_record_full_of_names_and_ids_takes_no_time():
 def test_a_broken_record_takes_no_time():
     text = "---\n(\n" + "aka: [\n" * 8000 + "---\n"
     assert _seconds(lambda: _frontmatter(text)) < 0.5
+
+
+def test_a_long_damaged_entry_is_not_read_again_line_by_line(monkeypatch):
+    from acquaint import prompt_names
+
+    tried = []
+    mapping = prompt_names._mapping
+    monkeypatch.setattr(prompt_names, "_mapping", lambda text: tried.append(len(text)) or mapping(text))
+    lines = ",\n  ".join(f"Bram{n}" for n in range(5000))
+    assert _frontmatter(f"---\nname: Ada Lovelace\naka: [{lines}\n---\n") == {"name": "Ada Lovelace"}
+    assert len([size for size in tried if size > 4000]) == 3, "both entries, all of it, and the aka alone"
+    tried.clear()
+    assert _frontmatter("---\nname: Ada Lovelace\naka: [Bram]\n  no yaml [\n---\n")["aka"] == ["Bram"], "a short one is"
+
+
+def test_a_record_with_no_name_needs_a_capital_as_the_readme_says():
+    files = {"people/abraham-example/PROFILE.md": "---\naka: [bram]\n---\n"}
+    assert said(files, "ask bram") == [] and said(files, "ask Bram") == ["Bram"]

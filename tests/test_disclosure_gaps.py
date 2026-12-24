@@ -187,3 +187,41 @@ def test_a_seal_made_in_advance_warns_only_about_its_own_record(tmp_path, put):
     assert warns() == before is False
     _edit_meta(store, BRAM, sealed_from=["org:rival"])
     assert warns() is True
+
+
+def test_a_seal_in_odd_words_is_not_taken_for_one_that_reaches_nobody(store, put):
+    from acquaint.brief import _undecided
+
+    _rival_sealed(store, put)
+    odd = "org:nowhere (nobody is linked to it)"
+    _edit_meta(store, HERON, sealed_from=["org:rival", odd])
+    result = disclose(store, ["ada"], today=TODAY)
+    assert result["unresolved_seals"] == [
+        {"entity": "project:heron", "seal": odd, "reaches_nobody": False},
+        {"entity": "project:heron", "seal": "org:rival", "reaches_nobody": True},
+    ]
+    assert _undecided(result, "person:ada") == [f"project:heron: {odd}"], "nobody can say whom it seals"
+
+
+def test_a_seal_written_twice_is_reported_once(store, put):
+    _rival_sealed(store, put)
+    _edit_meta(store, HERON, sealed_from=["org:rival", "org:rival"])
+    result = disclose(store, ["ada"], projects=["heron"], today=TODAY)
+    assert result["gaps"]["unresolved_seals"] == REACHES_NOBODY
+    assert len(result["unresolved_seals"]) == 1
+
+
+def test_a_reader_named_where_nobody_reads_it_may_be_whoever_s_file_it_is(store, put):
+    build(store, put)
+    _edit_meta(store, HERON, label="clear", sealed_from=["bram"])
+    store.files[f"{BRAM}/identities.yaml"] = (
+        "identities:\n- {platform: github, value: bram}\nolder: {github: old-bram}\n"
+    )
+
+    def above(reader):
+        told = {"ref": "email:x", "scope": "named", "complete": True, "readers": [reader]}
+        result = disclose(store, audience=told, projects=["heron"], today=TODAY)
+        return result["entities"]["project:heron"]["above_unlisted_readers"]
+
+    assert above("github:old-bram") is True
+    assert above("github:somebody") is False

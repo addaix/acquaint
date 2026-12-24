@@ -1344,8 +1344,36 @@ def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, 
     got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
                             read=lambda since=None: [_promising()], write=True)  # fmt: skip
     assert [r["kind"] for r in got["added"]] == added
-    said = [line.partition(": a promise, not proposed for ada-lovelace: a1 ")[0] for line in got["skipped"]]
-    assert said == (["correspond:d7/promise1", "correspond:d7/promise2"] if kind == "promise" else [])
+    said = [line.partition(", not proposed for ada-lovelace: a1 ")[0] for line in got["skipped"]]
+    named = ["correspond:d7/promise1: a promise ('Send the deck')", "correspond:d7/promise2: a promise ('Book the room')"]
+    assert said == (named if kind == "promise" else [])
+
+
+@pytest.mark.parametrize("kind", ["offer", "request"])
+def test_another_ask_in_the_words_of_a_promise_does_not_stand_for_it(tmp_path, kind):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send the deck", sender="me", to="ada-lovelace", ref=SENT["ref"], at=SENT["state_at"],
+                  kind=kind, confirmed=True, data_dir=data)  # fmt: skip
+    got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+                            read=lambda since=None: [_promising()], write=True)  # fmt: skip
+    assert "Send the deck" in [r["ask"] for r in got["added"] if r["kind"] == "promise"]
+
+
+def test_a_promise_recorded_by_hand_and_kept_is_not_named_again(tmp_path):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    for text in ("Send the deck", "Book the room"):
+        tools.ask_add("ada-lovelace", text, sender="me", to="ada-lovelace", ref=SENT["ref"], at=SENT["state_at"],
+                      kind="promise", confirmed=True, data_dir=data)  # fmt: skip
+    tools.ask_settle("ada-lovelace", "a1", state="answered", anchor="2026-11-06T10:00:00+00:00", data_dir=data)
+    got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+                            read=lambda since=None: [_promising()], write=True)  # fmt: skip
+    assert [r["kind"] for r in got["added"]] == ["request"] and got["skipped"] == []
 
 
 def test_the_same_message_under_another_record_id_is_not_proposed_twice(tmp_path):

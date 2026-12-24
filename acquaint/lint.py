@@ -83,6 +83,7 @@ from acquaint.contributor import (
     UNKNOWN,
     handles_of,
     read_level,
+    keys_not_read,
     unread_identities,
 )
 from acquaint.trust import (
@@ -906,6 +907,14 @@ def _record_findings(
                 "unread-identity",
                 f"{message}: whose handles these are is uncertain, so `acquaint trust` answers unknown for everybody",
             )
+    for key in keys_not_read(entity):
+        add(
+            "warning",
+            "identities.yaml",
+            None,
+            "unread-key",
+            f"{key!r} is not read: a handle named there answers unknown to `acquaint trust` for whoever has it; put it under 'identities'",
+        )
     for link in entity.links:
         if not _link_exists(link.get("to", ""), keys, ids):
             add(
@@ -1069,7 +1078,7 @@ def lint_store(
                     path,
                     None,
                     "no-entry-file",
-                    f"files of a record without its {ENTRY_FILE}, or a folder that is a link: the store does not see them; add the entry file, or move them",
+                    f"files of a record without its {ENTRY_FILE}, a folder that is a link, or one that may not be listed: the store does not see them; add the entry file, move them, or let the folder be read",
                 )
             )
         findings += _operator_findings(store)

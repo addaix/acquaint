@@ -116,6 +116,9 @@ DAYS = frozenset(
 #: What says that a name is meant for somebody else than the one just named.
 OTHERS = frozenset("other another autre andere anderen anderer".split())
 
+#: The words of :data:`OTHERS` that say nothing of who follows: "tell one another Ada is here".
+EACH_OTHER = frozenset({("each", "other"), ("one", "another")})
+
 #: The most words of a name that is printed: more than that is a sentence.
 MAX_NAME_WORDS = 5
 
@@ -159,6 +162,8 @@ _NAMES_ONLY = re.compile(
 #: find what can be read of a broken record: it is not worth more time.
 MAX_ENTRIES = 20
 MAX_LEFT_OUT = 10
+#: The longest entry that is tried without its last lines: each try reads all of it again.
+MAX_TRIED = 4000
 #: The longest id that is printed.
 MAX_SLUG = 80
 #: Code is not about people. (A fence that is not closed ends with the prompt.)
@@ -340,7 +345,7 @@ def _frontmatter(text: str) -> dict:
             lines = entry.split("\n")
             # a line that is no YAML was taken for a part of the entry above it
             while not (read := _mapping("\n".join(lines))) and len(lines) > 1:
-                if (left_out := left_out + 1) > MAX_LEFT_OUT:
+                if len(entry) > MAX_TRIED or (left_out := left_out + 1) > MAX_LEFT_OUT:
                     break
                 del lines[-1]
             meta |= read
@@ -496,8 +501,11 @@ def _runs(
                 continue
             first = prompt[start].isupper() * (1 if _starts(prompt, run[0]) else 2)
             previous = words[at - 1].group() if at and longest[at - 1] > 1 else ""
-            other = normalize(_ELIDED.sub("", previous)) in OTHERS and not (
-                at > 1 and normalize(words[at - 2].group()) == "each"  # "each other"
+            said = normalize(_ELIDED.sub("", previous))
+            other = said in OTHERS and not (
+                at > 1
+                and longest[at - 2] > 1  # with no comma between them
+                and (normalize(words[at - 2].group()), said) in EACH_OTHER
             )
             if count > 1:
                 capital = 2 if any(w.group()[0].isupper() for w in run[1:]) else first
