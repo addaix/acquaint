@@ -63,7 +63,7 @@ from datetime import date
 from typing import Any
 
 from acquaint.contributor import unread_identities
-from acquaint.lookup import find_entity, resolve_handle
+from acquaint.lookup import _split_handle, find_entity, resolve_handle
 from acquaint.records import disclosed_refs, normalize_newlines, parse_log, source_kind
 from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store
 from acquaint.trust import (
@@ -391,8 +391,15 @@ def _resolve_reader(store: Store, text: str) -> tuple[str | None, str | None, li
     candidates = {
         m["key"] for m in found["matches"] + found["inactive"] + found["by_name"]
     }
+    platform, value = _split_handle(text)
     candidates |= {
-        k for k in store if store[k].kind == _PERSON_KIND and unread_identities(store[k])
+        k
+        for k in store
+        if store[k].kind == _PERSON_KIND
+        and (
+            unread_identities(store[k])
+            or unread_identities(store[k], value=value, platform=platform)
+        )
     }
     return None, "ambiguous" if owners else "unrecorded", sorted(candidates)
 
@@ -776,7 +783,11 @@ def disclose(
         "entities": entities,
         "seals": seals,
         "vocabulary": vocabulary,
-        "unresolved_seals": unresolved_seals,
+        "unresolved_seals": [
+            seal
+            for n, seal in enumerate(unresolved_seals)
+            if seal not in unresolved_seals[:n]
+        ],
         "gaps": {name: list(dict.fromkeys(values)) for name, values in gaps.items()},
         "warnings": (parsed or {}).get("warnings", []),
     }

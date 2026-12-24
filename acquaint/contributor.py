@@ -31,12 +31,14 @@ unknown.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from datetime import date
 from typing import Any, NamedTuple
 
 from acquaint.asks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
 from acquaint.records import (
+    KeyBeside,
     dump_yaml,
     keys_beside,
     load_yaml,
@@ -150,8 +152,9 @@ class _Doubt(NamedTuple):
     message: str
     loses_value: bool = True
     forms: tuple[str, ...] = ()
-    #: Only a doubt about a handle that is one of ``forms``; it says nothing in general.
-    only_forms: bool = False
+    #: Texts nobody reads: a doubt only about a handle that one of them names, and never
+    #: about one of the person whose file it is.
+    within: tuple[str, ...] = ()
 
 
 def _misread(entry: Any) -> list[_Doubt]:
@@ -184,6 +187,10 @@ def _misread(entry: Any) -> list[_Doubt]:
         else:
             continue
         found.append(_Doubt(f"the {key} of an entry is not {wrong}", key == "value"))
+    platform, value = str(entry.get("platform")), str(entry.get("value"))
+    if re.search(r"[\s/,;|]", value.strip()) or not re.fullmatch(r"[\w -]*", platform):
+        message = "an entry is not one platform and one handle"
+        found.append(_Doubt(message, within=(platform, value)))
     return found
 
 
@@ -199,29 +206,69 @@ def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[_Doubt]:
     ]
 
 
+def _counts(
+    doubt: _Doubt,
+    *,
+    value: Any = None,
+    platform: Any = None,
+    own: bool = False,
+    lost_only: bool = False,
+) -> bool:
+    """Whether a doubt is one about the handle ``value``, or in general without one."""
+    if lost_only and not doubt.loses_value:
+        return False
+    if doubt.within:
+        if value is None or own:
+            return False
+        return any(_names_handle(text, platform, value) for text in doubt.within)
+    return value is None or not doubt.forms or _bare(value) in map(_bare, doubt.forms)
+
+
 def unread_identities(
-    entity: Entity, *, lost_only: bool = False, value: Any = None
+    entity: Entity,
+    *,
+    lost_only: bool = False,
+    value: Any = None,
+    platform: Any = None,
+    own: bool = False,
 ) -> list[str]:
     """What of an entity's ``identities.yaml`` cannot be read: handles may be missing, or read wrong.
 
     Only what says whose handle one is counts: a note that is damaged, or there twice,
     hides nobody. ``lost_only`` leaves out what is wrong with a platform or a status: the
-    value beside it is read all the same. With the ``value`` of a handle, a number that is
-    read as another counts only when it can be that handle.
+    value beside it is read all the same. With the ``value`` of a handle (and its
+    ``platform``), a number that is read as another counts only when it can be that handle,
+    and what is written where nobody reads it counts when it names that handle, unless the
+    handle is the entity's ``own``.
     """
-
-    def counts(doubt: _Doubt) -> bool:
-        if lost_only and not doubt.loses_value:
-            return False
-        if value is None:
-            return not doubt.only_forms
-        return not doubt.forms or _bare(value) in map(_bare, doubt.forms)
-
     text = entity.text(_IDENTITIES)
     if not text and _IDENTITIES in entity.store.lost_files(entity.key):
         return [f"{_IDENTITIES}: it is a link to a file that is not there"]
-    doubts = [doubt.message for doubt in _unread(text) if counts(doubt)]
+    about = {"lost_only": lost_only, "value": value, "platform": platform, "own": own}
+    doubts = [doubt.message for doubt in _unread(text) if _counts(doubt, **about)]
     return [f"{_IDENTITIES}: {message}" for message in dict.fromkeys(doubts)]
+
+
+def keys_not_read(entity: Entity) -> list[str]:
+    """The keys of an entity's ``identities.yaml`` that nobody reads, though a handle may be named there."""
+    text = entity.text(_IDENTITIES)
+    data, errors, _ = load_yaml_audited(text)
+    if errors or not isinstance(data, dict):
+        return []
+    return [beside.key for beside in _beside(text, data) if not beside.merged]
+
+
+def changed_by_rewriting(text: str) -> list[str]:
+    """The numbers in the parts of an ``identities.yaml`` nobody reads that would be another text once the file is written back.
+
+    >>> changed_by_rewriting("identities: []\\nolder: {telegram: 0123, since: 2020}\\n")
+    ['0123']
+    """
+    if not text.strip():
+        return []
+    kept = {t for k in keys_beside(dump_yaml(load_yaml(text)[0]), _ROWS) for t in k.texts}
+    texts = [t for key in keys_beside(text, _ROWS) for t in key.texts]
+    return [t for t in texts if t not in kept and re.search(r"\d", t)]
 
 
 def _bare(value: Any) -> str:
@@ -232,47 +279,88 @@ def _bare(value: Any) -> str:
 def _holds_entries(value: Any) -> bool:
     """Whether a value looks like entries that were put under another name."""
     rows = value if isinstance(value, list) else [value]
-    return any(isinstance(row, dict) and {"platform", "value"} & set(row) for row in rows)
+    return any(isinstance(row, dict) and "platform" in row for row in rows)
 
 
-def _handles_in(text: str) -> list[str]:
-    """Every handle a text written by hand may name, in whatever way.
+def _names_handle(text: str, platform: Any, value: Any) -> bool:
+    """Whether a text written by hand names a handle, in whatever way.
 
-    >>> _handles_in("https://example.org/octo-ada, or @ada")
-    ['https://example.org/octo-ada, or @ada', 'https', 'example.org', 'octo-ada', 'or', '@ada']
+    >>> [_names_handle(t, "github", "octo-ada") for t in ("see https://octo-ada.example.org.", "@Octo-Ada", "my-octo-ada")]
+    [True, True, False]
+    >>> _names_handle("call 0033 6 12 34 56 78", "phone", "+33612345678")
+    True
+    >>> _names_handle("Ada <a.da+x@gmail.com>", "email", "ada@gmail.com")
+    True
     """
-    return [text, *filter(None, re.split(r"[^\w.@+-]+", text))]
+    wanted = normalise_handle(str(platform or "").strip().lower() or None, str(value))
+    text = text.lower()
+    digits = re.sub(r"[\s().+/_-]", "", wanted)
+    if digits.isdigit():  # however it is spaced
+        spaced = r"[\s().+/_-]*".join(digits.lstrip("0") or "0")
+        return bool(re.search(rf"(?<!\d)0*{spaced}(?!\d)", text))
+    if not wanted:
+        return False
+    if "@" in wanted:
+        words = re.split(r"[\s<>()\[\],;:\"'|=]+", text)
+        if any(
+            normalise_handle("email", w.strip(".")) == wanted for w in words if "@" in w
+        ):
+            return True
+    return bool(re.search(rf"(?<!\w)(?<!\w-){re.escape(wanted)}(?!\w|-\w)", text))
 
 
-#: What follows a byte that was lost, when it may be an entry: the byte may have been the
-#: end of a line, and what follows is then read as more of that line (of a comment, say).
-_LOST_ENTRY = re.compile(rf"{UNREADABLE}(?:[ \t]*-|[^\n]*[:*])")
+#: What an entry, or the list of them, is written with.
+_ENTRY_WORDS = re.compile(r"\b(?:platform|value|identities)\b[\"']?[ \t]*:|<<", re.I)
+#: An entry that is written elsewhere: ``- *ada``.
+_ALIAS_ENTRY = re.compile(r"-[ \t]*\*[^\s,\[\]{}]+[ \t]*$")
+_COMMENT = re.compile(r"(?:^|\s)#")
+
+
+def _after_lost_bytes(text: str) -> Iterator[_Doubt]:
+    """The doubts about what follows a byte that was lost, on its line: the byte may have been
+    the end of the line, and what follows is then read as more of a comment or a text."""
+    message = "a byte was lost, and what follows it on that line may be an entry"
+    for line in text.split("\n") if UNREADABLE in text else ():
+        before, lost, after = line.partition(UNREADABLE)
+        in_comment = _COMMENT.search(before) and _ENTRY_WORDS.search(after)
+        if in_comment or _ALIAS_ENTRY.search(after):
+            yield _Doubt(message)
+        elif after.strip():
+            yield _Doubt(message, within=(after,))
+
+
+def _beside(text: str, data: dict) -> list[KeyBeside]:
+    """The keys beside the entries that nobody reads: not the schema's one word, nor a key that stands for the entries (:func:`_misspelt`)."""
+    if not set(data) - {_ROWS, _SCHEMA} and not isinstance(
+        data.get(_SCHEMA), (list, dict)
+    ):
+        return []
+    return [
+        beside
+        for beside in keys_beside(text, _ROWS)
+        if not _misspelt({beside.key: None}, (_ROWS,))
+        and (beside.key != _SCHEMA or isinstance(data.get(_SCHEMA), (list, dict)))
+    ]
 
 
 def _unread(text: str) -> list[_Doubt]:
     data, errors, odd_keys = load_yaml_audited(text)
-    lost = "a byte was lost, and what follows it on that line may be an entry"
-    hidden = [_Doubt(lost)] if _LOST_ENTRY.search(text) else []
+    found = [*map(_Doubt, errors), *_after_lost_bytes(text)]
     if errors or not data:
-        return [*map(_Doubt, errors), *hidden]
-    found, entries = hidden, data
+        return found
+    entries = data
     if isinstance(data, dict):
         misspelt = _misspelt(data, (_ROWS,))
         found += misspelt
         entries = data.get(_ROWS) or []
-        others = set(data) - {_ROWS, _SCHEMA}
-        if _ROWS not in data and not misspelt and others:
+        if _ROWS not in data and not misspelt and set(data) - {_SCHEMA}:
             found.append(_Doubt(f"it has no {_ROWS!r}"))
-        elif _ROWS in data and others:
-            for beside in keys_beside(text, _ROWS):
-                if beside.key == _SCHEMA or _misspelt({beside.key: None}, (_ROWS,)):
-                    continue
-                message = f"{beside.key!r} is not read; put its entries under {_ROWS!r}"
-                if _holds_entries(data.get(beside.key)) and not beside.merged:
-                    found.append(_Doubt(message))
-                    continue
-                named = [handle for t in beside.texts for handle in _handles_in(t)]
-                found.append(_Doubt(message, forms=tuple(named), only_forms=True))
+        for beside in _beside(text, data):
+            message = f"{beside.key!r} is not read; put its entries under {_ROWS!r}"
+            if _holds_entries(data.get(beside.key)) and not beside.merged:
+                found.append(_Doubt(message))
+            elif beside.texts:
+                found.append(_Doubt(message, within=beside.texts))
     if not isinstance(entries, list):
         return [*found, _Doubt(f"{_ROWS!r} should be a list")]
     not_text = any(
@@ -292,20 +380,21 @@ def _unread(text: str) -> list[_Doubt]:
     return found + [doubt for entry in entries for doubt in _misread(entry)]
 
 
-def unseen_identities(store: Store) -> list[str]:
-    """What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees."""
+def unseen_identities(
+    store: Store, *, value: Any = None, platform: Any = None
+) -> list[str]:
+    """What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees. With the ``value`` of a handle, a file without entries counts when it names that handle."""
 
     def may_have_handles(path: str) -> bool:
         try:
             text = store.files[path]
-        except (
-            KeyError,
-            OSError,
-        ):  # a link to nothing, or a folder that may not be listed
+        except (KeyError, OSError):  # a link to nothing, or a folder nobody may list
             return True
         data = load_yaml(text)[0]
         entries = data.get(_ROWS) if isinstance(data, dict) else data
-        return bool(entries or _unread(text))
+        return bool(entries) or any(
+            _counts(doubt, value=value, platform=platform) for doubt in _unread(text)
+        )
 
     return [
         f"{path}: it is not read there (its folder is not a record, or it is not named {_IDENTITIES})"

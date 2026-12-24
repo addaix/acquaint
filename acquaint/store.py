@@ -223,7 +223,7 @@ def _names_in(folder: Path) -> list[str]:
     """What a folder holds, sorted; nothing for one that may not be listed (:meth:`Store.orphans` names it)."""
     try:
         return sorted(os.listdir(folder))
-    except PermissionError:
+    except OSError:
         return []
 
 
@@ -647,7 +647,7 @@ class Store(MutableMapping):
                 found.add("/".join(parts[:-1]))
             elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
                 found.add(path)
-        found |= {path for path in self._closed() if path.split("/")[0] in kinds}
+        found |= set(self._closed())  # of whatever kind: nobody knows what it holds
         return sorted(found)
 
     def unlisted(self, name: str) -> list[str]:
@@ -669,9 +669,8 @@ class Store(MutableMapping):
         closed = [
             path
             for path in self._closed()
-            if path.split("/")[0] in kinds
             # what a record keeps in a folder of its own is not read as one of its files
-            and (path.count("/") < 2 or "/".join(path.split("/")[:2]) not in self)
+            if path.count("/") < 2 or "/".join(path.split("/")[:2]) not in self
         ]
         return sorted({*filter(is_missed, paths), *closed})
 
@@ -703,21 +702,33 @@ class Store(MutableMapping):
                 if not any(part.startswith(".") for part in path.parts):
                     closed.append(path.as_posix())
 
+        def listed(folder: str) -> list[str]:
+            try:
+                return os.listdir(self.root / folder)
+            except OSError as error:
+                is_closed(error)
+                return []
+
         for dirpath, dirnames, filenames in os.walk(self.root, onerror=is_closed):
             relative = Path(dirpath).relative_to(self.root)
             depth = len(relative.parts)
             if depth == 0:
                 dirnames[:] = [d for d in dirnames if not d.startswith((".", "_"))]
+                for (
+                    d
+                ) in dirnames:  # a link is not walked into: what is in it is listed here
+                    if os.path.islink(os.path.join(dirpath, d)):
+                        for name in listed(d):
+                            if os.path.isdir(os.path.join(dirpath, d, name)):
+                                found += [
+                                    f"{d}/{name}/{n}" for n in listed(f"{d}/{name}")
+                                ]
                 continue
             linked = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
             found += [(relative / name).as_posix() for name in filenames]
             for d in linked:
-                try:
-                    names = os.listdir(os.path.join(dirpath, d))
-                except OSError as error:
-                    is_closed(error)
-                    continue
-                found += [(relative / d / name).as_posix() for name in names]
+                folder = (relative / d).as_posix()
+                found += [f"{folder}/{name}" for name in listed(folder)]
         return found, closed
 
     def snapshot(self) -> Store:
@@ -779,8 +790,8 @@ class Store(MutableMapping):
         if self.root is None or not self.root.is_dir():
             return []
         found = []
-        for kind_path in sorted(self.root.iterdir()):
-            if not kind_path.is_dir() or kind_path.name.startswith((".", "_")):
+        for kind_path in (self.root / name for name in _names_in(self.root)):
+            if not os.path.isdir(kind_path) or kind_path.name.startswith((".", "_")):
                 continue
             for entity_path in (kind_path / name for name in _names_in(kind_path)):
                 if not os.path.isdir(entity_path):

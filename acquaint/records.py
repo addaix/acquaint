@@ -369,8 +369,9 @@ def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[ReadWro
 
 
 class KeyBeside(NamedTuple):
-    """A key beside the rows of a YAML file: every text under it, as it was typed, and
-    whether a row merges some of it (then it is a template, and read there)."""
+    """A key beside the rows of a YAML file: its own text and every one under it, as they
+    were typed (what an earlier key held already is left out), and whether a row merges what
+    it holds (then it is a template, and read there)."""
 
     key: str
     texts: tuple[str, ...]
@@ -381,16 +382,18 @@ def keys_beside(text: str, rows: str) -> list[KeyBeside]:
     """What a YAML file of ``rows`` holds under other keys. The text must parse.
 
     >>> keys_beside("rows: []\\nolder: {github: [ada, 0123]}\\n", "rows")
-    [KeyBeside(key='older', texts=('github', 'ada', '0123'), merged=False)]
+    [KeyBeside(key='older', texts=('older', 'github', 'ada', '0123'), merged=False)]
     """
     tops, entries = _tops_and_entries(text, rows)
     in_rows = {id(at) for entry in entries for at in _with_merged(entry)}
-    found = []
+    found, seen = [], set()
     for top in tops:
         for key, value in top.value:
             if key.tag == _MERGE_TAG or key.value == rows:
                 continue
-            texts, seen, waiting = [], set(), [value]
+            held = [value, *(value.value if isinstance(value, yaml.SequenceNode) else ())]
+            merged = any(id(node) in in_rows for node in held)
+            texts, waiting = [], [value, key]
             while waiting:  # no recursion: a list may hold itself
                 at = waiting.pop()
                 if id(at) in seen:
@@ -402,7 +405,7 @@ def keys_beside(text: str, rows: str) -> list[KeyBeside]:
                     waiting += reversed([node for pair in at.value for node in pair])
                 else:
                     waiting += reversed(at.value)
-            found.append(KeyBeside(str(key.value), tuple(texts), bool(seen & in_rows)))
+            found.append(KeyBeside(str(key.value), tuple(texts), merged))
     return found
 
 
