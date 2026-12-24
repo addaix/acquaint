@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from acquaint.records import load_yaml
-from acquaint.store import AcquaintError, Entity, Store
+from acquaint.store import AcquaintError, Entity, Store, kind_dir
 
 __all__ = [
     "INACTIVE_RULES",
@@ -487,6 +487,20 @@ def _channels_of(do: Any) -> tuple[list[tuple[str, str | None]], list[str]]:
     return entries, notes
 
 
+def _project_id(ref: str) -> str:
+    """The bare id of a project, however the caller named it (rules say ``project: heron``).
+
+    >>> [_project_id(ref) for ref in ("heron", "Heron", "project:heron", "projects/heron", "org:heron")]
+    ['heron', 'heron', 'heron', 'heron', 'org:heron']
+    """
+    ref = ref.strip().lower()
+    kind, separator, slug = ref.partition("/" if "/" in ref else ":")
+    try:
+        return slug if separator and kind_dir(kind) == "projects" else ref
+    except AcquaintError:  # not a kind at all, so not a reference to a project
+        return ref
+
+
 def reach_channels(
     store: Store, key: str, *, defaults_text: str = "", **context: str | None
 ) -> dict[str, Any]:
@@ -514,8 +528,12 @@ def reach_channels(
     of the rule that stated its address (``None``: a rule with no ``when``, or no rule), so
     one call tells "where this person's asks live" (a rule for ``purpose: ask``) from "how
     to write to them" (a rule for any context).
+
+    ``project`` may be a bare id, ``project:heron`` or the store key ``projects/heron``.
     """
     context = {k: str(v) for k, v in context.items() if v}
+    if "project" in context:
+        context["project"] = _project_id(context["project"])
     entity = store[key]
     candidates: list[tuple[str, dict, str]] = [
         (_tier_of(rule, "operator"), rule, f"{key}/rules.yaml") for rule in entity.rules

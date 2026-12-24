@@ -1609,10 +1609,35 @@ def same_message(row: Mapping, ref: Any, at: Any, sender: Any) -> bool:
         return False
 
 
+#: The ``source`` of a row opened from a sent record: the record's id, then which promise it is.
+_SENT_ROW = re.compile(rf"^{re.escape(SENT_SOURCE)}(?P<record>.+?)(?:/promise\d+)?$")
+
+
+def _same_ask(row: Mapping, fields: Mapping) -> bool:
+    """Whether ``row`` already holds the ask a proposal's ``fields`` describe.
+
+    The same ``source`` is the same ask, settled or not. An open row of the same message is
+    too (the round may have recorded it itself), except that one message can hold an awaited
+    reply and several promises: a sent record's own rows are told apart by their ``source``,
+    and any other row by whether it is a promise.
+    """
+    source = str(row.get("source") or "")
+    if source == fields["source"]:
+        return True
+    if row.get("state") != "open" or not same_message(
+        row, fields["ref"], fields["at"], fields["sender"]
+    ):
+        return False
+    held, proposed = _SENT_ROW.match(source), _SENT_ROW.match(fields["source"])
+    if held and proposed and held["record"] == proposed["record"]:
+        return False
+    return (row.get("kind") == "promise") == (fields.get("kind") == "promise")
+
+
 def _open_proposals(
     store: Any, proposals: Sequence[tuple[str, dict]], *, skipped: list[str], write: bool
 ) -> list[dict]:
-    """Add each proposal to its person's ledger, unless its ``source`` opened a row there already (a dry run counts the rows it would add)."""
+    """Add each proposal to its person's ledger, unless a row there holds it already (:func:`_same_ask`; a dry run counts the rows it would add)."""
     try:
         own = store.operator_key()
     except AcquaintError:
@@ -1627,14 +1652,7 @@ def _open_proposals(
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
-            if any(
-                r.get("source") == fields["source"]
-                or (
-                    r.get("state") == "open"
-                    and same_message(r, fields["ref"], fields["at"], fields["sender"])
-                )
-                for r in rows
-            ):  # this message has a row already, the round's own included
+            if any(_same_ask(row, fields) for row in rows):
                 return rows, None
             made = new_ask(rows, **fields)
             return [*rows, made], made

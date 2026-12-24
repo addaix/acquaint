@@ -1,5 +1,6 @@
 """The asks ledger and the statement register: rows, anchors, proposals, and the staleness lint."""
 
+import functools
 import os
 from datetime import timezone
 
@@ -1299,3 +1300,55 @@ def test_a_recipient_list_that_parses_only_partly_says_nothing(tmp_path):
     assert _recipients({"native": {"to": ["me@example.org,", ""]}}) == ["me@example.org"]
     assert _recipients({"native": {"to": ["Ada <ada@example.org>", "bo@example.org"]}}) == [
         "ada@example.org", "bo@example.org"]
+
+
+def _promising(**changes):
+    """A sent message that awaits a reply and holds two promises."""
+    promises = [{"gist": "Send the deck", "complete_by": "2026-11-06"}, {"gist": "Book the room"}]
+    return {**SENT, "recipients": ["email:ada@example.org"], "promises": promises, **changes}
+
+
+@pytest.mark.parametrize("expects_reply", [True, False])
+def test_every_promise_of_a_sent_message_is_kept_beside_the_reply_it_awaits(tmp_path, expects_reply):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    propose = functools.partial(
+        propose_from_sent, Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+        read=lambda since=None: [_promising(expects_reply=expects_reply)],
+    )  # fmt: skip
+    expected = [("Get the Q4 numbers before Friday", "correspond:d7")] * expects_reply + [
+        ("Send the deck", "correspond:d7/promise1"),
+        ("Book the room", "correspond:d7/promise2"),
+    ]
+    assert [(r["ask"], r["source"]) for r in propose()["added"]] == expected
+    assert [(r["ask"], r["source"]) for r in propose(write=True)["added"]] == expected
+    assert propose(write=True)["added"] == [], "a second reading adds nothing"
+    assert len(tools.asks("ada-lovelace", data_dir=data)["asks"]) == len(expected)
+
+
+@pytest.mark.parametrize(
+    "kind, added",
+    [("request", ["promise", "promise"]), ("question", ["promise", "promise"]), ("promise", ["request"])],
+)
+def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, kind, added):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Recorded by hand", sender="me", to="ada-lovelace", ref=SENT["ref"], at=SENT["state_at"],
+                  kind=kind, data_dir=data)  # fmt: skip
+    got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+                            read=lambda since=None: [_promising()], write=True)  # fmt: skip
+    assert [r["kind"] for r in got["added"]] == added
+
+
+def test_the_same_message_under_another_record_id_is_not_proposed_twice(tmp_path):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+                            read=lambda since=None: [_promising(), _promising(id="d8")], write=True)  # fmt: skip
+    assert [r["source"] for r in got["added"]] == ["correspond:d7", "correspond:d7/promise1", "correspond:d7/promise2"]
