@@ -28,6 +28,7 @@ acquaint.records
       items
       join_frontmatter
       rows_read_wrong
+      keys_beside
       load_yaml
       load_yaml_audited
       log_place
@@ -51,4 +52,5 @@ acquaint.records
    .. autosummary::
    
       ReadWrong
+      KeyBeside
    

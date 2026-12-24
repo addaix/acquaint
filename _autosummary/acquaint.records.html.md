@@ -48,6 +48,7 @@ True
 | [`items`](#acquaint.records.items)(text)                                      | `(line, item)` for every item: each bullet with its wrapped lines, or a paragraph.                                                                                                         |
 | [`join_frontmatter`](#acquaint.records.join_frontmatter)(meta, body)                     | The inverse of [`split_frontmatter()`](#acquaint.records.split_frontmatter).                                                                                                       |
 | [`rows_read_wrong`](#acquaint.records.rows_read_wrong)(text, rows, keys)                | Where a YAML file of `rows` is read otherwise than it is written, without an error.                                                                                                        |
+| [`keys_beside`](#acquaint.records.keys_beside)(text, rows)                          | What a YAML file of `rows` holds under other keys.                                                                                                                                         |
 | [`load_yaml`](#acquaint.records.load_yaml)(text)                                  | Parse YAML into JSON-ready data, returning `(data, errors)` instead of raising: these files are hand-edited.                                                                               |
 | [`load_yaml_audited`](#acquaint.records.load_yaml_audited)(text)                          | [`load_yaml()`](#acquaint.records.load_yaml), plus `(kind, key)` for each key that is not text (`non-text`) or is repeated in one mapping (`duplicate`).                   |
 | [`log_place`](#acquaint.records.log_place)(name, entry_id)                        | Where an entry stands in time: its log file, then its number.                                                                                                                              |
@@ -68,12 +69,33 @@ True
 
 ### Classes
 
-| [`ReadWrong`](#acquaint.records.ReadWrong)(key, message[, typed, read])   | One place where a YAML file is read otherwise than it is written: the key, what is wrong, and for a number the two ways to read it (`typed`, `read`).   |
-|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`ReadWrong`](#acquaint.records.ReadWrong)(key, message[, typed, read])   | One place where a YAML file is read otherwise than it is written: the key, what is wrong, and for a number the two ways to read it (`typed`, `read`).                                                                         |
+|-------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KeyBeside`](#acquaint.records.KeyBeside)(key, texts, merged)            | A key beside the rows of a YAML file: its own text and every one under it, as they were typed (what an earlier key held already is left out), and whether a row merges what it holds (then it is a template, and read there). |
 
 ### acquaint.records.CALLER_VIA *= 'caller:'*
 
 How the `via` field of a log entry starts when an outside program wrote it ([`acquaint.callers`](acquaint.callers.html.md#module-acquaint.callers)).
+
+### *class* acquaint.records.KeyBeside(key, texts, merged)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+A key beside the rows of a YAML file: its own text and every one under it, as they
+were typed (what an earlier key held already is left out), and whether a row merges what
+it holds (then it is a template, and read there).
+
+#### key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 0
+
+#### merged *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Alias for field number 2
+
+#### texts *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Alias for field number 1
 
 ### acquaint.records.NONE_LOCATED *= ('none located', 'no primary source located', 'no source located')*
 
@@ -234,6 +256,18 @@ The inverse of [`split_frontmatter()`](#acquaint.records.split_frontmatter).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### acquaint.records.keys_beside(text, rows)
+
+What a YAML file of `rows` holds under other keys. The text must parse.
+
+```pycon
+>>> keys_beside("rows: []\nolder: {github: [ada, 0123]}\n", "rows")
+[KeyBeside(key='older', texts=('older', 'github', 'ada', '0123'), merged=False)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`KeyBeside`](#acquaint.records.KeyBeside)]
 
 ### acquaint.records.load_yaml(text)
 

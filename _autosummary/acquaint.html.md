@@ -296,7 +296,7 @@ to nothing), is refused too ([`AcquaintError`](#acquaint.AcquaintError)).
 
 #### unlisted(name)
 
-The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](#acquaint.Store.orphans) and [`misnamed()`](#acquaint.Store.misnamed)), or beside an entry file in other letters or as `.yml`.
+The files that look like a record’s `name` and that nothing reads, as paths: in a folder that is no record (see [`orphans()`](#acquaint.Store.orphans) and [`misnamed()`](#acquaint.Store.misnamed)), or beside an entry file in other letters or as `.yml`. A folder that may not be listed is one more: it may hold such a file.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

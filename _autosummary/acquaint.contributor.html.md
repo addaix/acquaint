@@ -41,14 +41,14 @@ unknown.
 
 ### Functions
 
-| [`covered`](#acquaint.contributor.covered)(found, platform, value)                   | Whether the level `found` ([`read_level()`](#acquaint.contributor.read_level)) was set for this handle.                                                                       |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`handles_of`](#acquaint.contributor.handles_of)(entity)                                | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
-| [`read_level`](#acquaint.contributor.read_level)(text)                                  | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
-| [`set_level`](#acquaint.contributor.set_level)(store, key, level, \*[, today])         | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) removes it.                                        |
-| [`uncover`](#acquaint.contributor.uncover)(entity, platform, value)                  | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
-| [`unread_identities`](#acquaint.contributor.unread_identities)(entity, \*[, lost_only, value]) | What of an entity's `identities.yaml` cannot be read: handles may be missing, or read wrong.                                                                                             |
-| [`unseen_identities`](#acquaint.contributor.unseen_identities)(store)                          | What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees.                                                                             |
+| [`covered`](#acquaint.contributor.covered)(found, platform, value)                 | Whether the level `found` ([`read_level()`](#acquaint.contributor.read_level)) was set for this handle.                                                                       |
+|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`handles_of`](#acquaint.contributor.handles_of)(entity)                              | The person's usable handles (`platform:value`, as they are compared), each once.                                                                                                         |
+| [`read_level`](#acquaint.contributor.read_level)(text)                                | `{level, covers, recorded, problem}` of a `contributor.yaml`; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) with the `problem` when it does not say a level the operator set. |
+| [`set_level`](#acquaint.contributor.set_level)(store, key, level, \*[, today])       | Write `level` for the person at `key`, for the usable handles they have now; [`UNKNOWN`](#acquaint.contributor.UNKNOWN) removes it.                                        |
+| [`uncover`](#acquaint.contributor.uncover)(entity, platform, value)                | Take a handle off the list the person's level was set for, as it is recorded (again).                                                                                                    |
+| [`unread_identities`](#acquaint.contributor.unread_identities)(entity, \*[, lost_only, ...]) | What of an entity's `identities.yaml` cannot be read: handles may be missing, or read wrong.                                                                                             |
+| [`unseen_identities`](#acquaint.contributor.unseen_identities)(store, \*[, value, platform]) | What is wrong with each file of handles that is not a record's: whoever it is about is an owner nobody sees.                                                                             |
 
 ### acquaint.contributor.LEVELS *= ('trusted', 'known')*
 
@@ -100,21 +100,23 @@ person has a level: the file beside any other record is read by nobody.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### acquaint.contributor.unread_identities(entity, `*`, lost_only=False, value=None)
+### acquaint.contributor.unread_identities(entity, `*`, lost_only=False, value=None, platform=None, own=False)
 
 What of an entity’s `identities.yaml` cannot be read: handles may be missing, or read wrong.
 
 Only what says whose handle one is counts: a note that is damaged, or there twice,
 hides nobody. `lost_only` leaves out what is wrong with a platform or a status: the
-value beside it is read all the same. With the `value` of a handle, a number that is
-read as another counts only when it can be that handle.
+value beside it is read all the same. With the `value` of a handle (and its
+`platform`), a number that is read as another counts only when it can be that handle,
+and what is written where nobody reads it counts when it names that handle, unless the
+handle is the entity’s `own`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.contributor.unseen_identities(store)
+### acquaint.contributor.unseen_identities(store, `*`, value=None, platform=None)
 
-What is wrong with each file of handles that is not a record’s: whoever it is about is an owner nobody sees.
+What is wrong with each file of handles that is not a record’s: whoever it is about is an owner nobody sees. With the `value` of a handle, a file without entries counts when it names that handle.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
