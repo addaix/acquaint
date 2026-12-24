@@ -515,6 +515,8 @@ def test_a_person_s_own_file_may_name_their_handle_again(data, text):
         ("{platform: github, value: octo-ada/loom}", "github:octo-ada", False),
         ("{platform: github, value: octo-ada/loom/issues}", "github:octo-ada", False),
         ("{platform: github, value: users/octo-ada}", "github:octo-ada", True),
+        ("{platform: matrix, value: '@octo-ada:example.org'}", "matrix:octo-ada", True),
+        (f"{{platform: web, value: 'https://{HUB}/sponsors/octo-ada'}}", "github:octo-ada", True),
         ("{platform: web, value: www.example.org/ada/}", "web:https://example.org/ada", True),
         ("{platform: slack, value: T0XYZ/U0ABC123}", "slack:U0ABC123", True),
         ("{platform: phone, value: 0612-34-56-78}", "phone:0612345678", True),
@@ -530,12 +532,22 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
 @pytest.mark.parametrize(
     "recorded",
     ["github:octo-ada/loom", f"web:https://{HUB}/octo-ada/loom", f"url:https://{HUB}/octo-ada/loom/issues?q=open",
-     f"github:https://www.{HUB}/octo-ada/loom.git", f"repo:git@{HUB}:octo-ada/loom.git"],
+     f"github:https://www.{HUB}/octo-ada/loom.git", f"repo:git@{HUB}:octo-ada/loom.git", f"web:git+https://{HUB}/octo-ada/loom",
+     f"web:https://gist.{HUB}/octo-ada/0a1b2c", "web:https://octo-ada.github.io/loom/"],
 )  # fmt: skip
 def test_a_repository_that_is_recorded_is_no_doubt_about_its_owner(data, recorded):
     tools.new("project", "Loom", data_dir=data)
     record(data, "loom", recorded)
     assert level(data) == "trusted"
+
+
+@pytest.mark.parametrize("platform", ["huggingface", "dockerhub", "gitlab", "npm"])
+def test_what_somebody_owns_on_another_host_is_no_doubt_about_them(data, platform):
+    record(data, "ada-lovelace", f"{platform}:octo-ada")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    tools.new("project", "Loom", data_dir=data)
+    record(data, "loom", f"{platform}:octo-ada/loom")
+    assert level(data, f"{platform}:octo-ada") == "trusted"
 
 
 @pytest.mark.parametrize(
@@ -545,6 +557,7 @@ def test_a_repository_that_is_recorded_is_no_doubt_about_its_owner(data, recorde
         ("email:ada@example.org", "email:info+ada@example.org"),
         ("web:https://example.org/ada", "web:https://example.org/ada/loom"),
         (f"email:lovelace@{GMAIL}", f"email:ada.lovelace@{GMAIL}"),
+        ("email:lace@example.org", "email:ada.love'lace@example.org"),
         ("slack:lovelace", "slack:bram.lovelace"),
         ("discord:ada", "discord:ada#1234"),
         ("telegram:ada", "telegram:ada_"),

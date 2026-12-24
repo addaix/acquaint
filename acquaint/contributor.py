@@ -194,12 +194,18 @@ def _misread(entry: Any) -> list[_Doubt]:
 
 #: One word with a letter in it: a handle as it is compared.
 _ONE_WORD = re.compile(r"@?(?=[\d\W_]*[^\d\W_])[\w.#~+-]+")
-_CODE_HOSTS = "github|gitlab|codeberg|bitbucket"
+#: Where ``owner/name`` is a repository, a model, an image or a package.
+_CODE_HOSTS = "github|gitlab|codeberg|bitbucket|huggingface|dockerhub|docker|npm"
+_BELOW = r"(?:[/#?][^\s,;|]*)?"
 #: ``owner/name`` on a code host, or a page of it, but not the page of a person.
 _REPOSITORY = (
-    r"(?!(?:users?|orgs?|groups|people|in|u)/)[\w.-]+/[\w.-]+(?:[/#?][^\s,;|]*)?"
+    rf"(?!(?:users?|orgs?|groups|people|sponsors|in|u)/)@?[\w.-]+/[\w.-]+{_BELOW}"
 )
-_REPOSITORY_AT = rf"(?:\w+://)?(?:git@|www\.)?(?:{_CODE_HOSTS})\.\w+[/:]{_REPOSITORY}"
+_REPOSITORY_AT = (
+    r"(?:[\w+]+://)?(?:"
+    rf"(?:git@|www\.|gist\.)?(?:{_CODE_HOSTS})(?:\.[\w-]+)+[/:]{_REPOSITORY}"
+    rf"|[\w-]+\.(?:github|gitlab)\.io/[\w.-]+{_BELOW})"  # its documentation
+)
 
 
 def _spellings(entry: Any) -> Iterator[_Doubt]:
@@ -379,7 +385,7 @@ def _holds_entries(value: Any) -> bool:
     return any({"platform", "value"} <= found for found in keys)
 
 
-_EMAIL = re.compile(r"(?<![\w.+%-])[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
+_EMAIL = re.compile(r"(?<![\w.+%'-])[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+")
 _DATE = re.compile(r"(?<![\w-])\d{4}-\d\d-\d\d(?!-?\d)(?:[t ]\d\d:\d\d[\d:.]*)?")
 
 
@@ -415,7 +421,7 @@ def _names_handle(text: str, platform: Any, value: Any) -> bool:
     if _EMAIL.fullmatch(
         wanted
     ):  # a whole email: ada@example.org is not in "x.ada@example.org"
-        found = (e.strip("-.+%") for t in (text, unmarked) for e in _EMAIL.findall(t))
+        found = (e.strip("-.+%'") for t in (text, unmarked) for e in _EMAIL.findall(t))
         return any(wanted in (plain("email", e), plain(platform, e)) for e in found)
     named = re.compile(rf"(?<!\w)(?<!\w-){re.escape(wanted)}(?!\w|-\w)")
     return any(named.search(t) for t in (text, unmarked))
