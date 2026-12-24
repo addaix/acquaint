@@ -436,21 +436,26 @@ def test_a_folder_that_may_not_be_listed_is_a_doubt(data, tmp_path, closed, wher
 
 # ---------------------------------------------- what is written where nobody reads it
 
+HUB = "github" + ".com"
+GMAIL = "gmail" + ".com"  # its dots and tags count for nothing
 ONE_ENTRY = "identities:\n- platform: github\n  value: bram\n"
 NAMED_ELSEWHERE = {
     "as a key": ("octo-ada: github\n", "github:octo-ada"),
     "as a whole key": ("github:octo-ada:\n", "github:octo-ada"),
     "at the end of a sentence": ("notes: Bram is octo-ada.\n", "github:octo-ada"),
     "in an address": ("notes: see https://octo-ada.example.org\n", "github:octo-ada"),
-    "as an email with a tag": ("notes: write to a.dax+x@gmail.com.\n", "email:ada.x@gmail.com"),
+    "as an email with a tag": (f"notes: write to a.dax+x@{GMAIL}!\n", f"email:ada.x@{GMAIL}"),
     "as a spaced number": ("notes: he is +33 6 12 34 56 78 there\n", "telegram:33612345678"),
+    "as a number with a zero in brackets": ("notes: he is +33 (0)6 12 34 56 78\n", "telegram:33612345678"),
+    "under a schema and an alias": ("schema: &s octo-ada\nnotes: *s\n", "github:octo-ada"),
+    "with emphasis": ("notes: he is _octo-ada_ there\n", "github:octo-ada"),
     "under the schema": ("schema: [octo-ada]\n", "github:octo-ada"),
 }
 
 
 @pytest.fixture
 def more(data):
-    for handle in ("email:ada.x@gmail.com", "telegram:33612345678"):
+    for handle in (f"email:ada.x@{GMAIL}", "telegram:33612345678", "phone:+33612345678"):
         record(data, "ada-lovelace", handle)
     tools.trust_set("ada-lovelace", "trusted", data_dir=data)
     return data
@@ -467,7 +472,7 @@ def test_a_handle_named_beside_the_entries_is_in_doubt_and_lint_names_the_key(mo
 
 @pytest.mark.parametrize(
     "beside",
-    ["notes: none yet\n", "updated: 2026-12-24\n", "notes: my-octo-ada-fan\n", "scores: [{value: 3}]\n"],
+    ["notes: none yet\n", "updated: 2026-12-24\n", "updated: 2026-12-24T10:00:00Z\n", "notes: my-octo-ada-fan\n", "scores: [{value: 3}]\n"],
 )
 def test_what_names_no_handle_beside_the_entries_is_no_doubt(more, beside):
     files(more)[BRAM] = ONE_ENTRY + beside
@@ -494,17 +499,32 @@ def test_a_person_s_own_file_may_name_their_handle_again(data, text):
 
 
 @pytest.mark.parametrize(
-    "entry, doubt",
+    "entry, handle, doubt",
     [
-        ("{platform: github, value: https://github.com/octo-ada}", True),
-        ("{platform: github, value: 'bram, octo-ada'}", True),
-        ("{platform: 'github:octo-ada', value: bram}", True),
-        ("{platform: github, value: https://github.com/bram}", False),
+        (f"{{platform: github, value: https://{HUB}/octo-ada}}", "github:octo-ada", True),
+        ("{platform: github, value: 'bram, octo-ada'}", "github:octo-ada", True),
+        ("{platform: github, value: 'github:octo-ada'}", "github:octo-ada", True),
+        ("{platform: 'github:octo-ada', value: bram}", "github:octo-ada", True),
+        ("{platform: github login, value: octo-ada}", "github:octo-ada", True),
+        (f"{{platform: web, value: 'https://{HUB}/octo-ada'}}", "github:octo-ada", True),
+        ("{platform: phone, value: '+33-6-12-34-56-78'}", "phone:+33612345678", True),
+        ("{platform: phone, value: '0033612345678'}", "phone:+33612345678", True),
+        (f"{{platform: github, value: https://{HUB}/bram}}", "github:octo-ada", False),
+        ("{platform: web, value: 'https://octo-ada.example.org'}", "github:octo-ada", False),
+        ("{platform: slack, value: Octo-Ada Example}", "github:octo-ada", False),
+        ("{platform: github, value: octo-ada/loom}", "github:octo-ada", False),
+        ("{platform: github, value: 'github:octo-ada', status: retracted}", "github:octo-ada", False),
     ],
 )
-def test_an_entry_that_holds_more_than_a_handle_is_a_doubt_about_those_it_names(data, entry, doubt):
-    files(data)[BRAM] = f"identities:\n- {entry}\n"
-    assert level(data) == ("unknown" if doubt else "trusted")
+def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, entry, handle, doubt):
+    files(more)[BRAM] = f"identities:\n- {entry}\n"
+    assert level(more, handle) == ("unknown" if doubt else "trusted")
+
+
+def test_a_repository_that_is_recorded_is_no_doubt_about_its_owner(data):
+    tools.new("project", "Loom", data_dir=data)
+    record(data, "loom", "github:octo-ada/loom")
+    assert level(data) == "trusted"
 
 
 @pytest.mark.parametrize(
@@ -514,6 +534,8 @@ def test_an_entry_that_holds_more_than_a_handle_is_a_doubt_about_those_it_names(
         ("note: René-Jean", False),
         ("note: André - Lyon", False),
         ("# rencontré à 12:30", False),
+        ("# évalué, value: high", False),
+        ("# liste é - *important*", False),
         ("note: é octo-ada", True),
         ("# é- {platform: github, value: x}", True),
         ("# é- *ada", True),
@@ -528,12 +550,44 @@ def test_text_in_another_encoding_is_a_doubt_only_when_it_may_hold_an_entry(data
 def test_a_write_never_changes_a_number_nobody_reads(data):
     text = ONE_ENTRY + "handles: {telegram: 0123}\n"
     files(data)[BRAM] = text
-    with pytest.raises(AcquaintError, match="0123 would be written as another number"):
+    with pytest.raises(AcquaintError, match="0123 would be written as 83"):
         record(data, "bram-example", "email:bram@example.org")
     assert files(data)[BRAM] == text
     files(data)[BRAM] = ONE_ENTRY + "handles: {telegram: '0123'}\n"
     record(data, "bram-example", "email:bram@example.org")
     assert "'0123'" in files(data)[BRAM]
+
+
+@pytest.mark.parametrize("beside", ["version: 1.10\n", "share: 0.80\n", "n: 1_000\n", "on: 2026-12-24\n"])
+def test_a_number_that_stays_the_same_number_stops_no_write(data, beside):
+    files(data)[BRAM] = ONE_ENTRY + beside
+    record(data, "bram-example", "email:bram@example.org")
+
+
+def test_a_write_never_loses_what_a_repeated_key_holds(data):
+    files(data)[BRAM] = ONE_ENTRY + "older: octo-ada\nolder: another\n"
+    with pytest.raises(AcquaintError, match="'octo-ada' would be lost: a key is there twice"):
+        record(data, "bram-example", "email:bram@example.org")
+
+
+def test_a_long_line_after_a_lost_byte_takes_no_time(data):
+    text = ONE_ENTRY + "# \ufffd" + "-*" * 20_000 + ",\n"
+    began = time.monotonic()
+    files(data)[BRAM] = text
+    unread_identities(Store(data)["people/bram-example"], value="octo-ada", platform="github")
+    assert time.monotonic() - began < 5
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="folders are not closed this way")
+@pytest.mark.parametrize("closed", ["lost+found", "backup/2025/private", "people/ada-lovelace/research/raw"])
+def test_a_closed_folder_that_can_hold_no_record_is_no_doubt(data, closed):
+    folder = Path(data) / closed
+    folder.mkdir(parents=True)
+    folder.chmod(0)
+    try:
+        assert level(data) == "trusted" and Store(data).snapshot()
+    finally:
+        folder.chmod(0o755)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="folders are not closed this way")

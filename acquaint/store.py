@@ -647,7 +647,7 @@ class Store(MutableMapping):
                 found.add("/".join(parts[:-1]))
             elif len(parts) == 2 and not parts[1].lower().startswith("readme"):
                 found.add(path)
-        found |= set(self._closed())  # of whatever kind: nobody knows what it holds
+        found |= set(self._closed(kinds))
         return sorted(found)
 
     def unlisted(self, name: str) -> list[str]:
@@ -668,7 +668,7 @@ class Store(MutableMapping):
 
         closed = [
             path
-            for path in self._closed()
+            for path in self._closed(kinds)
             # what a record keeps in a folder of its own is not read as one of its files
             if path.count("/") < 2 or "/".join(path.split("/")[:2]) not in self
         ]
@@ -686,9 +686,16 @@ class Store(MutableMapping):
         """Every file under the store's top-level folders, as ``folder/…``, whatever its name; linked folders are listed one level deep."""
         return self._walk()[0]
 
-    def _closed(self) -> list[str]:
-        """The folders among :meth:`_paths` that may not be listed: nobody knows what is in them."""
-        return self._walk()[1]
+    def _closed(self, kinds: set[str]) -> list[str]:
+        """The folders among :meth:`_paths` that may not be listed, and that may hold a record or a file of one: a folder of a kind or one that could be, a record, and what is in a record of ``kinds`` (``research/`` apart)."""
+
+        def may_hold_one(path: str) -> bool:
+            kind, *inside = path.split("/")
+            if kind in kinds:
+                return inside[1:2] != ["research"]
+            return len(inside) < 2 and _SEGMENT_RE.match(kind) is not None
+
+        return [path for path in self._walk()[1] if may_hold_one(path)]
 
     def _walk(self) -> tuple[list[str], list[str]]:
         """:meth:`_paths` and :meth:`_closed`."""
@@ -714,9 +721,8 @@ class Store(MutableMapping):
             depth = len(relative.parts)
             if depth == 0:
                 dirnames[:] = [d for d in dirnames if not d.startswith((".", "_"))]
-                for (
-                    d
-                ) in dirnames:  # a link is not walked into: what is in it is listed here
+                # a link is not walked into: what is in it is listed here
+                for d in dirnames:
                     if os.path.islink(os.path.join(dirpath, d)):
                         for name in listed(d):
                             if os.path.isdir(os.path.join(dirpath, d, name)):

@@ -1349,6 +1349,19 @@ def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, 
     assert said == (named if kind == "promise" else [])
 
 
+@pytest.mark.parametrize("kind", ["offer", "request"])
+def test_another_ask_in_the_words_of_a_promise_does_not_stand_for_it(tmp_path, kind):
+    from acquaint.store import Store
+
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.ask_add("ada-lovelace", "Send the deck", sender="me", to="ada-lovelace", ref=SENT["ref"], at=SENT["state_at"],
+                  kind=kind, confirmed=True, data_dir=data)  # fmt: skip
+    got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
+                            read=lambda since=None: [_promising()], write=True)  # fmt: skip
+    assert "Send the deck" in [r["ask"] for r in got["added"] if r["kind"] == "promise"]
+
+
 def test_a_promise_recorded_by_hand_and_kept_is_not_named_again(tmp_path):
     from acquaint.store import Store
 

@@ -28,7 +28,7 @@ from typing import Any
 from acquaint.asks import DFLT_LOCK_TIMEOUT, ledger_lock
 from acquaint.contributor import (
     CONTRIBUTOR_FILE,
-    changed_by_rewriting,
+    lost_by_rewriting,
     uncover,
     unread_identities,
 )
@@ -461,10 +461,9 @@ def _append_identity(
     if problems := unread_identities(entity):
         # written back from what was read, the file would lose the handle, and the doubt with it
         raise AcquaintError(f"{entity.key}/{problems[0]}; fix it before adding to it")
-    if numbers := changed_by_rewriting(current):
+    if lost := lost_by_rewriting(current):
         raise AcquaintError(
-            f"{entity.key}/identities.yaml: {numbers[0]} would be written as another number; "
-            "quote it before adding to it"
+            f"{entity.key}/identities.yaml: {lost[0]} before adding to it"
         )
     if same and not reactivate:
         entry = same[0]
@@ -578,7 +577,7 @@ def _relink(
                 continue
             folder_of, _, name = path.rpartition("/")
             if name == "identities.yaml" and (
-                unread_identities(Entity(store, folder_of)) or changed_by_rewriting(text)
+                unread_identities(Entity(store, folder_of)) or lost_by_rewriting(text)
             ):
                 left_alone.append(path)
                 continue

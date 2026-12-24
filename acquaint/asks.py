@@ -1666,7 +1666,9 @@ def _open_proposals(
             message = (fields["ref"], fields["at"], fields["sender"])
             promised = fields.get("kind") == "promise"
             if promised and any(
-                row.get("ask") == fields["ask"] and same_message(row, *message)
+                row.get("kind") == "promise"
+                and row.get("ask") == fields["ask"]
+                and same_message(row, *message)
                 for row in rows
             ):  # settled or not: a promise that was kept is no news
                 return rows, None
