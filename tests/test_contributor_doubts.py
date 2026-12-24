@@ -513,6 +513,12 @@ def test_a_person_s_own_file_may_name_their_handle_again(data, text):
         ("{platform: web, value: 'https://octo-ada.example.org'}", "github:octo-ada", False),
         ("{platform: slack, value: Octo-Ada Example}", "github:octo-ada", False),
         ("{platform: github, value: octo-ada/loom}", "github:octo-ada", False),
+        ("{platform: github, value: octo-ada/loom/issues}", "github:octo-ada", False),
+        ("{platform: github, value: users/octo-ada}", "github:octo-ada", True),
+        ("{platform: web, value: www.example.org/ada/}", "web:https://example.org/ada", True),
+        ("{platform: slack, value: T0XYZ/U0ABC123}", "slack:U0ABC123", True),
+        ("{platform: phone, value: 0612-34-56-78}", "phone:0612345678", True),
+        (f"{{platform: email, value: ada.x@googlemail{'.com'}}}", f"email:adax@{GMAIL}", True),
         ("{platform: github, value: 'github:octo-ada', status: retracted}", "github:octo-ada", False),
     ],
 )
@@ -521,9 +527,41 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
     assert level(more, handle) == ("unknown" if doubt else "trusted")
 
 
-def test_a_repository_that_is_recorded_is_no_doubt_about_its_owner(data):
+@pytest.mark.parametrize(
+    "recorded",
+    ["github:octo-ada/loom", f"web:https://{HUB}/octo-ada/loom", f"url:https://{HUB}/octo-ada/loom/issues?q=open",
+     f"github:https://www.{HUB}/octo-ada/loom.git", f"repo:git@{HUB}:octo-ada/loom.git"],
+)  # fmt: skip
+def test_a_repository_that_is_recorded_is_no_doubt_about_its_owner(data, recorded):
     tools.new("project", "Loom", data_dir=data)
-    record(data, "loom", "github:octo-ada/loom")
+    record(data, "loom", recorded)
+    assert level(data) == "trusted"
+
+
+@pytest.mark.parametrize(
+    "asked, other",
+    [
+        ("email:lovelace@example.org", "email:ada.lovelace@example.org"),
+        ("email:ada@example.org", "email:info+ada@example.org"),
+        ("web:https://example.org/ada", "web:https://example.org/ada/loom"),
+        (f"email:lovelace@{GMAIL}", f"email:ada.lovelace@{GMAIL}"),
+        ("slack:lovelace", "slack:bram.lovelace"),
+        ("discord:ada", "discord:ada#1234"),
+        ("telegram:ada", "telegram:ada_"),
+        ("instagram:ada", "instagram:_ada"),
+        ("github:ada", "github:ada-lovelace"),
+        ("phone:+33612345678", "phone:+33612345679"),
+    ],
+)
+def test_a_handle_that_has_another_in_it_is_no_doubt_about_that_one(data, asked, other):
+    record(data, "ada-lovelace", asked)
+    record(data, "bram-example", other)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, asked) == "trusted"
+
+
+def test_a_mapping_that_only_names_a_platform_is_no_entry(data):
+    files(data)[BRAM] = ONE_ENTRY + "settings: {platform: mastodon}\n"
     assert level(data) == "trusted"
 
 
@@ -570,6 +608,24 @@ def test_a_write_never_loses_what_a_repeated_key_holds(data):
         record(data, "bram-example", "email:bram@example.org")
 
 
+def test_a_write_never_loses_a_number_under_a_repeated_key(data):
+    files(data)[BRAM] = ONE_ENTRY + "telegram: 33612345678\ntelegram: 44700900123\n"
+    with pytest.raises(AcquaintError, match="'33612345678' would be lost: a key is there twice"):
+        record(data, "bram-example", "email:bram@example.org")
+
+
+def test_a_mapping_that_takes_from_another_stops_no_write(data):
+    files(data)[BRAM] = ONE_ENTRY + "a: &a {x: 1}\nb: {<<: *a, x: 2}\n"
+    record(data, "bram-example", "email:bram@example.org")
+
+
+def test_a_long_text_takes_no_time_when_an_email_is_asked(data):
+    files(data)[BRAM] = ONE_ENTRY + f"a: {'x' * 100_000}\nb: {'a.' * 50_000}\n"
+    began = time.monotonic()
+    unread_identities(Store(data)["people/bram-example"], value="ada@example.org", platform="email")
+    assert time.monotonic() - began < 5
+
+
 def test_a_long_line_after_a_lost_byte_takes_no_time(data):
     text = ONE_ENTRY + "# \ufffd" + "-*" * 20_000 + ",\n"
     began = time.monotonic()
@@ -579,7 +635,7 @@ def test_a_long_line_after_a_lost_byte_takes_no_time(data):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="folders are not closed this way")
-@pytest.mark.parametrize("closed", ["lost+found", "backup/2025/private", "people/ada-lovelace/research/raw"])
+@pytest.mark.parametrize("closed", ["lost+found", "backup/2025/private", "people/ada-lovelace/research/raw", "people/ada-lovelace/assets/raw"])
 def test_a_closed_folder_that_can_hold_no_record_is_no_doubt(data, closed):
     folder = Path(data) / closed
     folder.mkdir(parents=True)

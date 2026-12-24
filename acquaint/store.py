@@ -687,12 +687,12 @@ class Store(MutableMapping):
         return self._walk()[0]
 
     def _closed(self, kinds: set[str]) -> list[str]:
-        """The folders among :meth:`_paths` that may not be listed, and that may hold a record or a file of one: a folder of a kind or one that could be, a record, and what is in a record of ``kinds`` (``research/`` apart)."""
+        """The folders among :meth:`_paths` that may not be listed, and that may hold a record or a file of one: a folder of a kind or one that could be, a record, and what is in a record of ``kinds`` (but for ``research/`` and ``assets/``, whose files say nothing of whose handle one is)."""
 
         def may_hold_one(path: str) -> bool:
             kind, *inside = path.split("/")
             if kind in kinds:
-                return inside[1:2] != ["research"]
+                return not {"research", "assets"} & set(inside[1:2])
             return len(inside) < 2 and _SEGMENT_RE.match(kind) is not None
 
         return [path for path in self._walk()[1] if may_hold_one(path)]

@@ -192,15 +192,27 @@ def _misread(entry: Any) -> list[_Doubt]:
     return found
 
 
+#: One word with a letter in it: a handle as it is compared.
+_ONE_WORD = re.compile(r"@?(?=[\d\W_]*[^\d\W_])[\w.#~+-]+")
+_CODE_HOSTS = "github|gitlab|codeberg|bitbucket"
+#: ``owner/name`` on a code host, or a page of it, but not the page of a person.
+_REPOSITORY = (
+    r"(?!(?:users?|orgs?|groups|people|in|u)/)[\w.-]+/[\w.-]+(?:[/#?][^\s,;|]*)?"
+)
+_REPOSITORY_AT = rf"(?:\w+://)?(?:git@|www\.)?(?:{_CODE_HOSTS})\.\w+[/:]{_REPOSITORY}"
+
+
 def _spellings(entry: Any) -> Iterator[_Doubt]:
     """The doubt that a usable entry may name a handle in other words than it is compared in:
-    an address, a number with dashes, two handles. An ``owner/name`` is a repository, and
-    names nobody.
+    an address, a number with dashes, two handles. One word and one email are read as they
+    are, and a repository names nobody.
 
-    >>> [d.within for d in _spellings({"platform": "github", "value": "https://example.org/ada"})]
-    [('https://example.org/ada',)]
-    >>> list(_spellings({"platform": "github", "value": "ada/loom"}))
-    []
+    >>> def said(platform, value):
+    ...     return [d.within for d in _spellings({"platform": platform, "value": value})]
+    >>> said("github", "https://example.org/ada"), said("reddit", "u/ada")
+    ([('https://example.org/ada',)], [('u/ada',)])
+    >>> said("github", "ada"), said("email", "ada@example.org"), said("github", "ada/loom")
+    ([], [], [])
     """
     if not isinstance(entry, dict) or identity_status(entry) not in USABLE_STATUSES:
         return
@@ -208,7 +220,16 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     message = f"{value!r} may be another way to write this handle"
     if not re.fullmatch(r"[\w-]*", platform):  # more than a platform's name
         yield _Doubt(message, within=(platform, value))
-    elif not re.fullmatch(r"[\w-]+/[\w.-]+", value):
+        return
+    on_code_host = re.fullmatch(_CODE_HOSTS, platform, re.I)
+    # one mailbox has two addresses at googlemail.com
+    one_email = _EMAIL.fullmatch(value) and "@googlemail." not in value.lower()
+    if not (
+        _ONE_WORD.fullmatch(value)
+        or one_email
+        or re.fullmatch(_REPOSITORY_AT, value, re.I)
+        or (on_code_host and re.fullmatch(_REPOSITORY, value, re.I))
+    ):
         yield _Doubt(message, within=(value,), platform=platform.lower() or None)
 
 
@@ -248,6 +269,10 @@ def _counts(
                 )
             if _handle(asked, value) in (_handle(asked, text) for text in doubt.within):
                 return False
+            if "/" in str(value):  # an address is not the ones below it
+                pages = [_page(t) for t in doubt.within if not re.search(r"[\s,;|]", t)]
+                if pages:
+                    return _page(value) in pages
         return any(_names_handle(text, platform, value) for text in doubt.within)
     return value is None or not doubt.forms or _bare(value) in map(_bare, doubt.forms)
 
@@ -307,13 +332,16 @@ def lost_by_rewriting(text: str) -> list[str]:
     twice = any(kind == "duplicate" for kind, _ in odd_keys)
     found = []
     for typed in (t for key in keys_beside(text, _ROWS) for t in key.texts):
-        if typed in kept:
+        if typed in kept or typed == "<<":
             continue
         number = re.fullmatch(r"[-+]?[\d.][\w.:+-]*", typed) and load_yaml(typed)[0]
         if type(number) in (int, float):
             if not _same_number(typed, number):
                 found.append(f"{typed} would be written as {number}; quote it")
-        elif twice:
+                continue
+            if str(number) in kept:
+                continue
+        if twice:
             found.append(f"{typed!r} would be lost: a key is there twice; keep one")
     return found
 
@@ -328,6 +356,15 @@ def _same_number(typed: str, number: float) -> bool:
         return False
 
 
+def _page(value: Any) -> str:
+    """An address as two spellings of it are compared.
+
+    >>> _page("https://www.example.org/Ada/") == _page("example.org/ada")
+    True
+    """
+    return re.sub(r"^(?:\w+://)?(?:www\.)?|/+$", "", str(value).strip().lower())
+
+
 def _bare(value: Any) -> str:
     """A value as two spellings of one number are compared: "+33 6" and "336" are one."""
     return re.sub(r"[\s+_@-]", "", str(value)).lower()
@@ -336,11 +373,14 @@ def _bare(value: Any) -> str:
 def _holds_entries(value: Any) -> bool:
     """Whether a value looks like entries that were put under another name."""
     rows = value if isinstance(value, list) else [value]
-    return any(isinstance(row, dict) and "platform" in row for row in rows)
+    keys = [
+        {str(k).strip().lower() for k in row} for row in rows if isinstance(row, dict)
+    ]
+    return any({"platform", "value"} <= found for found in keys)
 
 
-_EMAIL = re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
-_DATE = re.compile(r"\b\d{4}-\d\d-\d\d(?:[t ]\d\d:\d\d[\d:.]*)?")
+_EMAIL = re.compile(r"(?<![\w.+%-])[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")
+_DATE = re.compile(r"(?<![\w-])\d{4}-\d\d-\d\d(?!-?\d)(?:[t ]\d\d:\d\d[\d:.]*)?")
 
 
 def _names_handle(text: str, platform: Any, value: Any) -> bool:
@@ -371,12 +411,13 @@ def _names_handle(text: str, platform: Any, value: Any) -> bool:
         return bool(re.search(rf"(?<!\d)0*{spaced}(?!\d)", text))
     if not wanted:
         return False
-    if "@" in wanted and any(
-        plain("email", found) == wanted for found in _EMAIL.findall(text)
-    ):
-        return True
-    named = re.compile(rf"(?<!\w)(?<!\w-){re.escape(wanted)}(?!\w|-\w)")
     unmarked = re.sub(r"(?<!\w)_+|_+(?!\w)", " ", text)  # _emphasis_
+    if _EMAIL.fullmatch(
+        wanted
+    ):  # a whole email: ada@example.org is not in "x.ada@example.org"
+        found = (e.strip("-.+%") for t in (text, unmarked) for e in _EMAIL.findall(t))
+        return any(wanted in (plain("email", e), plain(platform, e)) for e in found)
+    named = re.compile(rf"(?<!\w)(?<!\w-){re.escape(wanted)}(?!\w|-\w)")
     return any(named.search(t) for t in (text, unmarked))
 
 
