@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -370,8 +371,13 @@ def _matches(when: Any, context: dict[str, str]) -> int | None:
             actual = context.get(str(condition))
         if actual is None:
             return None
-        allowed = expected if isinstance(expected, list) else [expected]
-        if str(actual).lower() not in {str(a).lower() for a in allowed}:
+        allowed = {str(a).lower() for a in _as_list(expected)}
+        if condition in (
+            "project",
+            "affiliation",
+        ):  # `project: projects/heron` is the same one
+            allowed |= {_project_id(a) for a in allowed}
+        if str(actual).lower() not in allowed:
             return None
     return len(when)
 
@@ -529,8 +535,21 @@ def reach_channels(
     one call tells "where this person's asks live" (a rule for ``purpose: ask``) from "how
     to write to them" (a rule for any context).
 
-    ``project`` may be a bare id, ``project:heron`` or the store key ``projects/heron``.
+    ``project`` may be a bare id, ``project:heron`` or the store key ``projects/heron``, here
+    and in a rule's ``when``.
     """
+    return _reach(store, key, context, defaults_text=defaults_text)
+
+
+def _reach(
+    store: Store,
+    key: str,
+    context: dict[str, str | None],
+    *,
+    defaults_text: str = "",
+    without: Collection[str] = (),
+) -> dict[str, Any]:
+    """:func:`reach_channels`, as if the records in ``without`` (their references) had no rules."""
     context = {k: str(v) for k, v in context.items() if v}
     if "project" in context:
         context["project"] = _project_id(context["project"])
@@ -548,6 +567,8 @@ def reach_channels(
         try:
             other = store[store.find(ref)]
         except (KeyError, AcquaintError):
+            continue
+        if other.ref in without:
             continue
         candidates += [
             ("affiliation", rule, f"{other.key}/rules.yaml") for rule in other.rules

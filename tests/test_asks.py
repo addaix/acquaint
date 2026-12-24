@@ -1330,18 +1330,22 @@ def test_every_promise_of_a_sent_message_is_kept_beside_the_reply_it_awaits(tmp_
 
 @pytest.mark.parametrize(
     "kind, added",
-    [("request", ["promise", "promise"]), ("question", ["promise", "promise"]), ("promise", ["request"])],
+    [("request", ["promise", "promise"]), ("question", ["promise", "promise"]), ("offer", ["promise", "promise"]),
+     ("promise", ["request"])],
 )
-def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, kind, added):
+@pytest.mark.parametrize("source", [None, "correspond:d7"])
+def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, kind, added, source):
     from acquaint.store import Store
 
     data = str(tmp_path)
     tools.new("person", "Ada Lovelace", data_dir=data)
     tools.ask_add("ada-lovelace", "Recorded by hand", sender="me", to="ada-lovelace", ref=SENT["ref"], at=SENT["state_at"],
-                  kind=kind, data_dir=data)  # fmt: skip
+                  kind=kind, source=source, confirmed=True, data_dir=data)  # fmt: skip
     got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
                             read=lambda since=None: [_promising()], write=True)  # fmt: skip
     assert [r["kind"] for r in got["added"]] == added
+    said = [line.partition(": a promise, not proposed: a1 ")[0] for line in got["skipped"]]
+    assert said == (["correspond:d7/promise1", "correspond:d7/promise2"] if kind == "promise" else [])
 
 
 def test_the_same_message_under_another_record_id_is_not_proposed_twice(tmp_path):
@@ -1352,3 +1356,16 @@ def test_the_same_message_under_another_record_id_is_not_proposed_twice(tmp_path
     got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
                             read=lambda since=None: [_promising(), _promising(id="d8")], write=True)  # fmt: skip
     assert [r["source"] for r in got["added"]] == ["correspond:d7", "correspond:d7/promise1", "correspond:d7/promise2"]
+
+
+@pytest.mark.parametrize("kind, added", [("request", 0), ("promise", 1)])
+def test_a_promise_of_theirs_does_not_stand_for_what_the_same_message_asks(tmp_path, kind, added):
+    import json
+
+    _person(tmp_path)
+    data = str(tmp_path)
+    item = _item("I will send the slides. Could you send the Q4 numbers by Friday?")
+    tools.ask_add("ada-lovelace", "Send the slides", sender="ada-lovelace", to="me", ref="email:example/INBOX",
+                  at=T0, kind=kind, data_dir=data)  # fmt: skip
+    out = tools.asks_from_inbound(json.dumps([item]), write=True, data_dir=data)
+    assert [r["kind"] for r in out["added"]] == ["request"] * added

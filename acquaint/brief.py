@@ -36,6 +36,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from functools import partial
 from typing import Any
 
 from acquaint.asks import (
@@ -56,7 +57,7 @@ from acquaint.disclosure import (
 )
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
-from acquaint.lookup import NO_CHANNEL_NAMED, identity_status, reach_channels
+from acquaint.lookup import NO_CHANNEL_NAMED, _reach, identity_status
 from acquaint.records import (
     fact_tags,
     from_caller,
@@ -622,15 +623,16 @@ def compose_brief(
     )
     reminders = list(defaults) + list(spec.get("reminders", []))
 
-    reach = reach_channels(
+    reach_of = partial(
+        _reach,
         store,
         key,
+        {"purpose": purpose, "project": project},
         defaults_text=store.files["_defaults/rules.yaml"]
         if "_defaults/rules.yaml" in store.files
         else "",
-        purpose=purpose,
-        project=project,
-    )["channels"]
+    )
+    reach = reach_of()["channels"]
 
     norms, project_key = "", None
     if project:
@@ -754,6 +756,10 @@ def compose_brief(
             for i in entity.identities
             if i.get("value") and identity_status(i) == "active"
         ]
+        # a record above the ceiling has no say in how to write to them, as with its norms
+        within = reach_of(without=hidden_orgs)["channels"]
+        by_hidden = sum(1 for ch in reach if ch not in within)
+        reach = within
         derived = sum(1 for ch in reach if ch.get("address_kind") == "identity")
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
         # how many dropped rows were addresses taken from the identity records: the wording
@@ -762,7 +768,7 @@ def compose_brief(
             1 for ch in reach if ch.get("address_kind") == "identity"
         )
         at_write_time["withheld"] = [{"entity": r, "count": n} for r, n in counts.items()]
-        if reach_held:
+        if reach_held := reach_held + by_hidden:
             at_write_time["withheld"].append({"entity": "reach", "count": reach_held})
         # What the operator already said to them (the statement register): only what the
         # audience may be handed (see ``within_audience``); the rest is counted, never shown.

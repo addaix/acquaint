@@ -414,3 +414,19 @@ def test_her_own_address_is_recognised_without_case_or_a_mailto_prefix(store, pu
         ]})
         public = compose_brief(store, ADA, purpose="reply", audience=PUBLIC, today=TODAY)
         assert [ch["address"] for ch in public["reach"]] == [written], written
+
+
+@pytest.mark.parametrize("project", ["heron", "projects/heron"])
+def test_the_rules_of_a_project_above_the_ceiling_place_no_channel(store, put, project):
+    _fixture(store, put)
+    store.files[f"{ADA}/rules.yaml"] = dump_yaml({"rules": [{"when": {}, "do": {"channel": "email"}, "source": "operator"}]})
+    store.files[f"{HERON}/rules.yaml"] = dump_yaml({"rules": [
+        {"when": {}, "do": {"channel": "email", "address": "desk@example.net"}, "source": "operator"},
+        {"when": {}, "do": "ask at the front desk before noon", "source": "operator"},
+    ]})
+    own = compose_brief(store, ADA, purpose="reply", project=project, today=TODAY)
+    assert "desk@example.net" in own["text"] and "front desk" in own["text"], "no audience: nothing is held back"
+    public = compose_brief(store, ADA, purpose="reply", project=project, audience=PUBLIC, today=TODAY)
+    assert [(ch["channel"], ch["address"]) for ch in public["reach"]] == [("email", "email:ada@example.org")]
+    assert "desk" not in _dump(public)
+    assert {"entity": "reach", "count": 2} in public["withheld"]

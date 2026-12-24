@@ -608,3 +608,18 @@ def test_reach_knows_a_project_however_it_is_named(tmp_path, project):
     result = tools.reach("ada-lovelace", project=project, data_dir=data)
     assert result["rules_matched"] == 2, "the person's rule for the project, and the project's own"
     assert (result["channels"][0]["tier"], result["channels"][0]["address"]) == ("self", "github:example/heron")
+
+
+@pytest.mark.parametrize("asked", ["heron", "projects/heron"])
+@pytest.mark.parametrize(
+    "when, matched",
+    [({"project": "projects/heron"}, 1), ({"project": ["egret", "project:Heron"]}, 1),
+     ({"affiliation": "project:heron"}, 1), ({"project": "org:heron"}, 0), ({"project": "egret"}, 0)],
+)  # fmt: skip
+def test_a_rule_may_name_its_project_in_any_form_too(tmp_path, asked, when, matched):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules({"when": when, "do": {"channel": "github"}, "source": "operator"}), encoding="utf-8"
+    )
+    assert tools.reach("ada-lovelace", project=asked, data_dir=data)["rules_matched"] == matched
