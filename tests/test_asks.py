@@ -1344,7 +1344,7 @@ def test_a_row_the_round_recorded_stands_for_its_own_kind_of_ask_only(tmp_path, 
     got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
                             read=lambda since=None: [_promising()], write=True)  # fmt: skip
     assert [r["kind"] for r in got["added"]] == added
-    said = [line.partition(": a promise, not proposed: a1 ")[0] for line in got["skipped"]]
+    said = [line.partition(": a promise, not proposed for ada-lovelace: a1 ")[0] for line in got["skipped"]]
     assert said == (["correspond:d7/promise1", "correspond:d7/promise2"] if kind == "promise" else [])
 
 
@@ -1356,6 +1356,7 @@ def test_the_same_message_under_another_record_id_is_not_proposed_twice(tmp_path
     got = propose_from_sent(Store(tmp_path), resolve=lambda handle: "people/ada-lovelace",
                             read=lambda since=None: [_promising(), _promising(id="d8")], write=True)  # fmt: skip
     assert [r["source"] for r in got["added"]] == ["correspond:d7", "correspond:d7/promise1", "correspond:d7/promise2"]
+    assert got["skipped"] == [], "the same promise, so there is nothing to add by hand"
 
 
 @pytest.mark.parametrize("kind, added", [("request", 0), ("promise", 1)])

@@ -57,7 +57,7 @@ from acquaint.disclosure import (
 )
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
-from acquaint.lookup import NO_CHANNEL_NAMED, _reach, identity_status
+from acquaint.lookup import NO_CHANNEL_NAMED, _project_id, _reach, identity_status
 from acquaint.records import (
     fact_tags,
     from_caller,
@@ -152,6 +152,8 @@ WITHHELD = "(withheld by the ceiling)"
 _EMAIL = re.compile(
     r"^(?:email:|mailto:)?([^@:/\s]+)@([^@/\s]+\.[^@/\s]+)$", re.IGNORECASE
 )
+
+_NO_RULES = "no channel rules match this context"
 
 #: A rule's ``source`` may start with who said it (``self:``, ``operator:``): that word is
 #: not a record's name (the operator's own record, ``people/self``, would otherwise hide
@@ -637,8 +639,9 @@ def compose_brief(
     norms, project_key = "", None
     if project:
         try:
+            named = _project_id(project)
             project_key = store.find(
-                project if ":" in project or "/" in project else f"project:{project}"
+                named if ":" in named or "/" in named else f"project:{named}"
             )
             project_sections = _by_title(store[project_key].sections)
             norms = "\n\n".join(
@@ -676,7 +679,7 @@ def compose_brief(
     if not entity.identities:
         gaps.append("no identities (handles or addresses) recorded")
     if not any(ch["tier"] != "none" for ch in reach):
-        gaps.append("no channel rules match this context")
+        gaps.append(_NO_RULES)
     if project and not project_key:
         gaps.append(f"no project {project!r} in the store, so no project norms")
 
@@ -759,6 +762,8 @@ def compose_brief(
         # a record above the ceiling has no say in how to write to them, as with its norms
         within = reach_of(without=hidden_orgs)["channels"]
         by_hidden = sum(1 for ch in reach if ch not in within)
+        if by_hidden and not any(ch["tier"] != "none" for ch in within):
+            gaps.append(_NO_RULES)
         reach = within
         derived = sum(1 for ch in reach if ch.get("address_kind") == "identity")
         reach, reach_held = _reach_within(reach, terms, keep, own=own)
@@ -944,7 +949,7 @@ def _render_ceiling(brief: dict[str, Any]) -> list[tuple[str, list[str]]]:
             else (
                 f"- {row['count']} address(es) taken from the identity records, naming a record above the ceiling, left out"
                 if _only_addresses_held(brief)
-                else f"- {row['count']} channel rule(s) or rule detail(s) naming a record above the ceiling, left out"
+                else f"- {row['count']} channel rule(s) or rule detail(s) of, or naming, a record above the ceiling, left out"
             )
             if row["entity"] == "reach"
             else f"- {row['entity']}: {row['count']} fact{'' if row['count'] == 1 else 's'} above the ceiling, left out of this brief"

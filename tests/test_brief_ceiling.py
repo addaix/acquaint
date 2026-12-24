@@ -430,3 +430,7 @@ def test_the_rules_of_a_project_above_the_ceiling_place_no_channel(store, put, p
     assert [(ch["channel"], ch["address"]) for ch in public["reach"]] == [("email", "email:ada@example.org")]
     assert "desk" not in _dump(public)
     assert {"entity": "reach", "count": 2} in public["withheld"]
+    assert "2 channel rule(s) or rule detail(s) of, or naming, a record above the ceiling" in public["text"]
+    del store.files[f"{ADA}/rules.yaml"]
+    alone = compose_brief(store, ADA, purpose="reply", project=project, audience=PUBLIC, today=TODAY)
+    assert "no channel rules match this context" in alone["gaps"], "as when that project states none"

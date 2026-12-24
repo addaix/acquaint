@@ -1663,14 +1663,14 @@ def _open_proposals(
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
-            same = next((row for row in rows if _same_ask(row, fields)), None)
-            if same is not None:
-                if (
-                    fields.get("kind") == "promise"
-                    and same.get("source") != fields["source"]
-                ):
-                    skipped.append(f"{fields['source']}: a promise, not proposed: {same.get('id')} is an open promise "
-                                   "of the same message; add it with ask-add if it is another one")  # fmt: skip
+            held = [row for row in rows if _same_ask(row, fields)]
+            if held:
+                known = any(
+                    row.get(k) == fields[k] for row in held for k in ("source", "ask")
+                )
+                if fields.get("kind") == "promise" and not known:
+                    skipped.append(f"{fields['source']}: a promise, not proposed for {entity.slug}: {held[0].get('id')} is an "
+                                   "open promise of the same message; add it with ask-add if it is another one")  # fmt: skip
                 return rows, None
             made = new_ask(rows, **fields)
             return [*rows, made], made

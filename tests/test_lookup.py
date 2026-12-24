@@ -614,7 +614,7 @@ def test_reach_knows_a_project_however_it_is_named(tmp_path, project):
 @pytest.mark.parametrize(
     "when, matched",
     [({"project": "projects/heron"}, 1), ({"project": ["egret", "project:Heron"]}, 1),
-     ({"affiliation": "project:heron"}, 1), ({"project": "org:heron"}, 0), ({"project": "egret"}, 0)],
+     ({"project": "org:heron"}, 0), ({"project": "egret"}, 0)],
 )  # fmt: skip
 def test_a_rule_may_name_its_project_in_any_form_too(tmp_path, asked, when, matched):
     data = str(tmp_path)

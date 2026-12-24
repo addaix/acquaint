@@ -372,10 +372,7 @@ def _matches(when: Any, context: dict[str, str]) -> int | None:
         if actual is None:
             return None
         allowed = {str(a).lower() for a in _as_list(expected)}
-        if condition in (
-            "project",
-            "affiliation",
-        ):  # `project: projects/heron` is the same one
+        if condition == "project":  # `project: projects/heron` is the same one
             allowed |= {_project_id(a) for a in allowed}
         if str(actual).lower() not in allowed:
             return None
@@ -536,7 +533,7 @@ def reach_channels(
     to write to them" (a rule for any context).
 
     ``project`` may be a bare id, ``project:heron`` or the store key ``projects/heron``, here
-    and in a rule's ``when``.
+    and in a rule's ``when: {project: …}``.
     """
     return _reach(store, key, context, defaults_text=defaults_text)
 
