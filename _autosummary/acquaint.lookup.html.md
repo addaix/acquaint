@@ -127,6 +127,9 @@ of the rule that stated its address (`None`: a rule with no `when`, or no rule),
 one call tells “where this person’s asks live” (a rule for `purpose: ask`) from “how
 to write to them” (a rule for any context).
 
+`project` may be a bare id, `project:heron` or the store key `projects/heron`, here
+and in a rule’s `when: {project: …}`.
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 

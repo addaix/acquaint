@@ -1,4 +1,4 @@
-> built 2026-12-23 18:29 UTC from 56aef86 (main) · acquaint 0.0.85. Details: build_info.json
+> built 2026-12-24 07:04 UTC from f6bfe85 (main) · acquaint 0.0.86. Details: build_info.json
 
 # index.html.md
 
@@ -2503,6 +2503,9 @@ says which rule file the address came from when the two differ.
 of the rule that stated its address (`None`: a rule with no `when`, or no rule), so
 one call tells “where this person’s asks live” (a rule for `purpose: ask`) from “how
 to write to them” (a rule for any context).
+
+`project` may be a bare id, `project:heron` or the store key `projects/heron`, here
+and in a rule’s `when: {project: …}`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -5048,18 +5051,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 18:29 UTC** from commit 56aef86 on branch main, for **acquaint 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-24 07:04 UTC** from commit f6bfe85 on branch main, for **acquaint 0.0.86** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.85) is behind the latest release on PyPI (0.0.86): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 56aef86c9cf18418c377518baa8d91caa5e0e030 |
+| Commit              | f6bfe85a02207283f2fe3a46a1ab3c09a94bf16d |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5070,9 +5071,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51405794236                                                                   |
+| Run          | 51531377817                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 56aef86c9cf18418c377518baa8d91caa5e0e030 (in the history of the built commit) |
+| Event commit | f6bfe85a02207283f2fe3a46a1ab3c09a94bf16d (in the history of the built commit) |
 
 ## Tools
 
@@ -5097,13 +5098,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.86, newer than the documented version (0.0.85).
+Latest release: 0.0.86, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 56aef86c9cf18418c377518baa8d91caa5e0e030
+git checkout f6bfe85a02207283f2fe3a46a1ab3c09a94bf16d
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
