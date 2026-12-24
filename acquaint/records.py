@@ -25,6 +25,7 @@ True
 
 from __future__ import annotations
 
+import functools
 import re
 import unicodedata
 from collections import Counter
@@ -50,6 +51,8 @@ __all__ = [
     "join_frontmatter",
     "ReadWrong",
     "rows_read_wrong",
+    "KeyBeside",
+    "keys_beside",
     "load_yaml",
     "load_yaml_audited",
     "log_place",
@@ -259,6 +262,44 @@ class ReadWrong(NamedTuple):
     read: str | None = None
 
 
+def _merges(mapping: Any) -> Iterator[list[Any]]:
+    """The mappings that each ``<<`` of a mapping node merges into it."""
+    for key, value in mapping.value:
+        if key.tag == _MERGE_TAG:
+            several = isinstance(value, yaml.SequenceNode)
+            yield [
+                m
+                for m in (value.value if several else [value])
+                if isinstance(m, yaml.MappingNode)
+            ]
+
+
+def _with_merged(node: Any) -> list[Any]:
+    """A mapping node and every one it merges, however deep; nothing for another node."""
+    found, seen, waiting = [], set(), [node]
+    while waiting:  # no recursion: a chain of merges may be long, or a circle
+        at = waiting.pop()
+        if isinstance(at, yaml.MappingNode) and id(at) not in seen:
+            seen.add(id(at))
+            found.append(at)
+            waiting += [m for merged in _merges(at) for m in merged]
+    return found
+
+
+def _pairs(mapping: Any) -> list[tuple[str, Any]]:
+    return [(k.value, v) for k, v in mapping.value if isinstance(k, yaml.ScalarNode)]
+
+
+def _tops_and_entries(text: str, rows: str) -> tuple[list[Any], list[Any]]:
+    """The mapping a YAML file holds with what it merges, and the entries under ``rows`` (or of a bare list), as nodes."""
+    root = yaml.compose(normalize_newlines(text), Loader=_Loader)
+    tops = _with_merged(root)
+    lists = [v for top in tops for key, v in _pairs(top) if key == rows] or [root]
+    return tops, [
+        row for node in lists if isinstance(node, yaml.SequenceNode) for row in node.value
+    ]
+
+
 def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[ReadWrong]:
     """Where a YAML file of ``rows`` is read otherwise than it is written, without an error.
 
@@ -274,78 +315,94 @@ def rows_read_wrong(text: str, rows: str, keys: tuple[str, ...]) -> list[ReadWro
     ['0123 is read as 83; quote it']
     """
 
-    def members(mapping: Any) -> Iterator[list[Any]]:
-        for key, value in mapping.value:
-            if key.tag == _MERGE_TAG:
-                several = isinstance(value, yaml.SequenceNode)
-                yield [
-                    m
-                    for m in (value.value if several else [value])
-                    if isinstance(m, yaml.MappingNode)
-                ]
-
-    def with_merged(node: Any) -> list[Any]:
-        found, seen, waiting = [], set(), [node]
-        while waiting:  # no recursion: a chain of merges may be long, or a circle
-            at = waiting.pop()
-            if isinstance(at, yaml.MappingNode) and id(at) not in seen:
-                seen.add(id(at))
-                found.append(at)
-                waiting += [m for merged in members(at) for m in merged]
-        return found
-
-    def pairs(mapping: Any) -> list[tuple[str, Any]]:
-        return [(k.value, v) for k, v in mapping.value if isinstance(k, yaml.ScalarNode)]
-
     def twice(mapping: Any) -> Iterator[ReadWrong]:
-        for key, times in Counter(key for key, _ in pairs(mapping)).items():
+        for key, times in Counter(key for key, _ in _pairs(mapping)).items():
             if times > 1:
                 yield ReadWrong(key, f"it says {key!r} twice in one place")
 
     def disagreeing(mapping: Any, wanted: tuple[str, ...]) -> Iterator[ReadWrong]:
-        own = {key for key, _ in pairs(mapping)}
-        for merged in members(mapping):
-            for key in wanted:
-                said = {
-                    v.value if isinstance(v, yaml.ScalarNode) else id(v)
-                    for m in merged
-                    for at in with_merged(m)
-                    for k, v in pairs(at)
-                    if k == key
-                }
-                if len(merged) > 1 and len(said) > 1 and key not in own:
+        own = {key for key, _ in _pairs(mapping)}
+        for merged in _merges(mapping):
+            if len(merged) < 2:
+                continue
+            said: dict[str, set[Any]] = {key: set() for key in wanted if key not in own}
+            for at in (at for m in merged for at in _with_merged(m)):
+                for key, value in _pairs(at):
+                    if key in said:
+                        is_text = isinstance(value, yaml.ScalarNode)
+                        said[key].add(value.value if is_text else id(value))
+            for key, values in said.items():
+                if len(values) > 1:
                     yield ReadWrong(key, f"it merges more than one {key!r}")
 
-    def retyped(row: Any) -> Iterator[ReadWrong]:
-        own = {key for key, _ in pairs(row)}
-        for mapping in with_merged(row):
-            for key, value in pairs(mapping):
-                if key not in keys or not isinstance(value, yaml.ScalarNode):
-                    continue
-                if mapping is not row and key in own:
-                    continue
-                typed, kind = value.value, value.tag.rpartition(":")[2]
-                if kind == "null" and typed.isalpha():
-                    yield ReadWrong(key, f"{typed} is read as nothing; quote it")
-                elif kind in ("int", "float"):
-                    read = str(load_yaml(typed)[0])
-                    if typed != read:
-                        message = f"{typed} is read as {read}; quote it"
-                        yield ReadWrong(key, message, typed, read)
+    def retyped(mapping: Any) -> Iterator[ReadWrong]:
+        for key, value in _pairs(mapping):
+            if key not in keys or not isinstance(value, yaml.ScalarNode):
+                continue
+            typed, kind = value.value, value.tag.rpartition(":")[2]
+            if kind == "null" and typed.isalpha():
+                yield ReadWrong(key, f"{typed} is read as nothing; quote it")
+            elif kind in ("int", "float"):
+                read = str(load_yaml(typed)[0])
+                if typed != read:
+                    message = f"{typed} is read as {read}; quote it"
+                    yield ReadWrong(key, message, typed, read)
 
-    root = yaml.compose(normalize_newlines(text), Loader=_Loader)
-    tops = with_merged(root)
-    lists = [v for top in tops for key, v in pairs(top) if key == rows] or [root]
-    entries = [
-        row for node in lists if isinstance(node, yaml.SequenceNode) for row in node.value
-    ]
+    @functools.cache  # many rows may merge one long chain: each mapping is judged once
+    def wrong_in(mapping: Any) -> tuple[ReadWrong, ...]:
+        return (*twice(mapping), *disagreeing(mapping, keys), *retyped(mapping))
+
+    tops, entries = _tops_and_entries(text, rows)
     found = []
     for top in tops:
         found += [*twice(top), *disagreeing(top, (rows,))]
     for entry in entries:
-        for mapping in with_merged(entry):
-            found += [*twice(mapping), *disagreeing(mapping, keys)]
-        found += retyped(entry)
+        mappings = _with_merged(entry)
+        overridden = {key for key, _ in _pairs(entry)} - {"<<"} if mappings else set()
+        for mapping in mappings:
+            found += [
+                wrong
+                for wrong in wrong_in(mapping)
+                if mapping is entry or wrong.key not in overridden
+            ]
+    return found
+
+
+class KeyBeside(NamedTuple):
+    """A key beside the rows of a YAML file: every text under it, as it was typed, and
+    whether a row merges some of it (then it is a template, and read there)."""
+
+    key: str
+    texts: tuple[str, ...]
+    merged: bool
+
+
+def keys_beside(text: str, rows: str) -> list[KeyBeside]:
+    """What a YAML file of ``rows`` holds under other keys. The text must parse.
+
+    >>> keys_beside("rows: []\\nolder: {github: [ada, 0123]}\\n", "rows")
+    [KeyBeside(key='older', texts=('github', 'ada', '0123'), merged=False)]
+    """
+    tops, entries = _tops_and_entries(text, rows)
+    in_rows = {id(at) for entry in entries for at in _with_merged(entry)}
+    found = []
+    for top in tops:
+        for key, value in top.value:
+            if key.tag == _MERGE_TAG or key.value == rows:
+                continue
+            texts, seen, waiting = [], set(), [value]
+            while waiting:  # no recursion: a list may hold itself
+                at = waiting.pop()
+                if id(at) in seen:
+                    continue
+                seen.add(id(at))
+                if isinstance(at, yaml.ScalarNode):
+                    texts.append(at.value)
+                elif isinstance(at, yaml.MappingNode):
+                    waiting += reversed([node for pair in at.value for node in pair])
+                else:
+                    waiting += reversed(at.value)
+            found.append(KeyBeside(str(key.value), tuple(texts), bool(seen & in_rows)))
     return found
 
 

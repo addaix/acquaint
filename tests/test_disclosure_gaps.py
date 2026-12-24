@@ -187,3 +187,17 @@ def test_a_seal_made_in_advance_warns_only_about_its_own_record(tmp_path, put):
     assert warns() == before is False
     _edit_meta(store, BRAM, sealed_from=["org:rival"])
     assert warns() is True
+
+
+def test_a_seal_in_odd_words_is_not_taken_for_one_that_reaches_nobody(store, put):
+    from acquaint.brief import _undecided
+
+    _rival_sealed(store, put)
+    odd = "org:nowhere (nobody is linked to it)"
+    _edit_meta(store, HERON, sealed_from=["org:rival", odd])
+    result = disclose(store, ["ada"], today=TODAY)
+    assert result["unresolved_seals"] == [
+        {"entity": "project:heron", "seal": odd, "reaches_nobody": False},
+        {"entity": "project:heron", "seal": "org:rival", "reaches_nobody": True},
+    ]
+    assert _undecided(result, "person:ada") == [f"project:heron: {odd}"], "nobody can say whom it seals"

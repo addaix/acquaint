@@ -49,7 +49,6 @@ from acquaint.asks import (
 from acquaint.deslop import recipient_card
 from acquaint.digests import digests
 from acquaint.disclosure import (
-    REACHES_NOBODY,
     disclose,
     may_see,
     parse_audience,
@@ -444,9 +443,9 @@ def _undecided(answer: Mapping, ref: str) -> list[str]:
         for gap in answer["gaps"]["unreadable"]
         if not gap.partition(": ")[0].endswith("/identities.yaml")
     ] + [
-        gap
-        for gap in answer["gaps"]["unresolved_seals"]
-        if gap.startswith(f"{ref}: ") or not gap.endswith(REACHES_NOBODY)
+        f"{seal['entity']}: {seal['seal']}"
+        for seal in answer["unresolved_seals"]
+        if seal["entity"] == ref or not seal["reaches_nobody"]
     ]
 
 

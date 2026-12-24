@@ -38,6 +38,7 @@ from acquaint.asks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
 from acquaint.records import (
     dump_yaml,
+    keys_beside,
     load_yaml,
     load_yaml_audited,
     rows_read_wrong,
@@ -149,6 +150,8 @@ class _Doubt(NamedTuple):
     message: str
     loses_value: bool = True
     forms: tuple[str, ...] = ()
+    #: Only a doubt about a handle that is one of ``forms``; it says nothing in general.
+    only_forms: bool = False
 
 
 def _misread(entry: Any) -> list[_Doubt]:
@@ -210,7 +213,9 @@ def unread_identities(
     def counts(doubt: _Doubt) -> bool:
         if lost_only and not doubt.loses_value:
             return False
-        return value is None or not doubt.forms or _bare(value) in map(_bare, doubt.forms)
+        if value is None:
+            return not doubt.only_forms
+        return not doubt.forms or _bare(value) in map(_bare, doubt.forms)
 
     text = entity.text(_IDENTITIES)
     if not text and _IDENTITIES in entity.store.lost_files(entity.key):
@@ -230,22 +235,44 @@ def _holds_entries(value: Any) -> bool:
     return any(isinstance(row, dict) and {"platform", "value"} & set(row) for row in rows)
 
 
+def _handles_in(text: str) -> list[str]:
+    """Every handle a text written by hand may name, in whatever way.
+
+    >>> _handles_in("https://example.org/octo-ada, or @ada")
+    ['https://example.org/octo-ada, or @ada', 'https', 'example.org', 'octo-ada', 'or', '@ada']
+    """
+    return [text, *filter(None, re.split(r"[^\w.@+-]+", text))]
+
+
+#: What follows a byte that was lost, when it may be an entry: the byte may have been the
+#: end of a line, and what follows is then read as more of that line (of a comment, say).
+_LOST_ENTRY = re.compile(rf"{UNREADABLE}(?:[ \t]*-|[^\n]*[:*])")
+
+
 def _unread(text: str) -> list[_Doubt]:
     data, errors, odd_keys = load_yaml_audited(text)
+    lost = "a byte was lost, and what follows it on that line may be an entry"
+    hidden = [_Doubt(lost)] if _LOST_ENTRY.search(text) else []
     if errors or not data:
-        return [_Doubt(error) for error in errors]
-    found, entries = [], data
+        return [*map(_Doubt, errors), *hidden]
+    found, entries = hidden, data
     if isinstance(data, dict):
-        found = _misspelt(data, (_ROWS,))
-        if _ROWS not in data and not found and set(data) - {_SCHEMA}:
-            found.append(_Doubt(f"it has no {_ROWS!r}"))
+        misspelt = _misspelt(data, (_ROWS,))
+        found += misspelt
         entries = data.get(_ROWS) or []
-        if _ROWS in data and not entries:
-            found += [
-                _Doubt(f"{key!r} is not read; put its entries under {_ROWS!r}")
-                for key, value in data.items()
-                if key != _ROWS and _holds_entries(value)
-            ]
+        others = set(data) - {_ROWS, _SCHEMA}
+        if _ROWS not in data and not misspelt and others:
+            found.append(_Doubt(f"it has no {_ROWS!r}"))
+        elif _ROWS in data and others:
+            for beside in keys_beside(text, _ROWS):
+                if beside.key == _SCHEMA or _misspelt({beside.key: None}, (_ROWS,)):
+                    continue
+                message = f"{beside.key!r} is not read; put its entries under {_ROWS!r}"
+                if _holds_entries(data.get(beside.key)) and not beside.merged:
+                    found.append(_Doubt(message))
+                    continue
+                named = [handle for t in beside.texts for handle in _handles_in(t)]
+                found.append(_Doubt(message, forms=tuple(named), only_forms=True))
     if not isinstance(entries, list):
         return [*found, _Doubt(f"{_ROWS!r} should be a list")]
     not_text = any(
@@ -271,7 +298,10 @@ def unseen_identities(store: Store) -> list[str]:
     def may_have_handles(path: str) -> bool:
         try:
             text = store.files[path]
-        except (KeyError, OSError):  # a link to nothing
+        except (
+            KeyError,
+            OSError,
+        ):  # a link to nothing, or a folder that may not be listed
             return True
         data = load_yaml(text)[0]
         entries = data.get(_ROWS) if isinstance(data, dict) else data

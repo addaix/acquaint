@@ -708,7 +708,7 @@ def disclose(
     stranger_candidates = {k for candidates in strangers for k in candidates}
 
     report = set(report_keys + person_keys) if projects else set(all_keys)
-    entities, seals, vocabulary = {}, [], []
+    entities, seals, vocabulary, unresolved_seals = {}, [], [], []
     for key in all_keys:
         entity = store[key]
         unreadable = _broken(entity, ENTRY_FILE)
@@ -718,9 +718,9 @@ def disclose(
             for problem in unread_identities(entity, lost_only=True)
         ]
         sealed_keys, unresolved, unlinked = _sealed(store, entity, links_of, uncertain)
-        gaps["unresolved_seals"] += [f"{entity.ref}: {ref}" for ref in unresolved]
-        gaps["unresolved_seals"] += [
-            f"{entity.ref}: {ref} {REACHES_NOBODY}" for ref in unlinked
+        unresolved_seals += [
+            {"entity": entity.ref, "seal": ref, "reaches_nobody": ref in unlinked}
+            for ref in unresolved + unlinked
         ]
         withheld = bool(unreadable or unresolved)  # nobody can be shown to be cleared
         label = _MOST_RESTRICTIVE_LABEL if unreadable else _label(entity)
@@ -763,6 +763,11 @@ def disclose(
                 for term in _terms(entity)
             ]
 
+    gaps["unresolved_seals"] = [
+        f"{seal['entity']}: {seal['seal']}"
+        + (f" {REACHES_NOBODY}" if seal["reaches_nobody"] else "")
+        for seal in unresolved_seals
+    ]
     return {
         "as_of": today,
         "people": {store[key].slug: reader for key, reader in readers.items()},
@@ -771,6 +776,7 @@ def disclose(
         "entities": entities,
         "seals": seals,
         "vocabulary": vocabulary,
+        "unresolved_seals": unresolved_seals,
         "gaps": {name: list(dict.fromkeys(values)) for name, values in gaps.items()},
         "warnings": (parsed or {}).get("warnings", []),
     }
