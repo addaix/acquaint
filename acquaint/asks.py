@@ -1609,10 +1609,46 @@ def same_message(row: Mapping, ref: Any, at: Any, sender: Any) -> bool:
         return False
 
 
+#: The ``source`` of a row opened from a sent record: the record's id, then which promise it is.
+_SENT_ROW = re.compile(
+    rf"^{re.escape(SENT_SOURCE)}(?P<record>.+?)(?P<promise>/promise\d+)?$"
+)
+
+
+def _sent_record(row: Mapping) -> str | None:
+    """The id of the sent record ``row`` was opened from; ``None`` when it was not. A promise
+    recorded by hand may cite the bare record: only a ``/promiseN`` source is a promise's own."""
+    found = _SENT_ROW.match(str(row.get("source") or ""))
+    if found and bool(found["promise"]) == (row.get("kind") == "promise"):
+        return found["record"]
+    return None
+
+
+def _same_ask(row: Mapping, fields: Mapping) -> bool:
+    """Whether ``row`` already holds the ask a proposal's ``fields`` describe.
+
+    The same ``source`` is the same ask, settled or not. An open row of the same message is
+    too (the round may have recorded it itself), except that one message can hold an awaited
+    reply and several promises: a sent record's own rows are told apart by their ``source``,
+    and any other row by whether it is a promise. An offer is not one: what was promised in
+    the same message is still proposed.
+    """
+    held, proposed = _sent_record(row), _sent_record(fields)
+    if row.get("source") == fields["source"] and held == proposed:
+        return True
+    if row.get("state") != "open" or not same_message(
+        row, fields["ref"], fields["at"], fields["sender"]
+    ):
+        return False
+    if held is not None and held == proposed:
+        return False
+    return (row.get("kind") == "promise") == (fields.get("kind") == "promise")
+
+
 def _open_proposals(
     store: Any, proposals: Sequence[tuple[str, dict]], *, skipped: list[str], write: bool
 ) -> list[dict]:
-    """Add each proposal to its person's ledger, unless its ``source`` opened a row there already (a dry run counts the rows it would add)."""
+    """Add each proposal to its person's ledger, unless a row there holds it already (:func:`_same_ask`; a dry run counts the rows it would add)."""
     try:
         own = store.operator_key()
     except AcquaintError:
@@ -1627,14 +1663,14 @@ def _open_proposals(
         entity = Entity(store, entity_key)
 
         def add(rows, fields=fields):
-            if any(
-                r.get("source") == fields["source"]
-                or (
-                    r.get("state") == "open"
-                    and same_message(r, fields["ref"], fields["at"], fields["sender"])
+            held = [row for row in rows if _same_ask(row, fields)]
+            if held:
+                known = any(
+                    row.get(k) == fields[k] for row in held for k in ("source", "ask")
                 )
-                for r in rows
-            ):  # this message has a row already, the round's own included
+                if fields.get("kind") == "promise" and not known:
+                    skipped.append(f"{fields['source']}: a promise, not proposed for {entity.slug}: {held[0].get('id')} is an "
+                                   "open promise of the same message; add it with ask-add if it is another one")  # fmt: skip
                 return rows, None
             made = new_ask(rows, **fields)
             return [*rows, made], made

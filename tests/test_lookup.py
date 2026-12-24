@@ -590,3 +590,36 @@ def test_reach_when_and_address_when_can_differ_and_a_general_rule_is_none(tmp_p
     assert channel["address"] == "github:example/asks"
     assert channel["when"] is None, "the self rule that placed it is general: {} reads as None, never {}"
     assert channel["address_when"] == {"purpose": "ask"}
+
+
+@pytest.mark.parametrize("project", ["heron", "Heron", "project:heron", "projects/heron", " projects/heron "])
+def test_reach_knows_a_project_however_it_is_named(tmp_path, project):
+    """A rule says ``project: heron``; a caller may hold the id, the reference or the store key."""
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.new("project", "Heron", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules({"when": {"project": "heron"}, "do": {"channel": "github"}, "set_by": "self", "source": "operator"}),
+        encoding="utf-8",
+    )
+    (tmp_path / "projects" / "heron" / "rules.yaml").write_text(
+        _rules(_stated_rule({}, "github:example/heron")), encoding="utf-8"
+    )
+    result = tools.reach("ada-lovelace", project=project, data_dir=data)
+    assert result["rules_matched"] == 2, "the person's rule for the project, and the project's own"
+    assert (result["channels"][0]["tier"], result["channels"][0]["address"]) == ("self", "github:example/heron")
+
+
+@pytest.mark.parametrize("asked", ["heron", "projects/heron"])
+@pytest.mark.parametrize(
+    "when, matched",
+    [({"project": "projects/heron"}, 1), ({"project": ["egret", "project:Heron"]}, 1),
+     ({"project": "org:heron"}, 0), ({"project": "egret"}, 0)],
+)  # fmt: skip
+def test_a_rule_may_name_its_project_in_any_form_too(tmp_path, asked, when, matched):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    (tmp_path / "people" / "ada-lovelace" / "rules.yaml").write_text(
+        _rules({"when": when, "do": {"channel": "github"}, "source": "operator"}), encoding="utf-8"
+    )
+    assert tools.reach("ada-lovelace", project=asked, data_dir=data)["rules_matched"] == matched

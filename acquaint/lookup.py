@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any
 
 from acquaint.records import load_yaml
-from acquaint.store import AcquaintError, Entity, Store
+from acquaint.store import AcquaintError, Entity, Store, kind_dir
 
 __all__ = [
     "INACTIVE_RULES",
@@ -370,8 +371,10 @@ def _matches(when: Any, context: dict[str, str]) -> int | None:
             actual = context.get(str(condition))
         if actual is None:
             return None
-        allowed = expected if isinstance(expected, list) else [expected]
-        if str(actual).lower() not in {str(a).lower() for a in allowed}:
+        allowed = {str(a).lower() for a in _as_list(expected)}
+        if condition == "project":  # `project: projects/heron` is the same one
+            allowed |= {_project_id(a) for a in allowed}
+        if str(actual).lower() not in allowed:
             return None
     return len(when)
 
@@ -487,6 +490,20 @@ def _channels_of(do: Any) -> tuple[list[tuple[str, str | None]], list[str]]:
     return entries, notes
 
 
+def _project_id(ref: str) -> str:
+    """The bare id of a project, however the caller named it (rules say ``project: heron``).
+
+    >>> [_project_id(ref) for ref in ("heron", "Heron", "project:heron", "projects/heron", "org:heron")]
+    ['heron', 'heron', 'heron', 'heron', 'org:heron']
+    """
+    ref = ref.strip().lower()
+    kind, separator, slug = ref.partition("/" if "/" in ref else ":")
+    try:
+        return slug if separator and kind_dir(kind) == "projects" else ref
+    except AcquaintError:  # not a kind at all, so not a reference to a project
+        return ref
+
+
 def reach_channels(
     store: Store, key: str, *, defaults_text: str = "", **context: str | None
 ) -> dict[str, Any]:
@@ -514,8 +531,25 @@ def reach_channels(
     of the rule that stated its address (``None``: a rule with no ``when``, or no rule), so
     one call tells "where this person's asks live" (a rule for ``purpose: ask``) from "how
     to write to them" (a rule for any context).
+
+    ``project`` may be a bare id, ``project:heron`` or the store key ``projects/heron``, here
+    and in a rule's ``when: {project: …}``.
     """
+    return _reach(store, key, context, defaults_text=defaults_text)
+
+
+def _reach(
+    store: Store,
+    key: str,
+    context: dict[str, str | None],
+    *,
+    defaults_text: str = "",
+    without: Collection[str] = (),
+) -> dict[str, Any]:
+    """:func:`reach_channels`, as if the records in ``without`` (their references) had no rules."""
     context = {k: str(v) for k, v in context.items() if v}
+    if "project" in context:
+        context["project"] = _project_id(context["project"])
     entity = store[key]
     candidates: list[tuple[str, dict, str]] = [
         (_tier_of(rule, "operator"), rule, f"{key}/rules.yaml") for rule in entity.rules
@@ -530,6 +564,8 @@ def reach_channels(
         try:
             other = store[store.find(ref)]
         except (KeyError, AcquaintError):
+            continue
+        if other.ref in without:
             continue
         candidates += [
             ("affiliation", rule, f"{other.key}/rules.yaml") for rule in other.rules

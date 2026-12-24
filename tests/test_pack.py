@@ -245,3 +245,15 @@ def test_a_reader_returning_junk_degrades_to_not_fetched(store, ada):
 
     pack = compose_pack(store, "people/ada-lovelace", ref=THREAD, conversation_reader=junk, audience_reader=lambda ref: NAMED, today="2026-11-04")
     assert pack["thread"]["messages"] == []  # a string is not a list of messages
+
+
+def test_the_pack_reaches_the_person_by_the_rules_of_the_project(store, put, ada):
+    rule = "rules:\n- when: {}\n  do: {channel: github, address: 'github:example/heron'}\n  source: operator\n"
+    put(store, "projects/heron", meta={"name": "Heron", **CLEAR}, files={"rules.yaml": rule})
+    pack = compose_pack(
+        store, "people/ada-lovelace", ref=THREAD, project="projects/heron", conversation_reader=_reader([]),
+        audience_reader=lambda ref: NAMED, today="2026-11-04",
+    )
+    [channel] = pack["brief"]["reach"]
+    assert (channel["address"], channel["rule_from"]) == ("github:example/heron", "projects/heron/rules.yaml")
+    assert "no channel rules match this context" not in pack["brief"]["gaps"]
