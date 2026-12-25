@@ -295,18 +295,39 @@ def check_text(store: Store, text: str) -> dict[str, Any]:
     Reports the entities mentioned; **conflations** (one entity written as if it were two:
     two different names for it joined by "or", "and", "/", "," …, citation order such as
     "Lovelace, Ada" excepted); **ambiguous** forms shared by several entities; and
-    **unknown** name-like phrases that match nobody.
+    **unknown** name-like phrases that match nobody. Part of a name inside the longer full
+    name of somebody else is theirs: "Ada Page and Tom Page" are two people.
     """
     entities, broken = _readable(store)
-    hits: dict[str, list[tuple[int, str]]] = {}
-    owners: dict[str, set[str]] = {}
+    found: list[tuple[str, int, str]] = []
+    full_names: list[tuple[str, int, int]] = []
     for key, entity in entities.items():
+        whole = {f for f in (entity.slug, entity.name, *entity.aka) if re.search(r"\w[\s-]+\w", f)}  # fmt: skip
         for form in entity.surface_forms:
             if len(form) < 3:
                 continue
-            for found in re.finditer(rf"(?<![\w@]){re.escape(form)}(?!\w)", text, re.I):
-                hits.setdefault(key, []).append((found.start(), found.group(0)))
-                owners.setdefault(normalize(found.group(0)), set()).add(key)
+            for hit in re.finditer(rf"(?<![\w@]){re.escape(form)}(?!\w)", text, re.I):
+                found.append((key, hit.start(), hit.group(0)))
+                if form in whole:
+                    full_names.append((key, *hit.span()))
+
+    def whose_name(start: int, form: str) -> set[str]:
+        """Whose longer full name the hit is part of: the ``Page`` of ``Tom Page`` is Tom's."""
+        end = start + len(form)
+        return {
+            key
+            for key, first, last in full_names
+            if first <= start and end <= last and last - first > len(form)
+        }
+
+    hits: dict[str, list[tuple[int, str]]] = {}
+    owners: dict[str, set[str]] = {}
+    for key, start, form in found:
+        whose = whose_name(start, form)
+        if not whose - {key}:
+            hits.setdefault(key, []).append((start, form))
+        if not whose:
+            owners.setdefault(normalize(form), set()).add(key)
 
     conflations = []
     for key, spans in hits.items():

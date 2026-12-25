@@ -5,7 +5,7 @@ Before agents file todos from a meeting as GitHub issues, three things must hold
 
 1. **the project is unambiguous**: exactly one ``project`` or ``org`` record matches;
 2. **every participant is registered and belongs to it**: each resolves to exactly one
-   person whose ``links.yaml`` links them to that project or org;
+   person whose ``links.yaml`` links them to that project or org today;
 3. **the project declares a private meta repository**: ``meta_repo: owner/name`` in the
    record's frontmatter, or ``github_org: <org>``, which means ``<org>/meta``; and ``gh``
    reports that repository private now.
@@ -26,11 +26,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from datetime import date
 from typing import Any
 
 from acquaint.lookup import find_entity, identity_status
 from acquaint.store import AcquaintError, Store
 from acquaint.sync import Runner, run_command
+from acquaint.trust import link_state
 
 __all__ = ["META_REPO_NAME", "meta_repo_of", "repo_privacy", "todo_preflight"]
 
@@ -62,12 +64,21 @@ def repo_privacy(repo: str, *, run: Runner = run_command) -> tuple[bool | None, 
     return None, f"unexpected answer from gh about {repo}: {answer!r}"
 
 
-def _linked_to(person, target_ref: str) -> bool:
-    return any(
-        str(link.get("to", "")).strip().lower() == target_ref
-        and not str(link.get("until") or "").strip()
+def _link_states(person, target_ref: str, today: str) -> list[str]:
+    """How each of the person's links to the target stands today (:func:`acquaint.trust.link_state`)."""
+    return [
+        link_state(link, today=today)
         for link in person.links
-    )
+        if str(link.get("to", "")).strip().lower() == target_ref
+    ]
+
+
+#: What to do about a link that is there and does not count today.
+_LINK_FIXES = {
+    "ended": "their link to it ended; if they belong to it again, add a new one",
+    "future": "their link to it has not begun; correct its `since` if it has",
+    "unreadable": "their link to it has a date not written YYYY-MM-DD; correct it",
+}
 
 
 def _github_login(person) -> str | None:
@@ -86,6 +97,7 @@ def todo_preflight(
     people: Iterable[str],
     *,
     run: Runner = run_command,
+    today: str | None = None,
 ) -> dict[str, Any]:
     """Check that meeting todos for ``project`` and ``people`` may be filed, and where.
 
@@ -93,6 +105,7 @@ def todo_preflight(
     participant (``ref``, ``github``), ``problems`` (each a ``check``, a ``message`` and a
     ``fix``) and ``warnings``. ``ok`` is false whenever any problem is found.
     """
+    today = today or date.today().isoformat()
     problems: list[dict[str, str]] = []
     warnings: list[str] = []
 
@@ -174,11 +187,16 @@ def todo_preflight(
                 f"{person.ref} has no active github identity: their issue cannot be assigned "
                 f"(add one to {person.key}/identities.yaml)"
             )
-        if target is not None and not _linked_to(person, target):
+        states = _link_states(person, target, today) if target else ["current"]
+        if "current" not in states:
+            fix = f"add to {person.key}/links.yaml: `- {{to: {target}, relation: <their role>, since: <date>, source: <where you learned it>}}`"
+            if states:
+                fix = f"{_LINK_FIXES[states[-1]]} ({person.key}/links.yaml)"
             problem(
                 "membership",
-                f"{person.ref} is not linked to {target}",
-                f"add to {person.key}/links.yaml: `- {{to: {target}, relation: <their role>, since: <date>, source: <where you learned it>}}`",
+                f"{person.ref} is not linked to {target}"
+                + (f" today ({states[-1]} link)" if states else ""),
+                fix,
             )
         rows.append({"ref": person.ref, "name": person.name, "github": login})
 

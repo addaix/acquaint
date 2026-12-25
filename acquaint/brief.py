@@ -660,6 +660,7 @@ def compose_brief(
     affiliations = [
         " · ".join(str(link[k]) for k in ("to", "relation", "role") if link.get(k))
         for link in entity.links
+        if link_state(link, today=today) == "current"
     ]
     observations, from_callers = _recent_observations(
         entity, budgets["brief_observations"]

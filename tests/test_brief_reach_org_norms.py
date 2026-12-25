@@ -145,3 +145,17 @@ def test_reach_bullets_with_a_label_above_the_ceiling_are_withheld(store, put):
     )
     assert "private line" not in brief["text"] and "Email works too" in brief["text"]
     assert {"entity": "person:ada-lovelace", "count": 1} in brief["withheld"]
+
+
+def test_the_brief_lists_only_the_affiliations_of_today(store, put):
+    links = [
+        {"to": "org:acme", "relation": "member"},
+        {"to": "org:birch", "relation": "member", "until": "2020-01-31"},
+        {"to": "org:cedar", "relation": "adviser", "until": "2099-01-31"},
+        {"to": "org:dune", "relation": "member", "since": "2099-01-31"},
+        {"to": "org:elm", "relation": "member", "until": "soon"},
+    ]
+    put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"}, files={"links.yaml": dump_yaml({"links": links})})
+    brief = compose_brief(store, "people/ada-lovelace", today=TODAY)
+    assert brief["affiliations"] == ["org:acme · member", "org:cedar · adviser"]
+    assert "birch" not in brief["text"].split("## Affiliations", 1)[1].split("\n## ", 1)[0]

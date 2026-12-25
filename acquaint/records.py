@@ -26,10 +26,11 @@ True
 from __future__ import annotations
 
 import functools
+import json
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, NamedTuple
 
 import yaml
@@ -40,6 +41,7 @@ __all__ = [
     "from_caller",
     "blank_frontmatter",
     "disclosed_refs",
+    "map_seals",
     "dump_yaml",
     "fact_tags",
     "format_log_entry",
@@ -774,6 +776,43 @@ def fact_tags(text: str) -> dict[str, Any]:
                 f"{written!r} lists ids separated by commas, e.g. [sealed-from: ada-lovelace, person:bram]"
             )
     return {"label": label, "sealed_from": sealed_from, "problems": problems}
+
+
+def map_seals(text: str, change: Callable[[str], str]) -> str:
+    """A Markdown text with ``change`` applied to every id it is sealed from: in its frontmatter's ``sealed_from`` and in its ``[sealed-from: …]`` tags. The rest stays as it was typed, comments included.
+
+    >>> map_seals("---\\nsealed_from: [ada, bram]  # for now\\n---\\n- Late. [sealed-from: ada]\\n", lambda ref: "eve" if ref == "ada" else ref)
+    '---\\nsealed_from: [eve, bram]  # for now\\n---\\n- Late. [sealed-from: eve]\\n'
+    """
+
+    def each(ids: str) -> str:
+        return re.sub(r"[^\s,@](?:[^,]*[^\s,])?", lambda found: change(found[0]), ids)
+
+    def in_tag(found: re.Match) -> str:
+        if found["name"].lower() != "sealed-from":
+            return found[0]
+        start, end = (at - found.start() for at in found.span("value"))
+        return found[0][:start] + each(found["value"]) + found[0][end:]
+
+    text = _TAG_RE.sub(in_tag, normalize_newlines(text))
+    header = _FRONTMATTER_RE.match(text)
+    try:
+        root = yaml.compose(header["yaml"], Loader=_Loader) if header else None
+    except yaml.YAMLError:
+        return text  # what is in it cannot be told
+    written = {}
+    for key, node in _pairs(root) if isinstance(root, yaml.MappingNode) else ():
+        for item in node.value if isinstance(node, yaml.SequenceNode) else [node]:
+            if key == "sealed_from" and isinstance(item, yaml.ScalarNode):
+                written[item.start_mark.index, item.end_mark.index] = item.value
+    at = header.start("yaml") if header else 0
+    for (start, end), ids in sorted(written.items(), reverse=True):
+        if (new := each(ids)) != ids:
+            was = text[at + start : at + end]
+            typed = new if load_yaml(new)[0] == new else json.dumps(new)
+            line_end = "\n" if was.endswith("\n") else ""  # of a block of text
+            text = text[: at + start] + typed + line_end + text[at + end :]
+    return text
 
 
 def disclosed_refs(value: Any) -> list[str]:

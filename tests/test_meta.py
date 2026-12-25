@@ -2,7 +2,10 @@
 
 import subprocess
 
+import pytest
+
 from acquaint import meta
+from acquaint.records import dump_yaml
 from acquaint.store import Store
 
 PROJECT = """---
@@ -71,3 +74,32 @@ def test_a_declared_meta_repo_wins_over_the_org_convention():
     store = _store(**{"ada-lovelace": _person("Ada Lovelace")})
     store.files["orgs/example-org/PROFILE.md"] = PROJECT.replace("github_org", "meta_repo: ada-l/notes\ngithub_org")
     assert meta.todo_preflight(store, "example-org", ["ada-lovelace"], run=_gh())["meta_repo"] == "ada-l/notes"
+
+
+@pytest.mark.parametrize(
+    "dates, holds, said",
+    [
+        ({}, True, ""),
+        ({"until": "2027-06-30"}, True, ""),
+        ({"since": "2026-01-01", "until": "2026-09-12"}, True, ""),
+        ({"until": "2026-09-11"}, False, "ended"),
+        ({"until": "2025-01-31"}, False, "ended"),
+        ({"since": "2027-01-01"}, False, "has not begun"),
+        ({"until": "next summer"}, False, "not written YYYY-MM-DD"),
+    ],
+)
+def test_who_belongs_is_who_has_a_link_that_counts_today(dates, holds, said):
+    person = _person("Ada Lovelace")
+    link = {"to": "org:example-org", "relation": "member", "source": "operator", **dates}
+    person["links.yaml"] = dump_yaml({"links": [link]})
+    found = meta.todo_preflight(_store(**{"ada-lovelace": person}), "example-org", ["ada-lovelace"], run=_gh(), today="2026-09-11")
+    assert found["ok"] is holds, found["problems"]
+    assert all(said in p["fix"] and p["check"] == "membership" for p in found["problems"])
+
+
+def test_a_new_link_counts_beside_one_that_ended():
+    person = _person("Ada Lovelace")
+    links = [{"to": "org:example-org", "until": "2025-01-31"}, {"to": "org:example-org", "since": "2026-01-01"}]
+    for order in (links, links[::-1]):
+        person["links.yaml"] = dump_yaml({"links": order})
+        assert meta.todo_preflight(_store(**{"ada-lovelace": person}), "example-org", ["ada-lovelace"], run=_gh(), today="2026-09-11")["ok"]
