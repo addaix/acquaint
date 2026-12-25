@@ -194,6 +194,10 @@ def _misread(entry: Any) -> list[_Doubt]:
 
 #: One word with a letter in it: a handle as it is compared.
 _ONE_WORD = re.compile(r"@?(?=[\d\W_]*[^\d\W_])[\w.#~+-]+")
+#: Where a handle is a domain name, and its first word is what people write.
+_BY_DOMAIN = "bluesky"
+#: Where a handle of one word may be written another way too.
+_READ_TWO_WAYS = (_BY_DOMAIN, "twitter")
 #: Where ``owner/name`` is a repository, a model, an image or a package.
 _CODE_HOSTS = "github|gitlab|codeberg|bitbucket|huggingface|dockerhub|docker|npm"
 _BELOW = r"(?:[/#?][^\s,;|]*)?"
@@ -206,6 +210,98 @@ _REPOSITORY_AT = (
     rf"(?:git@|www\.|gist\.)?(?:{_CODE_HOSTS})(?:\.[\w-]+)+[/:]{_REPOSITORY}"
     rf"|[\w-]+\.(?:github|gitlab)\.io/[\w.-]+{_BELOW})"  # its documentation
 )
+
+
+#: Two names of one platform: the second is how it is compared.
+_OTHER_NAMES = {"x": "twitter"}
+#: Where a platform's handles have an address whose host does not have its name.
+_HOSTS = {
+    "bluesky": ("bsky.app", "bsky.social"),
+    "facebook": ("fb.com", "fb.me", "m.me"),
+    "github": ("github.io",),
+    "gitlab": ("gitlab.io",),
+    "huggingface": ("hf.co",),
+    "instagram": ("instagr.am", "ig.me"),
+    "signal": ("signal.me",),
+    "telegram": ("t.me", "telegram.me", "telegram.dog"),
+    "twitter": ("x.com", "twitter.com"),
+    "whatsapp": ("wa.me",),
+}
+#: A host that has a page per person, written without its scheme: one word, and yet an address.
+_ONE_S_HOST = re.compile(
+    r"[\w-]+\.(?:github\.io|gitlab\.io|bsky\.social|t\.me)", re.I | re.A
+)
+#: Where a handle can be a telephone number.
+_BY_NUMBER = frozenset(
+    "phone tel mobile cell sms whatsapp signal telegram imessage viber".split()
+)
+#: The fewest digits that are compared as a telephone number.
+_NUMBER_DIGITS = 7
+
+
+def _platform(name: Any) -> str:
+    """A platform as two names of it are compared.
+
+    >>> _platform("X"), _platform(" GitHub ")
+    ('twitter', 'github')
+    """
+    name = str(name or "").strip().lower()
+    return _OTHER_NAMES.get(name, name)
+
+
+def _is_on(platform: str, text: str) -> bool:
+    """Whether a text has an address on a platform.
+
+    >>> [_is_on("telegram", t) for t in ("https://t.me/ada", "ada.t.me", "https://at.me/ada", "t.me.example.org/ada")]
+    [True, True, False, False]
+    """
+    text = text.lower()
+    if re.search(rf"\b{re.escape(platform)}\.\w+/", text):
+        return True
+    hosts = "|".join(map(re.escape, _HOSTS.get(platform, ())))
+    return bool(hosts) and bool(
+        re.search(rf"(?<![\w-])(?:{hosts})(?::\d+)?(?:[/?#]|$|(?=[\s,;|)\]]))", text)
+    )
+
+
+def _names_number(text: str, value: str) -> bool:
+    """Whether a text has the telephone number ``value``, with or without the code of a country on either side. Without one, the number may be of any country.
+
+    >>> [_names_number(t, "+33612345678") for t in ("06 12 34 56 78", "+33 612345678", "+44 612345678", "0712345678")]
+    [True, True, False, False]
+    >>> [_names_number(t, "0612345678") for t in ("+33 (0)6 12-34-56-78", "0033612345678", "+3361234567")]
+    [True, True, False]
+    """
+    plain = re.sub(r"\(0\)|[^\d+]", "", value)
+    is_abroad = plain.startswith(("+", "00"))
+    digits = plain.lstrip("+0")
+    if len(digits) < _NUMBER_DIGITS or not digits.isdecimal():
+        return False
+    text = _DATE.sub(" ", text.lower()).replace("(0)", "")
+
+    def said(number: str, before: str = "") -> Iterator[re.Match]:
+        spaced = r"[\W_]{0,3}".join(number)
+        return re.finditer(rf"(?<!\d){before}{spaced}(?!\d)", text)
+
+    if any(said(digits, "0*")):
+        return True
+    # what is dialled at home: without the code of the country, and after a 0 (or 8, or 06)
+    codes = (1,) if digits[0] in "17" else (2, 3)
+    at_home = (
+        [digits[n:] for n in codes] if not plain.startswith("0") or is_abroad else []
+    )
+    for number in at_home:
+        for found in said(number, r"(?:0|8|06)?[\W_]{0,3}"):
+            has_code = re.search(r"(?:\+|\b00)\d{1,3}[\W_]{0,3}$", text[max(0, found.start() - 9) : found.start()])  # fmt: skip
+            if len(number) >= _NUMBER_DIGITS and not has_code:
+                return True
+    if is_abroad:
+        return False
+    trunk = re.fullmatch(r"(?:8|06)(\d{9,10})", plain)
+    homes = {digits, trunk[1] if trunk else digits}
+    return any(
+        any(said(number, r"(?:\+|00)?[1-9]\d{0,2}[\W_]{0,3}0?")) for number in homes
+    )
 
 
 def _spellings(entry: Any) -> Iterator[_Doubt]:
@@ -230,13 +326,27 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     on_code_host = re.fullmatch(_CODE_HOSTS, platform, re.I)
     # one mailbox has two addresses at googlemail.com
     one_email = _EMAIL.fullmatch(value) and "@googlemail." not in value.lower()
+    one_word = _ONE_WORD.fullmatch(value) and not (
+        _ONE_S_HOST.fullmatch(value) or _platform(platform) in _READ_TWO_WAYS
+    )
     if not (
-        _ONE_WORD.fullmatch(value)
+        one_word
         or one_email
         or re.fullmatch(_REPOSITORY_AT, value, re.I)
         or (on_code_host and re.fullmatch(_REPOSITORY, value, re.I))
     ):
         yield _Doubt(message, within=(value,), platform=platform.lower() or None)
+
+
+def _same_first_label(one: str, other: str) -> bool:
+    """Whether a bare word is the first one of a domain name.
+
+    >>> _same_first_label("ada", "ada.example.org"), _same_first_label("ada.example.org", "ada.example.net")
+    (True, False)
+    """
+    one, other = (str(value).lstrip("@").lower() for value in (one, other))
+    is_bare = "." not in one or "." not in other
+    return is_bare and one != other and one.split(".")[0] == other.split(".")[0]
 
 
 def _misspelt(mapping: dict, names: tuple[str, ...]) -> list[_Doubt]:
@@ -267,12 +377,23 @@ def _counts(
             return False
         if doubt.platform is not None:  # an entry, which is read when it says it plainly
             asked = str(platform or "").strip().lower()
-            if doubt.platform != asked:  # only an address on the other platform names it
-                on_it = rf"\b{re.escape(asked)}\.\w+/"
+            if {doubt.platform, asked} <= _BY_NUMBER and any(
+                _names_number(text, str(value)) for text in doubt.within
+            ):
+                return _handle(asked, value) not in (
+                    _handle(doubt.platform, text) for text in doubt.within
+                )
+            if doubt.platform != asked:
+                same = _platform(doubt.platform) == _platform(asked)
                 return bool(asked) and any(
-                    re.search(on_it, text.lower()) and _names_handle(text, asked, value)
+                    (same or _is_on(_platform(asked), text))
+                    and _names_handle(text, asked, value)
                     for text in doubt.within
                 )
+            if _platform(asked) == _BY_DOMAIN and all(
+                map(_ONE_WORD.fullmatch, (*doubt.within, str(value)))
+            ):
+                return any(_same_first_label(text, str(value)) for text in doubt.within)
             if _handle(asked, value) in (_handle(asked, text) for text in doubt.within):
                 return False
             if "/" in str(value):  # an address is not the ones below it
@@ -414,7 +535,10 @@ def _names_handle(text: str, platform: Any, value: Any) -> bool:
     if digits.isdecimal():  # however it is spaced, but for dates
         text = _DATE.sub(" ", text).replace("(0)", "")
         spaced = r"[\W_]{0,3}".join(digits.lstrip("0") or "0")
-        return bool(re.search(rf"(?<!\d)0*{spaced}(?!\d)", text))
+        if re.search(rf"(?<!\d)0*{spaced}(?!\d)", text):
+            return True
+        by_number = _platform(platform) in _BY_NUMBER
+        return by_number and _names_number(text, str(value))
     if not wanted:
         return False
     unmarked = re.sub(r"(?<!\w)_+|_+(?!\w)", " ", text)  # _emphasis_

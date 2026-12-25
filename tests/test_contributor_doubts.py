@@ -530,6 +530,96 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
 
 
 @pytest.mark.parametrize(
+    "recorded, asked, doubt",
+    [
+        # an address on a host that does not have the platform's name
+        ("web:https://t.me/ada", "telegram:ada", True),
+        ("web:t.me/ada?start=1", "telegram:ada", True),
+        ("web:ada.t.me", "telegram:ada", True),
+        ("web:https://x.com/Ada", "twitter:ada", True),
+        ("web:https://x.com/ada", "x:ada", True),
+        ("web:https://twitter.com/ada", "x:ada", True),
+        ("web:https://octo-ada.github.io", "github:octo-ada", True),
+        ("web:https://octo-ada.github.io/", "github:octo-ada", True),
+        ("web:octo-ada.github.io", "github:octo-ada", True),
+        ("web:https://wa.me/33612345678", "whatsapp:+33612345678", True),
+        ("web:https://bsky.app/profile/ada.example.org", "bluesky:ada.example.org", True),
+        ("web:https://t.me/bram", "telegram:ada", False),
+        ("web:https://at.me/ada", "telegram:ada", False),
+        ("web:https://t.me.example.org/ada", "telegram:ada", False),
+        ("web:https://xx.com/ada", "twitter:ada", False),
+        ("web:https://t.me/ada", "github:ada", False),
+        ("web:https://octo-ada.github.io/loom", "github:octo-ada", False),
+        # one platform with two names
+        ("x:ada", "twitter:ada", True),
+        ("twitter:Ada", "x:ada", True),
+        ("x:bram", "twitter:ada", False),
+        # a domain name as the handle
+        ("bluesky:ada.example.org", "bluesky:ada", True),
+        ("bluesky:ada", "bluesky:ada.example.org", True),
+        ("bluesky:ada.example.net", "bluesky:ada.example.org", False),
+        ("bluesky:bram.example.org", "bluesky:ada", False),
+        ("bluesky:bram.ada.example.org", "bluesky:ada", False),
+        # a number with and without the code of its country
+        ("phone:0612345678", "phone:+33612345678", True),
+        ("phone:06 12 34 56 78", "phone:0033612345678", True),
+        ("phone:+33612345678", "phone:0612345678", True),
+        ("phone:+33 (0)6 12 34 56 78", "phone:0612345678", True),
+        ("phone:(212) 555-0123", "phone:+12125550123", True),
+        ("phone:89125550123", "phone:+79125550123", True),
+        ("phone:+79125550123", "phone:89125550123", True),
+        ("phone:06 30 555 0123", "phone:+36305550123", True),
+        ("phone:+44612345678", "phone:+33612345678", False),
+        ("phone:+44 612 345 678", "phone:+33612345678", False),
+        ("phone:0712345678", "phone:+33612345678", False),
+        ("phone:+33712345678", "phone:0612345678", False),
+        ("phone:345678", "phone:+33612345678", False),
+        # one number on two platforms
+        ("phone:+33 6 12 34 56 78", "whatsapp:+33612345678", True),
+        ("whatsapp:33612345678", "phone:+33612345678", True),
+        ("signal:0612345678", "whatsapp:+33612345678", True),
+        ("phone:+33612345679", "whatsapp:+33612345678", False),
+        ("github:33612345678", "phone:+33612345678", False),
+        ("telegram:12345", "phone:12345", False),
+        # several words may be a name or two handles: when it is not sure, it is a doubt
+        ("slack:Ada Byron", "slack:ada", True),
+        ("github:Will Example", "github:will", True),
+        ("slack:Ada Byron", "github:ada", False),
+    ],
+)
+def test_a_handle_that_somebody_else_may_have_in_another_form_is_in_doubt(data, recorded, asked, doubt):
+    record(data, "ada-lovelace", asked)
+    record(data, "bram-example", recorded)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    read = tools.trust(asked, data_dir=data)
+    assert read["level"] == ("unknown" if doubt else "trusted"), read["reason"]
+
+
+@pytest.mark.parametrize("asked", ["telegram:ada", "twitter:ada", "bluesky:ada", "whatsapp:+33612345678"])
+def test_a_person_s_own_other_forms_are_no_doubt(data, asked):
+    for own in ("web:https://t.me/ada", "x:ada", "bluesky:ada.example.org", "phone:0612345678", asked):
+        record(data, "ada-lovelace", own)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, asked) == "trusted"
+
+
+@pytest.mark.parametrize("note, doubt", [("06 12 34 56 78", True), ("+33612345678", True), ("06 12 34 56 79", False), ("2026-12-24", False)])
+def test_a_number_in_a_note_counts_without_its_country_too(data, note, doubt):
+    record(data, "ada-lovelace", "phone:+33612345678")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    files(data)[BRAM] = ENTRY.replace("- ", "identities:\n- ", 1) + f"older: '{note}'\n"
+    assert level(data, "phone:+33612345678") == ("unknown" if doubt else "trusted")
+
+
+def test_a_long_text_takes_no_time_when_a_number_is_asked(data):
+    files(data)[BRAM] = ONE_ENTRY + f"a: '{'0 6 1 2 ' * 20_000}'\nb: '{'+33 ' * 30_000}'\nc: '{'0' * 100_000}'\n"
+    began = time.process_time()
+    for value in ("+33612345678", "0612345678", "89125550123"):
+        unread_identities(Store(data)["people/bram-example"], value=value, platform="phone")
+    assert time.process_time() - began < 5
+
+
+@pytest.mark.parametrize(
     "recorded",
     ["github:octo-ada/loom", f"web:https://{HUB}/octo-ada/loom", f"url:https://{HUB}/octo-ada/loom/issues?q=open",
      f"github:https://www.{HUB}/octo-ada/loom.git", f"repo:git@{HUB}:octo-ada/loom.git", f"web:git+https://{HUB}/octo-ada/loom",
