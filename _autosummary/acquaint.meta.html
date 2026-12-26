@@ -75,6 +75,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.factread.html">acquaint.factread</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.locks.html">acquaint.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">acquaint.meta</a></li>
@@ -156,7 +157,7 @@ data-aria-dark="Switch to auto color mode">
 <ol class="arabic simple">
 <li><p><strong>the project is unambiguous</strong>: exactly one <code class="docutils literal notranslate"><span class="pre">project</span></code> or <code class="docutils literal notranslate"><span class="pre">org</span></code> record matches;</p></li>
 <li><p><strong>every participant is registered and belongs to it</strong>: each resolves to exactly one
-person whose <code class="docutils literal notranslate"><span class="pre">links.yaml</span></code> links them to that project or org;</p></li>
+person whose <code class="docutils literal notranslate"><span class="pre">links.yaml</span></code> links them to that project or org today;</p></li>
 <li><p><strong>the project declares a private meta repository</strong>: <code class="docutils literal notranslate"><span class="pre">meta_repo:</span> <span class="pre">owner/name</span></code> in the
 record’s frontmatter, or <code class="docutils literal notranslate"><span class="pre">github_org:</span> <span class="pre">&lt;org&gt;</span></code>, which means <code class="docutils literal notranslate"><span class="pre">&lt;org&gt;/meta</span></code>; and <code class="docutils literal notranslate"><span class="pre">gh</span></code>
 reports that repository private now.</p></li>
@@ -192,7 +193,7 @@ user how to proceed instead of guessing. Each participant’s GitHub login (an a
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.meta.repo_privacy" title="acquaint.meta.repo_privacy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repo_privacy</span></code></a>(repo, *[, run])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(True,</span> <span class="pre">…)</span></code> if <code class="docutils literal notranslate"><span class="pre">gh</span></code> reports the repository private now, <code class="docutils literal notranslate"><span class="pre">(False,</span> <span class="pre">…)</span></code> if not, <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">why)</span></code> if it could not tell.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.meta.todo_preflight" title="acquaint.meta.todo_preflight"><code class="xref py py-obj docutils literal notranslate"><span class="pre">todo_preflight</span></code></a>(store, project, people, *[, run])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.meta.todo_preflight" title="acquaint.meta.todo_preflight"><code class="xref py py-obj docutils literal notranslate"><span class="pre">todo_preflight</span></code></a>(store, project, people, *[, ...])</p></td>
 <td><p>Check that meeting todos for <code class="docutils literal notranslate"><span class="pre">project</span></code> and <code class="docutils literal notranslate"><span class="pre">people</span></code> may be filed, and where.</p></td>
 </tr>
 </tbody>
@@ -228,7 +229,7 @@ user how to proceed instead of guessing. Each participant’s GitHub login (an a
 
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.meta.todo_preflight">
-<span class="sig-prename descclassname"><span class="pre">acquaint.meta.</span></span><span class="sig-name descname"><span class="pre">todo_preflight</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">people</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run_command&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/meta.html#todo_preflight"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.meta.todo_preflight" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">acquaint.meta.</span></span><span class="sig-name descname"><span class="pre">todo_preflight</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">people</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run_command&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">today</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/meta.html#todo_preflight"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.meta.todo_preflight" title="Link to this definition">#</a></dt>
 <dd><p>Check that meeting todos for <code class="docutils literal notranslate"><span class="pre">project</span></code> and <code class="docutils literal notranslate"><span class="pre">people</span></code> may be filed, and where.</p>
 <p>Returns <code class="docutils literal notranslate"><span class="pre">ok</span></code>, the resolved <code class="docutils literal notranslate"><span class="pre">project</span></code> reference, the <code class="docutils literal notranslate"><span class="pre">meta_repo</span></code>, one row per
 participant (<code class="docutils literal notranslate"><span class="pre">ref</span></code>, <code class="docutils literal notranslate"><span class="pre">github</span></code>), <code class="docutils literal notranslate"><span class="pre">problems</span></code> (each a <code class="docutils literal notranslate"><span class="pre">check</span></code>, a <code class="docutils literal notranslate"><span class="pre">message</span></code> and a
@@ -282,7 +283,7 @@ participant (<code class="docutils literal notranslate"><span class="pre">ref</s
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97e62c01"></script>
+      <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

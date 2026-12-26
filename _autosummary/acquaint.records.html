@@ -75,6 +75,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.factread.html">acquaint.factread</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.locks.html">acquaint.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.meta.html">acquaint.meta</a></li>
@@ -135,6 +136,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#acquaint.records.load_yaml"><code class="docutils literal notranslate"><span class="pre">load_yaml()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.records.load_yaml_audited"><code class="docutils literal notranslate"><span class="pre">load_yaml_audited()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.records.log_place"><code class="docutils literal notranslate"><span class="pre">log_place()</span></code></a></li>
+<li><a class="reference internal" href="#acquaint.records.map_seals"><code class="docutils literal notranslate"><span class="pre">map_seals()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.records.next_log_id"><code class="docutils literal notranslate"><span class="pre">next_log_id()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.records.normalize_newlines"><code class="docutils literal notranslate"><span class="pre">normalize_newlines()</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.records.normalize_title"><code class="docutils literal notranslate"><span class="pre">normalize_title()</span></code></a></li>
@@ -240,88 +242,91 @@ as one line under a heading is what the lint checks.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.disclosed_refs" title="acquaint.records.disclosed_refs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">disclosed_refs</span></code></a>(value)</p></td>
 <td><p>The record references a log entry's <code class="docutils literal notranslate"><span class="pre">disclosed:</span></code> field lists, lowercased: <code class="docutils literal notranslate"><span class="pre">project:heron,</span> <span class="pre">org:example</span></code> or <code class="docutils literal notranslate"><span class="pre">[project:heron]</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.dump_yaml" title="acquaint.records.dump_yaml"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dump_yaml</span></code></a>(data)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.map_seals" title="acquaint.records.map_seals"><code class="xref py py-obj docutils literal notranslate"><span class="pre">map_seals</span></code></a>(text, change)</p></td>
+<td><p>A Markdown text with <code class="docutils literal notranslate"><span class="pre">change</span></code> applied to every id it is sealed from: in its frontmatter's <code class="docutils literal notranslate"><span class="pre">sealed_from</span></code> and in its <code class="docutils literal notranslate"><span class="pre">[sealed-from:</span> <span class="pre">…]</span></code> tags.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.dump_yaml" title="acquaint.records.dump_yaml"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dump_yaml</span></code></a>(data)</p></td>
 <td><p>Write YAML the way a person would: keys in order, short lists inline, unicode kept.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.fact_tags" title="acquaint.records.fact_tags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fact_tags</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.fact_tags" title="acquaint.records.fact_tags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fact_tags</span></code></a>(text)</p></td>
 <td><p>The label and seals one fact carries, and what is wrong with how they are written.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.format_log_entry" title="acquaint.records.format_log_entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_log_entry</span></code></a>(entry_id, date, kind, text, *)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.format_log_entry" title="acquaint.records.format_log_entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_log_entry</span></code></a>(entry_id, date, kind, text, *)</p></td>
 <td><p>One log entry: a <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">id</span> <span class="pre">·</span> <span class="pre">date</span> <span class="pre">·</span> <span class="pre">kind</span></code> heading, the observation on one line, then <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">key:</span> <span class="pre">value</span></code> fields.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.item_blocks" title="acquaint.records.item_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_blocks</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.item_blocks" title="acquaint.records.item_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_blocks</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(section,</span> <span class="pre">first_line,</span> <span class="pre">last_line,</span> <span class="pre">item)</span></code> for every item of a Markdown document.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.headings" title="acquaint.records.headings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">headings</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.headings" title="acquaint.records.headings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">headings</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(line,</span> <span class="pre">level,</span> <span class="pre">normalized</span> <span class="pre">title)</span></code> for every real heading: not in a code fence or an HTML comment.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.section_spans" title="acquaint.records.section_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">section_spans</span></code></a>(body)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.section_spans" title="acquaint.records.section_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">section_spans</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">{title:</span> <span class="pre">(heading</span> <span class="pre">line,</span> <span class="pre">first</span> <span class="pre">line</span> <span class="pre">after</span> <span class="pre">the</span> <span class="pre">section)}</span></code> for each <code class="docutils literal notranslate"><span class="pre">##</span></code> section, read as <a class="reference internal" href="#acquaint.records.sections" title="acquaint.records.sections"><code class="xref py py-func docutils literal notranslate"><span class="pre">sections()</span></code></a> reads it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.visible_lines" title="acquaint.records.visible_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visible_lines</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.visible_lines" title="acquaint.records.visible_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">visible_lines</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(number,</span> <span class="pre">line,</span> <span class="pre">in_code)</span></code> for every line of <code class="docutils literal notranslate"><span class="pre">text</span></code>, HTML comments blanked and fences marked: the reading every lint rule uses.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.items" title="acquaint.records.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.items" title="acquaint.records.items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">items</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(line,</span> <span class="pre">item)</span></code> for every item: each bullet with its wrapped lines, or a paragraph.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.join_frontmatter" title="acquaint.records.join_frontmatter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">join_frontmatter</span></code></a>(meta, body)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.join_frontmatter" title="acquaint.records.join_frontmatter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">join_frontmatter</span></code></a>(meta, body)</p></td>
 <td><p>The inverse of <a class="reference internal" href="#acquaint.records.split_frontmatter" title="acquaint.records.split_frontmatter"><code class="xref py py-func docutils literal notranslate"><span class="pre">split_frontmatter()</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.rows_read_wrong" title="acquaint.records.rows_read_wrong"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows_read_wrong</span></code></a>(text, rows, keys)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.rows_read_wrong" title="acquaint.records.rows_read_wrong"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows_read_wrong</span></code></a>(text, rows, keys)</p></td>
 <td><p>Where a YAML file of <code class="docutils literal notranslate"><span class="pre">rows</span></code> is read otherwise than it is written, without an error.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.keys_beside" title="acquaint.records.keys_beside"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keys_beside</span></code></a>(text, rows)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.keys_beside" title="acquaint.records.keys_beside"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keys_beside</span></code></a>(text, rows)</p></td>
 <td><p>What a YAML file of <code class="docutils literal notranslate"><span class="pre">rows</span></code> holds under other keys.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.load_yaml" title="acquaint.records.load_yaml"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_yaml</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.load_yaml" title="acquaint.records.load_yaml"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_yaml</span></code></a>(text)</p></td>
 <td><p>Parse YAML into JSON-ready data, returning <code class="docutils literal notranslate"><span class="pre">(data,</span> <span class="pre">errors)</span></code> instead of raising: these files are hand-edited.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.load_yaml_audited" title="acquaint.records.load_yaml_audited"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_yaml_audited</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.load_yaml_audited" title="acquaint.records.load_yaml_audited"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_yaml_audited</span></code></a>(text)</p></td>
 <td><p><a class="reference internal" href="#acquaint.records.load_yaml" title="acquaint.records.load_yaml"><code class="xref py py-func docutils literal notranslate"><span class="pre">load_yaml()</span></code></a>, plus <code class="docutils literal notranslate"><span class="pre">(kind,</span> <span class="pre">key)</span></code> for each key that is not text (<code class="docutils literal notranslate"><span class="pre">non-text</span></code>) or is repeated in one mapping (<code class="docutils literal notranslate"><span class="pre">duplicate</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.log_place" title="acquaint.records.log_place"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_place</span></code></a>(name, entry_id)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.log_place" title="acquaint.records.log_place"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_place</span></code></a>(name, entry_id)</p></td>
 <td><p>Where an entry stands in time: its log file, then its number.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.next_log_id" title="acquaint.records.next_log_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">next_log_id</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.next_log_id" title="acquaint.records.next_log_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">next_log_id</span></code></a>(text)</p></td>
 <td><p>The next free entry id in a log, counting every <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">eNN</span></code> heading however it is written.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.reviewed_through" title="acquaint.records.reviewed_through"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reviewed_through</span></code></a>(meta)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.reviewed_through" title="acquaint.records.reviewed_through"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reviewed_through</span></code></a>(meta)</p></td>
 <td><p>The last log entry the operator went through (<code class="docutils literal notranslate"><span class="pre">consolidated_through:</span> <span class="pre">log/2026-09.md#e07</span></code> in the entry file), to compare with <a class="reference internal" href="#acquaint.records.log_place" title="acquaint.records.log_place"><code class="xref py py-func docutils literal notranslate"><span class="pre">log_place()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.normalize_newlines" title="acquaint.records.normalize_newlines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_newlines</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.normalize_newlines" title="acquaint.records.normalize_newlines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_newlines</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">\r\n</span></code> and lone <code class="docutils literal notranslate"><span class="pre">\r</span></code> as <code class="docutils literal notranslate"><span class="pre">\n</span></code>, without a leading byte-order mark.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.normalize_title" title="acquaint.records.normalize_title"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_title</span></code></a>(title)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.normalize_title" title="acquaint.records.normalize_title"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalize_title</span></code></a>(title)</p></td>
 <td><p>A heading as written, minus decoration: closing <a href="#id1"><span class="problematic" id="id2">``</span></a>#``s, a trailing colon, typographic apostrophes, extra space.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.parse_log" title="acquaint.records.parse_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_log</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.parse_log" title="acquaint.records.parse_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_log</span></code></a>(text)</p></td>
 <td><p>Entries of an append-only <code class="docutils literal notranslate"><span class="pre">log/YYYY-MM.md</span></code> file, oldest first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.read_in_full" title="acquaint.records.read_in_full"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_in_full</span></code></a>(name, text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.read_in_full" title="acquaint.records.read_in_full"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_in_full</span></code></a>(name, text)</p></td>
 <td><p>A YAML file, or a Markdown file with its frontmatter if it has one, as <code class="docutils literal notranslate"><span class="pre">(data,</span> <span class="pre">body,</span> <span class="pre">problems)</span></code>: any problem means that something written there is not in <code class="docutils literal notranslate"><span class="pre">data</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.sectioned_items" title="acquaint.records.sectioned_items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sectioned_items</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.sectioned_items" title="acquaint.records.sectioned_items"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sectioned_items</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(section,</span> <span class="pre">line,</span> <span class="pre">item)</span></code> for every item: see <a class="reference internal" href="#acquaint.records.item_blocks" title="acquaint.records.item_blocks"><code class="xref py py-func docutils literal notranslate"><span class="pre">item_blocks()</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.sections" title="acquaint.records.sections"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sections</span></code></a>(body)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.sections" title="acquaint.records.sections"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sections</span></code></a>(body)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Title</span></code> blocks of a Markdown body, in order, as <code class="docutils literal notranslate"><span class="pre">{normalized</span> <span class="pre">title:</span> <span class="pre">text}</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.slugify" title="acquaint.records.slugify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slugify</span></code></a>(name, *[, qualifier])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.slugify" title="acquaint.records.slugify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slugify</span></code></a>(name, *[, qualifier])</p></td>
 <td><p>A readable, ASCII-folded, lowercase id: <code class="docutils literal notranslate"><span class="pre">given-family</span></code>, plus <code class="docutils literal notranslate"><span class="pre">--qualifier</span></code> on a collision.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.source_kind" title="acquaint.records.source_kind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_kind</span></code></a>(ref)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.source_kind" title="acquaint.records.source_kind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_kind</span></code></a>(ref)</p></td>
 <td><p>Classify one source reference.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.source_problem" title="acquaint.records.source_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_problem</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.source_problem" title="acquaint.records.source_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_problem</span></code></a>(text)</p></td>
 <td><p>Why a preference-bearing item is not sourced, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.source_refs" title="acquaint.records.source_refs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_refs</span></code></a>(line)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.source_refs" title="acquaint.records.source_refs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">source_refs</span></code></a>(line)</p></td>
 <td><p>Every <code class="docutils literal notranslate"><span class="pre">[source:</span> <span class="pre">…]</span></code> reference in a piece of text, stripped.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.split_frontmatter" title="acquaint.records.split_frontmatter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_frontmatter</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.split_frontmatter" title="acquaint.records.split_frontmatter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_frontmatter</span></code></a>(text)</p></td>
 <td><p>Split <code class="docutils literal notranslate"><span class="pre">---</span></code> YAML frontmatter from a Markdown body: <code class="docutils literal notranslate"><span class="pre">(meta,</span> <span class="pre">body,</span> <span class="pre">errors)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.records.tags" title="acquaint.records.tags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tags</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.records.tags" title="acquaint.records.tags"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tags</span></code></a>(text)</p></td>
 <td><p>Every <code class="docutils literal notranslate"><span class="pre">[source:</span> <span class="pre">…]</span></code>, <code class="docutils literal notranslate"><span class="pre">[label:</span> <span class="pre">…]</span></code> and <code class="docutils literal notranslate"><span class="pre">[sealed-from:</span> <span class="pre">…]</span></code> tag in a piece of text: <code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">value)</span></code>, in order.</p></td>
 </tr>
 </tbody>
@@ -633,6 +638,21 @@ before the first one or after a <code class="docutils literal notranslate"><span
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="acquaint.records.map_seals">
+<span class="sig-prename descclassname"><span class="pre">acquaint.records.</span></span><span class="sig-name descname"><span class="pre">map_seals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/records.html#map_seals"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.records.map_seals" title="Link to this definition">#</a></dt>
+<dd><p>A Markdown text with <code class="docutils literal notranslate"><span class="pre">change</span></code> applied to every id it is sealed from: in its frontmatter’s <code class="docutils literal notranslate"><span class="pre">sealed_from</span></code> and in its <code class="docutils literal notranslate"><span class="pre">[sealed-from:</span> <span class="pre">…]</span></code> tags. The rest stays as it was typed, comments included. A frontmatter that would then say anything else than the same with those ids changed (an id that is an anchor, or comes from a merge) is left as it was.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">map_seals</span><span class="p">(</span><span class="s2">"---</span><span class="se">\n</span><span class="s2">sealed_from: [ada, bram]  # for now</span><span class="se">\n</span><span class="s2">---</span><span class="se">\n</span><span class="s2">- Late. [sealed-from: ada]</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">ref</span><span class="p">:</span> <span class="s2">"eve"</span> <span class="k">if</span> <span class="n">ref</span> <span class="o">==</span> <span class="s2">"ada"</span> <span class="k">else</span> <span class="n">ref</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'---\nsealed_from: [eve, bram]  # for now\n---\n- Late. [sealed-from: eve]\n'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -966,7 +986,7 @@ so one bad hand edit cannot take down lookups of every other record.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97e62c01"></script>
+      <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

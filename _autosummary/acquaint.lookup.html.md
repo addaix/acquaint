@@ -53,7 +53,8 @@ Scan prose for people errors before it is published.
 Reports the entities mentioned; **conflations** (one entity written as if it were two:
 two different names for it joined by “or”, “and”, “/”, “,” …, citation order such as
 “Lovelace, Ada” excepted); **ambiguous** forms shared by several entities; and
-**unknown** name-like phrases that match nobody.
+**unknown** name-like phrases that match nobody. Part of a name inside the longer full
+name of somebody else is theirs: “Ada Page and Tom Page” are two people.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

@@ -14,7 +14,6 @@ acquaint.asks
       DATE_BASES
       MAX_WORDS
       DFLT_STALE_DAYS
-      DFLT_LOCK_TIMEOUT
       INBOUND_SOURCE
       MIN_PRECISION
       MIN_CASES

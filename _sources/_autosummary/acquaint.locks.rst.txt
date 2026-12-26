@@ -1,0 +1,25 @@
+acquaint.locks
+==============
+
+.. automodule:: acquaint.locks
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_LOCK_TIMEOUT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ledger_lock
+      write_whole
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      LockTimeout
+   

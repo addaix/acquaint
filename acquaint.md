@@ -1,4 +1,4 @@
-> built 2026-12-24 08:25 UTC from 7ef2842 (main) · acquaint 0.0.87. Details: build_info.json
+> built 2026-12-26 01:24 UTC from dbf01ae (main) · acquaint 0.0.88. Details: build_info.json
 
 # index.html.md
 
@@ -105,7 +105,7 @@ A source is a permalink, a log or research anchor, the person’s own words, `op
 
 ## Agent skills
 
-Eight skills ship inside the package (`acquaint/data/skills/`) and install with `gh skill`:
+These skills ship inside the package (`acquaint/data/skills/`) and install with `gh skill`:
 
 | Skill                    | For                                                                                                                                                                                                                                                         |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -134,7 +134,7 @@ pip install "acquaint[mcp]"
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
-The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records]()).
+The server exposes the tools that read locally, append or create: `who`, `resolve`, `trust`, `check`, `fact`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`, `review`, `digest`, `digest_new`, `refresh_due`, `asks`, `ask_add`, `asset_ls`, `asks_from_sent`, `asks_from_inbound`, `said`, `said_add`. Those that rewrite, delete, sync or reach outside the data root (`rename`, `forget`, `ask-settle`, `digest-append`, `pack`, `trust-set`…) stay at the terminal. `data_dir` is not exposed: the data root is the server’s (set `ACQUAINT_DATA_DIR` in the client configuration), never the model’s. Neither is `remember`’s `reactivate`: making an inactive identity active again is the operator’s call. Nor is `disclosure`’s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records]()).
 
 ## Callers that may see only some records
 
@@ -696,6 +696,7 @@ candidates and `ok: false`.
 | [`edit`](_autosummary/acquaint.edit.html.md#module-acquaint.edit)                 | Changing the store: create an entity, append an observation, rename with relinking, forget with a tombstone.                                                                     |
 | [`factread`](_autosummary/acquaint.factread.html.md#module-acquaint.factread)         | Reading one fact for an audience: the label is enforced by code here, not by asking the model to be discreet (#40).                                                              |
 | [`facts`](_autosummary/acquaint.facts.html.md#module-acquaint.facts)               | Facts: the small exact things agents keep asking for, as a typed file on the record they belong to.                                                                              |
+| [`locks`](_autosummary/acquaint.locks.html.md#module-acquaint.locks)               | One writer at a time, and never half a file: the lock and the write that the files of a record share.                                                                            |
 | [`lookup`](_autosummary/acquaint.lookup.html.md#module-acquaint.lookup)             | Finding the right record: exact references, handle resolution, the conflation check, and channel choice.                                                                         |
 | [`mcp`](_autosummary/acquaint.mcp.html.md#module-acquaint.mcp)                   | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                                                                  |
 | [`meta`](_autosummary/acquaint.meta.html.md#module-acquaint.meta)                 | Where a project's meeting todos may be filed: its declared private meta repository, and the people who belong to it.                                                             |
@@ -783,17 +784,16 @@ dropped from the file.
 
 ### Module Attributes
 
-| [`OPERATOR`](_autosummary/acquaint.asks.html.md#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
-|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`ASK_PHASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.ASK_PHASES)        | The steps of a conversation for action, the open ones first.                                                               |
-| [`PHASE_STATE`](_autosummary/acquaint.asks.html.md#acquaint.asks.PHASE_STATE)       | The state each phase reads as, for a reader that knows only `state`.                                                       |
-| [`DATE_BASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.DATE_BASES)        | said in a message, or inferred by whoever wrote the row.                                                                   |
-| [`MAX_WORDS`](_autosummary/acquaint.asks.html.md#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                    |
-| [`DFLT_STALE_DAYS`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](_autosummary/acquaint.asks.html.md#acquaint.asks.ask_problems)). |
-| [`DFLT_LOCK_TIMEOUT`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock (a write takes milliseconds).                                                  |
-| [`INBOUND_SOURCE`](_autosummary/acquaint.asks.html.md#acquaint.asks.INBOUND_SOURCE)    | What a row opened from a message someone sent the operator names as its `source`.                                          |
-| [`MIN_PRECISION`](_autosummary/acquaint.asks.html.md#acquaint.asks.MIN_PRECISION)     | The precision a detector must reach on the cases before it writes a row.                                                   |
-| [`MIN_CASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.MIN_CASES)         | The fewest labelled cases a precision is believed on.                                                                      |
+| [`OPERATOR`](_autosummary/acquaint.asks.html.md#acquaint.asks.OPERATOR)        | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`ASK_PHASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.ASK_PHASES)      | The steps of a conversation for action, the open ones first.                                                               |
+| [`PHASE_STATE`](_autosummary/acquaint.asks.html.md#acquaint.asks.PHASE_STATE)     | The state each phase reads as, for a reader that knows only `state`.                                                       |
+| [`DATE_BASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.DATE_BASES)      | said in a message, or inferred by whoever wrote the row.                                                                   |
+| [`MAX_WORDS`](_autosummary/acquaint.asks.html.md#acquaint.asks.MAX_WORDS)       | more words, characters or claims than these is refused.                                                                    |
+| [`DFLT_STALE_DAYS`](_autosummary/acquaint.asks.html.md#acquaint.asks.DFLT_STALE_DAYS) | A row nobody re-checked for this many days is stale (see [`ask_problems()`](_autosummary/acquaint.asks.html.md#acquaint.asks.ask_problems)). |
+| [`INBOUND_SOURCE`](_autosummary/acquaint.asks.html.md#acquaint.asks.INBOUND_SOURCE)  | What a row opened from a message someone sent the operator names as its `source`.                                          |
+| [`MIN_PRECISION`](_autosummary/acquaint.asks.html.md#acquaint.asks.MIN_PRECISION)   | The precision a detector must reach on the cases before it writes a row.                                                   |
+| [`MIN_CASES`](_autosummary/acquaint.asks.html.md#acquaint.asks.MIN_CASES)       | The fewest labelled cases a precision is believed on.                                                                      |
 
 ### Functions
 
@@ -815,7 +815,7 @@ dropped from the file.
 | [`confirm_ask`](_autosummary/acquaint.asks.html.md#acquaint.asks.confirm_ask)(row, \*, anchor[, recorded])           | Turn an agent's proposed row into a confirmed one; `anchor` is the message the round read.                                                                                                                                                                                                         |
 | [`correct_said`](_autosummary/acquaint.asks.html.md#acquaint.asks.correct_said)(row, \*, note, anchor[, recorded])    | Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.                                                                                                                                                                           |
 | [`find_row`](_autosummary/acquaint.asks.html.md#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                                                                                                                                                        |
-| [`ledger_lock`](_autosummary/acquaint.asks.html.md#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.                                                                                                                                                                                                                  |
+| [`ledger_lock`](_autosummary/acquaint.asks.html.md#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.                                                                                                                                                                                                             |
 | [`list_asks`](_autosummary/acquaint.asks.html.md#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, ...])     | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else.                                                                                                                           |
 | [`list_said`](_autosummary/acquaint.asks.html.md#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.                                                                                                                                     |
 | [`mentions`](_autosummary/acquaint.asks.html.md#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                                                                                                                                                       |
@@ -848,10 +848,6 @@ said in a message, or inferred by whoever wrote the row.
 
 * **Type:**
   How a due date is known
-
-### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
-
-How long a writer waits for the file’s lock (a write takes milliseconds).
 
 ### acquaint.asks.DFLT_STALE_DAYS *= 14*
 
@@ -1021,7 +1017,7 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 
 ### acquaint.asks.ledger_lock(entity, file, `*`, timeout=10.0, stale=None)
 
-Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
+Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.
 
 On disk: an operating-system lock (`flock`, `msvcrt.locking` on Windows) on a
 hidden file beside the data (`.<file>.lock`), retried for `timeout` seconds. The
@@ -1029,7 +1025,8 @@ system drops it when its holder ends, whatever the way, so no lock is ever stale
 none is ever broken from under a live writer (`stale` is ignored: kept so callers of
 the first version still work). In memory (a `dict` store): a process lock. Read,
 change and write the file inside it, or two writers can pick the same id or lose
-each other’s row (see [`update_rows()`](_autosummary/acquaint.asks.html.md#acquaint.asks.update_rows)).
+each other’s row (see [`acquaint.asks.update_rows()`](_autosummary/acquaint.asks.html.md#acquaint.asks.update_rows)). It is not re-entrant: a
+holder that takes it again waits for itself, then fails.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
@@ -2375,6 +2372,79 @@ The entity’s facts by name; `{}` when there is no file, it does not parse, or 
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
+# _autosummary/acquaint.locks.html.md
+
+# acquaint.locks
+
+One writer at a time, and never half a file: the lock and the write that the files of a record share.
+
+A file that is read, changed and written back (the asks ledger, a digest, the recorded
+identities) loses a row when two writers do it at once, and is seen half written by
+whoever reads it meanwhile. [`ledger_lock()`](_autosummary/acquaint.locks.html.md#acquaint.locks.ledger_lock) gives the first the right to change it,
+and [`write_whole()`](_autosummary/acquaint.locks.html.md#acquaint.locks.write_whole) puts the new text in place in one step.
+
+```pycon
+>>> from acquaint.store import Store
+>>> entity = Store(files={"people/ada/PROFILE.md": "---\nname: Ada\n---\n"})["people/ada"]
+>>> with ledger_lock(entity, "asks.yaml"):
+...     write_whole(entity, "asks.yaml", "asks: []\n")
+>>> entity["asks.yaml"]
+'asks: []\n'
+```
+
+### Module Attributes
+
+| [`DFLT_LOCK_TIMEOUT`](_autosummary/acquaint.locks.html.md#acquaint.locks.DFLT_LOCK_TIMEOUT)   | How long a writer waits for the file's lock (a write takes milliseconds).   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------|
+
+### Functions
+
+| [`ledger_lock`](_autosummary/acquaint.locks.html.md#acquaint.locks.ledger_lock)(entity, file, \*[, timeout, stale])   | Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.                                                          |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`write_whole`](_autosummary/acquaint.locks.html.md#acquaint.locks.write_whole)(entity, file, text)                   | Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it and a write that fails leaves the old one. |
+
+### Exceptions
+
+| [`LockTimeout`](_autosummary/acquaint.locks.html.md#acquaint.locks.LockTimeout)   | Someone else kept the lock for as long as this writer waited.   |
+|----------------------------------------------------------------|-----------------------------------------------------------------|
+
+### acquaint.locks.DFLT_LOCK_TIMEOUT *= 10.0*
+
+How long a writer waits for the file’s lock (a write takes milliseconds).
+
+### *exception* acquaint.locks.LockTimeout
+
+Bases: [`AcquaintError`](_autosummary/acquaint.store.html.md#acquaint.store.AcquaintError)
+
+Someone else kept the lock for as long as this writer waited.
+
+### acquaint.locks.ledger_lock(entity, file, `*`, timeout=10.0, stale=None)
+
+Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.
+
+On disk: an operating-system lock (`flock`, `msvcrt.locking` on Windows) on a
+hidden file beside the data (`.<file>.lock`), retried for `timeout` seconds. The
+system drops it when its holder ends, whatever the way, so no lock is ever stale and
+none is ever broken from under a live writer (`stale` is ignored: kept so callers of
+the first version still work). In memory (a `dict` store): a process lock. Read,
+change and write the file inside it, or two writers can pick the same id or lose
+each other’s row (see [`acquaint.asks.update_rows()`](_autosummary/acquaint.asks.html.md#acquaint.asks.update_rows)). It is not re-entrant: a
+holder that takes it again waits for itself, then fails.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### acquaint.locks.write_whole(entity, file, text)
+
+Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it and a write that fails leaves the old one.
+
+The record must be there: one that was forgotten or renamed meanwhile does not come
+back with this file alone (`AcquaintError`).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
 # _autosummary/acquaint.lookup.html.md
 
 # acquaint.lookup
@@ -2432,7 +2502,8 @@ Scan prose for people errors before it is published.
 Reports the entities mentioned; **conflations** (one entity written as if it were two:
 two different names for it joined by “or”, “and”, “/”, “,” …, citation order such as
 “Lovelace, Ada” excepted); **ambiguous** forms shared by several entities; and
-**unknown** name-like phrases that match nobody.
+**unknown** name-like phrases that match nobody. Part of a name inside the longer full
+name of somebody else is theirs: “Ada Page and Tom Page” are two people.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -2593,7 +2664,7 @@ Before agents file todos from a meeting as GitHub issues, three things must hold
 
 1. **the project is unambiguous**: exactly one `project` or `org` record matches;
 2. **every participant is registered and belongs to it**: each resolves to exactly one
-   person whose `links.yaml` links them to that project or org;
+   person whose `links.yaml` links them to that project or org today;
 3. **the project declares a private meta repository**: `meta_repo: owner/name` in the
    record’s frontmatter, or `github_org: <org>`, which means `<org>/meta`; and `gh`
    reports that repository private now.
@@ -2621,7 +2692,7 @@ True
 | [`meta_repo_of`](_autosummary/acquaint.meta.html.md#acquaint.meta.meta_repo_of)(meta)                                | The meta repository a record's frontmatter declares: `meta_repo`, else `<github_org>/meta`, else `None`.         |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
 | [`repo_privacy`](_autosummary/acquaint.meta.html.md#acquaint.meta.repo_privacy)(repo, \*[, run])                     | `(True, …)` if `gh` reports the repository private now, `(False, …)` if not, `(None, why)` if it could not tell. |
-| [`todo_preflight`](_autosummary/acquaint.meta.html.md#acquaint.meta.todo_preflight)(store, project, people, \*[, run]) | Check that meeting todos for `project` and `people` may be filed, and where.                                     |
+| [`todo_preflight`](_autosummary/acquaint.meta.html.md#acquaint.meta.todo_preflight)(store, project, people, \*[, ...]) | Check that meeting todos for `project` and `people` may be filed, and where.                                     |
 
 ### acquaint.meta.META_REPO_NAME *= 'meta'*
 
@@ -2641,7 +2712,7 @@ The meta repository a record’s frontmatter declares: `meta_repo`, else `<githu
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.meta.todo_preflight(store, project, people, \*, run=<function run_command>)
+### acquaint.meta.todo_preflight(store, project, people, \*, run=<function run_command>, today=None)
 
 Check that meeting todos for `project` and `people` may be filed, and where.
 
@@ -2916,6 +2987,7 @@ True
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`blank_frontmatter`](_autosummary/acquaint.records.html.md#acquaint.records.blank_frontmatter)(text)                          | The text with its frontmatter lines emptied, so line numbers still match the file.                                                                                                         |
 | [`disclosed_refs`](_autosummary/acquaint.records.html.md#acquaint.records.disclosed_refs)(value)                            | The record references a log entry's `disclosed:` field lists, lowercased: `project:heron, org:example` or `[project:heron]`.                                                               |
+| [`map_seals`](_autosummary/acquaint.records.html.md#acquaint.records.map_seals)(text, change)                          | A Markdown text with `change` applied to every id it is sealed from: in its frontmatter's `sealed_from` and in its `[sealed-from: …]` tags.                                                |
 | [`dump_yaml`](_autosummary/acquaint.records.html.md#acquaint.records.dump_yaml)(data)                                  | Write YAML the way a person would: keys in order, short lists inline, unicode kept.                                                                                                        |
 | [`fact_tags`](_autosummary/acquaint.records.html.md#acquaint.records.fact_tags)(text)                                  | The label and seals one fact carries, and what is wrong with how they are written.                                                                                                         |
 | [`format_log_entry`](_autosummary/acquaint.records.html.md#acquaint.records.format_log_entry)(entry_id, date, kind, text, \*) | One log entry: a `## id · date · kind` heading, the observation on one line, then `- key: value` fields.                                                                                   |
@@ -3181,6 +3253,18 @@ Where an entry stands in time: its log file, then its number.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### acquaint.records.map_seals(text, change)
+
+A Markdown text with `change` applied to every id it is sealed from: in its frontmatter’s `sealed_from` and in its `[sealed-from: …]` tags. The rest stays as it was typed, comments included. A frontmatter that would then say anything else than the same with those ids changed (an id that is an anchor, or comes from a merge) is left as it was.
+
+```pycon
+>>> map_seals("---\nsealed_from: [ada, bram]  # for now\n---\n- Late. [sealed-from: ada]\n", lambda ref: "eve" if ref == "ada" else ref)
+'---\nsealed_from: [eve, bram]  # for now\n---\n- Late. [sealed-from: eve]\n'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### acquaint.records.next_log_id(text)
 
@@ -5087,16 +5171,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 08:25 UTC** from commit 7ef2842 on branch main, for **acquaint 0.0.87** (from pyproject.toml).
+This documentation was built on **2026-12-26 01:24 UTC** from commit dbf01ae on branch main, for **acquaint 0.0.88** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.88) is behind the latest release on PyPI (0.0.89): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7ef2842e73d0e7176934c6d2672007fec157f100 |
+| Commit              | dbf01ae9764ffc29260c04fb6cdee1e47fc9717f |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5107,9 +5193,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51544227609                                                                   |
+| Run          | 51876466413                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 7ef2842e73d0e7176934c6d2672007fec157f100 (in the history of the built commit) |
+| Event commit | dbf01ae9764ffc29260c04fb6cdee1e47fc9717f (in the history of the built commit) |
 
 ## Tools
 
@@ -5134,13 +5220,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.87, the same as the documented version.
+Latest release: 0.0.89, newer than the documented version (0.0.88).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout 7ef2842e73d0e7176934c6d2672007fec157f100
+git checkout dbf01ae9764ffc29260c04fb6cdee1e47fc9717f
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

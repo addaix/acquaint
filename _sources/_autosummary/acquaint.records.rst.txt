@@ -18,6 +18,7 @@ acquaint.records
       from_caller
       blank_frontmatter
       disclosed_refs
+      map_seals
       dump_yaml
       fact_tags
       format_log_entry

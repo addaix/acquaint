@@ -55,6 +55,7 @@
    edit
    factread
    facts
+   locks
    lookup
    mcp
    meta

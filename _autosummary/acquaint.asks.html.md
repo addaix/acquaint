@@ -67,17 +67,16 @@ dropped from the file.
 
 ### Module Attributes
 
-| [`OPERATOR`](#acquaint.asks.OPERATOR)          | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
-|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`ASK_PHASES`](#acquaint.asks.ASK_PHASES)        | The steps of a conversation for action, the open ones first.                                                               |
-| [`PHASE_STATE`](#acquaint.asks.PHASE_STATE)       | The state each phase reads as, for a reader that knows only `state`.                                                       |
-| [`DATE_BASES`](#acquaint.asks.DATE_BASES)        | said in a message, or inferred by whoever wrote the row.                                                                   |
-| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)         | more words, characters or claims than these is refused.                                                                    |
-| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS)   | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)). |
-| [`DFLT_LOCK_TIMEOUT`](#acquaint.asks.DFLT_LOCK_TIMEOUT) | How long a writer waits for the file's lock (a write takes milliseconds).                                                  |
-| [`INBOUND_SOURCE`](#acquaint.asks.INBOUND_SOURCE)    | What a row opened from a message someone sent the operator names as its `source`.                                          |
-| [`MIN_PRECISION`](#acquaint.asks.MIN_PRECISION)     | The precision a detector must reach on the cases before it writes a row.                                                   |
-| [`MIN_CASES`](#acquaint.asks.MIN_CASES)         | The fewest labelled cases a precision is believed on.                                                                      |
+| [`OPERATOR`](#acquaint.asks.OPERATOR)        | How the operator is written in `from`, `to`, `next` and `readers` (any case is read as this).                              |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`ASK_PHASES`](#acquaint.asks.ASK_PHASES)      | The steps of a conversation for action, the open ones first.                                                               |
+| [`PHASE_STATE`](#acquaint.asks.PHASE_STATE)     | The state each phase reads as, for a reader that knows only `state`.                                                       |
+| [`DATE_BASES`](#acquaint.asks.DATE_BASES)      | said in a message, or inferred by whoever wrote the row.                                                                   |
+| [`MAX_WORDS`](#acquaint.asks.MAX_WORDS)       | more words, characters or claims than these is refused.                                                                    |
+| [`DFLT_STALE_DAYS`](#acquaint.asks.DFLT_STALE_DAYS) | A row nobody re-checked for this many days is stale (see [`ask_problems()`](#acquaint.asks.ask_problems)). |
+| [`INBOUND_SOURCE`](#acquaint.asks.INBOUND_SOURCE)  | What a row opened from a message someone sent the operator names as its `source`.                                          |
+| [`MIN_PRECISION`](#acquaint.asks.MIN_PRECISION)   | The precision a detector must reach on the cases before it writes a row.                                                   |
+| [`MIN_CASES`](#acquaint.asks.MIN_CASES)       | The fewest labelled cases a precision is believed on.                                                                      |
 
 ### Functions
 
@@ -99,7 +98,7 @@ dropped from the file.
 | [`confirm_ask`](#acquaint.asks.confirm_ask)(row, \*, anchor[, recorded])           | Turn an agent's proposed row into a confirmed one; `anchor` is the message the round read.                                                                                                                                                                                                         |
 | [`correct_said`](#acquaint.asks.correct_said)(row, \*, note, anchor[, recorded])    | Record that a statement turned out wrong or was withdrawn: appended to `corrections`; the row itself is never rewritten.                                                                                                                                                                           |
 | [`find_row`](#acquaint.asks.find_row)(rows, row_id[, what])                     | The row called `row_id` (ids compare as text); raises, listing the ids, when there is none.                                                                                                                                                                                                        |
-| [`ledger_lock`](#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.                                                                                                                                                                                                                  |
+| [`ledger_lock`](#acquaint.asks.ledger_lock)(entity, file, \*[, timeout, stale])    | Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.                                                                                                                                                                                                             |
 | [`list_asks`](#acquaint.asks.list_asks)(rows, \*[, on, open_only, ref, ...])     | The well-formed rows, oldest ask first (by time, not by text); `on="me"` keeps the open ones waiting on the operator, `on="them"` the open ones waiting on someone else.                                                                                                                           |
 | [`list_said`](#acquaint.asks.list_said)(rows, \*[, to, rests_on, since])         | The well-formed statements, oldest first; only those to one reader, resting on one reference (exact, or a prefix such as `issue:owner/repo`), or since a time.                                                                                                                                     |
 | [`mentions`](#acquaint.asks.mentions)(terms, \*texts)                           | Whether any of `texts` (strings, or lists of strings) names one of `terms`, ignoring case, accents, hyphens and underscores.                                                                                                                                                                       |
@@ -132,10 +131,6 @@ said in a message, or inferred by whoever wrote the row.
 
 * **Type:**
   How a due date is known
-
-### acquaint.asks.DFLT_LOCK_TIMEOUT *= 10.0*
-
-How long a writer waits for the file’s lock (a write takes milliseconds).
 
 ### acquaint.asks.DFLT_STALE_DAYS *= 14*
 
@@ -305,7 +300,7 @@ The row called `row_id` (ids compare as text); raises, listing the ids, when the
 
 ### acquaint.asks.ledger_lock(entity, file, `*`, timeout=10.0, stale=None)
 
-Hold the exclusive right to change `file` (`asks.yaml`, `said.yaml`) of `entity`.
+Hold the exclusive right to change `file` (`asks.yaml`, `log`, `digests`) of `entity`.
 
 On disk: an operating-system lock (`flock`, `msvcrt.locking` on Windows) on a
 hidden file beside the data (`.<file>.lock`), retried for `timeout` seconds. The
@@ -313,7 +308,8 @@ system drops it when its holder ends, whatever the way, so no lock is ever stale
 none is ever broken from under a live writer (`stale` is ignored: kept so callers of
 the first version still work). In memory (a `dict` store): a process lock. Read,
 change and write the file inside it, or two writers can pick the same id or lose
-each other’s row (see [`update_rows()`](#acquaint.asks.update_rows)).
+each other’s row (see [`acquaint.asks.update_rows()`](#acquaint.asks.update_rows)). It is not re-entrant: a
+holder that takes it again waits for itself, then fails.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]

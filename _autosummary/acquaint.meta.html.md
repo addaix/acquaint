@@ -7,7 +7,7 @@ Before agents file todos from a meeting as GitHub issues, three things must hold
 
 1. **the project is unambiguous**: exactly one `project` or `org` record matches;
 2. **every participant is registered and belongs to it**: each resolves to exactly one
-   person whose `links.yaml` links them to that project or org;
+   person whose `links.yaml` links them to that project or org today;
 3. **the project declares a private meta repository**: `meta_repo: owner/name` in the
    record’s frontmatter, or `github_org: <org>`, which means `<org>/meta`; and `gh`
    reports that repository private now.
@@ -35,7 +35,7 @@ True
 | [`meta_repo_of`](#acquaint.meta.meta_repo_of)(meta)                                | The meta repository a record's frontmatter declares: `meta_repo`, else `<github_org>/meta`, else `None`.         |
 |----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
 | [`repo_privacy`](#acquaint.meta.repo_privacy)(repo, \*[, run])                     | `(True, …)` if `gh` reports the repository private now, `(False, …)` if not, `(None, why)` if it could not tell. |
-| [`todo_preflight`](#acquaint.meta.todo_preflight)(store, project, people, \*[, run]) | Check that meeting todos for `project` and `people` may be filed, and where.                                     |
+| [`todo_preflight`](#acquaint.meta.todo_preflight)(store, project, people, \*[, ...]) | Check that meeting todos for `project` and `people` may be filed, and where.                                     |
 
 ### acquaint.meta.META_REPO_NAME *= 'meta'*
 
@@ -55,7 +55,7 @@ The meta repository a record’s frontmatter declares: `meta_repo`, else `<githu
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### acquaint.meta.todo_preflight(store, project, people, \*, run=<function run_command>)
+### acquaint.meta.todo_preflight(store, project, people, \*, run=<function run_command>, today=None)
 
 Check that meeting todos for `project` and `people` may be filed, and where.
 

@@ -38,6 +38,7 @@ True
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`blank_frontmatter`](#acquaint.records.blank_frontmatter)(text)                          | The text with its frontmatter lines emptied, so line numbers still match the file.                                                                                                         |
 | [`disclosed_refs`](#acquaint.records.disclosed_refs)(value)                            | The record references a log entry's `disclosed:` field lists, lowercased: `project:heron, org:example` or `[project:heron]`.                                                               |
+| [`map_seals`](#acquaint.records.map_seals)(text, change)                          | A Markdown text with `change` applied to every id it is sealed from: in its frontmatter's `sealed_from` and in its `[sealed-from: …]` tags.                                                |
 | [`dump_yaml`](#acquaint.records.dump_yaml)(data)                                  | Write YAML the way a person would: keys in order, short lists inline, unicode kept.                                                                                                        |
 | [`fact_tags`](#acquaint.records.fact_tags)(text)                                  | The label and seals one fact carries, and what is wrong with how they are written.                                                                                                         |
 | [`format_log_entry`](#acquaint.records.format_log_entry)(entry_id, date, kind, text, \*) | One log entry: a `## id · date · kind` heading, the observation on one line, then `- key: value` fields.                                                                                   |
@@ -303,6 +304,18 @@ Where an entry stands in time: its log file, then its number.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### acquaint.records.map_seals(text, change)
+
+A Markdown text with `change` applied to every id it is sealed from: in its frontmatter’s `sealed_from` and in its `[sealed-from: …]` tags. The rest stays as it was typed, comments included. A frontmatter that would then say anything else than the same with those ids changed (an id that is an anchor, or comes from a merge) is left as it was.
+
+```pycon
+>>> map_seals("---\nsealed_from: [ada, bram]  # for now\n---\n- Late. [sealed-from: ada]\n", lambda ref: "eve" if ref == "ada" else ref)
+'---\nsealed_from: [eve, bram]  # for now\n---\n- Late. [sealed-from: eve]\n'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### acquaint.records.next_log_id(text)
 

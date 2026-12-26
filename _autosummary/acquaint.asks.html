@@ -75,6 +75,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="acquaint.edit.html">acquaint.edit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.factread.html">acquaint.factread</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.facts.html">acquaint.facts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="acquaint.locks.html">acquaint.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.lookup.html">acquaint.lookup</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.mcp.html">acquaint.mcp</a></li>
 <li class="toctree-l3"><a class="reference internal" href="acquaint.meta.html">acquaint.meta</a></li>
@@ -108,7 +109,6 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#acquaint.asks.ASK_PHASES"><code class="docutils literal notranslate"><span class="pre">ASK_PHASES</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.asks.DATE_BASES"><code class="docutils literal notranslate"><span class="pre">DATE_BASES</span></code></a></li>
-<li><a class="reference internal" href="#acquaint.asks.DFLT_LOCK_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DFLT_LOCK_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.asks.DFLT_STALE_DAYS"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_DAYS</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.asks.INBOUND_SOURCE"><code class="docutils literal notranslate"><span class="pre">INBOUND_SOURCE</span></code></a></li>
 <li><a class="reference internal" href="#acquaint.asks.MAX_WORDS"><code class="docutils literal notranslate"><span class="pre">MAX_WORDS</span></code></a></li>
@@ -271,16 +271,13 @@ dropped from the file.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.DFLT_STALE_DAYS" title="acquaint.asks.DFLT_STALE_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_DAYS</span></code></a></p></td>
 <td><p>A row nobody re-checked for this many days is stale (see <a class="reference internal" href="#acquaint.asks.ask_problems" title="acquaint.asks.ask_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">ask_problems()</span></code></a>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.DFLT_LOCK_TIMEOUT" title="acquaint.asks.DFLT_LOCK_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_LOCK_TIMEOUT</span></code></a></p></td>
-<td><p>How long a writer waits for the file's lock (a write takes milliseconds).</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.INBOUND_SOURCE" title="acquaint.asks.INBOUND_SOURCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INBOUND_SOURCE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.INBOUND_SOURCE" title="acquaint.asks.INBOUND_SOURCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INBOUND_SOURCE</span></code></a></p></td>
 <td><p>What a row opened from a message someone sent the operator names as its <code class="docutils literal notranslate"><span class="pre">source</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.MIN_PRECISION" title="acquaint.asks.MIN_PRECISION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_PRECISION</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.MIN_PRECISION" title="acquaint.asks.MIN_PRECISION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_PRECISION</span></code></a></p></td>
 <td><p>The precision a detector must reach on the cases before it writes a row.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.MIN_CASES" title="acquaint.asks.MIN_CASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CASES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.MIN_CASES" title="acquaint.asks.MIN_CASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CASES</span></code></a></p></td>
 <td><p>The fewest labelled cases a precision is believed on.</p></td>
 </tr>
 </tbody>
@@ -342,7 +339,7 @@ dropped from the file.</p>
 <td><p>The row called <code class="docutils literal notranslate"><span class="pre">row_id</span></code> (ids compare as text); raises, listing the ids, when there is none.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#acquaint.asks.ledger_lock" title="acquaint.asks.ledger_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_lock</span></code></a>(entity, file, *[, timeout, stale])</p></td>
-<td><p>Hold the exclusive right to change <code class="docutils literal notranslate"><span class="pre">file</span></code> (<code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">said.yaml</span></code>) of <code class="docutils literal notranslate"><span class="pre">entity</span></code>.</p></td>
+<td><p>Hold the exclusive right to change <code class="docutils literal notranslate"><span class="pre">file</span></code> (<code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">digests</span></code>) of <code class="docutils literal notranslate"><span class="pre">entity</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#acquaint.asks.list_asks" title="acquaint.asks.list_asks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_asks</span></code></a>(rows, *[, on, open_only, ref, ...])</p></td>
 <td><p>The well-formed rows, oldest ask first (by time, not by text); <code class="docutils literal notranslate"><span class="pre">on=&quot;me&quot;</span></code> keeps the open ones waiting on the operator, <code class="docutils literal notranslate"><span class="pre">on=&quot;them&quot;</span></code> the open ones waiting on someone else.</p></td>
@@ -425,12 +422,6 @@ dropped from the file.</p>
 <dd class="field-odd"><p>How a due date is known</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py data">
-<dt class="sig sig-object py" id="acquaint.asks.DFLT_LOCK_TIMEOUT">
-<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">DFLT_LOCK_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10.0</span></span><a class="headerlink" href="#acquaint.asks.DFLT_LOCK_TIMEOUT" title="Link to this definition">#</a></dt>
-<dd><p>How long a writer waits for the file’s lock (a write takes milliseconds).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -648,15 +639,16 @@ French), and is not a courtesy (<code class="docutils literal notranslate"><span
 
 <dl class="py function">
 <dt class="sig sig-object py" id="acquaint.asks.ledger_lock">
-<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">ledger_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/asks.html#ledger_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.ledger_lock" title="Link to this definition">#</a></dt>
-<dd><p>Hold the exclusive right to change <code class="docutils literal notranslate"><span class="pre">file</span></code> (<code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">said.yaml</span></code>) of <code class="docutils literal notranslate"><span class="pre">entity</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">acquaint.asks.</span></span><span class="sig-name descname"><span class="pre">ledger_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/acquaint/locks.html#ledger_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#acquaint.asks.ledger_lock" title="Link to this definition">#</a></dt>
+<dd><p>Hold the exclusive right to change <code class="docutils literal notranslate"><span class="pre">file</span></code> (<code class="docutils literal notranslate"><span class="pre">asks.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">digests</span></code>) of <code class="docutils literal notranslate"><span class="pre">entity</span></code>.</p>
 <p>On disk: an operating-system lock (<code class="docutils literal notranslate"><span class="pre">flock</span></code>, <code class="docutils literal notranslate"><span class="pre">msvcrt.locking</span></code> on Windows) on a
 hidden file beside the data (<code class="docutils literal notranslate"><span class="pre">.&lt;file&gt;.lock</span></code>), retried for <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds. The
 system drops it when its holder ends, whatever the way, so no lock is ever stale and
 none is ever broken from under a live writer (<code class="docutils literal notranslate"><span class="pre">stale</span></code> is ignored: kept so callers of
 the first version still work). In memory (a <code class="docutils literal notranslate"><span class="pre">dict</span></code> store): a process lock. Read,
 change and write the file inside it, or two writers can pick the same id or lose
-each other’s row (see <a class="reference internal" href="#acquaint.asks.update_rows" title="acquaint.asks.update_rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">update_rows()</span></code></a>).</p>
+each other’s row (see <a class="reference internal" href="#acquaint.asks.update_rows" title="acquaint.asks.update_rows"><code class="xref py py-func docutils literal notranslate"><span class="pre">acquaint.asks.update_rows()</span></code></a>). It is not re-entrant: a
+holder that takes it again waits for itself, then fails.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
@@ -1084,7 +1076,7 @@ or carries a label or seal tag. The caller counts what is left out.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97e62c01"></script>
+      <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
