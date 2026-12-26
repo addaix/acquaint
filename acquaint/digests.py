@@ -48,6 +48,7 @@ from string import Template
 from datetime import date, datetime
 from typing import Any
 
+from acquaint.locks import ledger_lock, write_whole
 from acquaint.records import (
     headings,
     join_frontmatter,
@@ -146,6 +147,11 @@ def find_digest(entity: Entity, ref: str) -> dict | None:
     return _summary(entity, name) if name in entity else None
 
 
+def _writing(entity: Entity):
+    """The right to change the entity's digests: each of them is read, changed and written back."""
+    return ledger_lock(entity, DIGEST_DIR)
+
+
 def new_digest(
     entity: Entity,
     ref: str,
@@ -154,17 +160,23 @@ def new_digest(
     today: str | None = None,
 ) -> dict:
     """Create the digest of ``ref`` from its template, with no watermark yet. Refuses when one exists."""
+    with _writing(entity):
+        return _new_digest(entity, ref, archive=archive, today=today)
+
+
+def _new_digest(entity: Entity, ref: str, *, archive: str, today: str | None) -> dict:
     if find_digest(entity, ref):
         raise AcquaintError(
             f"{entity.key} already has a digest of {ref}: {find_digest(entity, ref)['file']}"
         )
     name = digest_name(ref)
-    entity[name] = Template(data_text("templates/digest.md")).substitute(
+    text = Template(data_text("templates/digest.md")).substitute(
         ref=ref,
         archive=archive,
         name=entity.name,
         today=today or date.today().isoformat(),
     )
+    write_whole(entity, name, text)
     return _summary(entity, name)
 
 
@@ -213,6 +225,22 @@ def mark_digest(
         raise AcquaintError(
             "say what to record: through (the last message processed), checked (when it was last read), or both"
         )
+    with _writing(entity):
+        return _mark_digest(
+            entity, ref, through, checked=checked, scope=scope, force=force, today=today
+        )
+
+
+def _mark_digest(
+    entity: Entity,
+    ref: str,
+    through: str | None = None,
+    *,
+    checked: str | None = None,
+    scope: str = "content",
+    force: bool = False,
+    today: str | None = None,
+) -> dict:
     found, meta, body = _load(entity, ref)
     previous = None
     if through is not None:
@@ -220,7 +248,7 @@ def mark_digest(
     if checked is not None:
         meta["checked"] = _moved_checked(meta, checked, force)
     meta["updated"] = today or date.today().isoformat()
-    entity[found["file"]] = join_frontmatter(meta, body)
+    write_whole(entity, found["file"], join_frontmatter(meta, body))
     return {**_summary(entity, found["file"]), "previous": previous}
 
 
@@ -283,27 +311,30 @@ def sweep_digests(
         raise AcquaintError(
             f"refs {', '.join(wrong)} are not conversations of the channel {channel!r} (<{channel}>:<id>)"
         )
-    existing = {
-        str(d["ref"]): d
-        for d in digests(entity)
-        if str(d["ref"]).startswith(f"{channel}:")
-    }
-    targets = refs or sorted(existing)
-    if not targets:
-        raise AcquaintError(
-            f"{entity.key} has no digest of the channel {channel!r}; name its conversations with refs to create them"
-        )
-    created = [r for r in targets if r not in existing and find_digest(entity, r) is None]
-    for ref in created:
-        new_digest(entity, ref, archive=archive, today=today)
-    stamped, kept = [], []
-    for ref in targets:
-        before = (find_digest(entity, ref) or {}).get("checked")
-        if before and not force and not _later_than(checked, before):
-            kept.append(ref)  # read more recently by another sweep or by hand
-            continue
-        mark_digest(entity, ref, checked=checked, force=True, today=today)
-        stamped.append(ref)
+    with _writing(entity):
+        existing = {
+            str(d["ref"]): d
+            for d in digests(entity)
+            if str(d["ref"]).startswith(f"{channel}:")
+        }
+        targets = refs or sorted(existing)
+        if not targets:
+            raise AcquaintError(
+                f"{entity.key} has no digest of the channel {channel!r}; name its conversations with refs to create them"
+            )
+        created = [
+            r for r in targets if r not in existing and find_digest(entity, r) is None
+        ]
+        for ref in created:
+            _new_digest(entity, ref, archive=archive, today=today)
+        stamped, kept = [], []
+        for ref in targets:
+            before = (find_digest(entity, ref) or {}).get("checked")
+            if before and not force and not _later_than(checked, before):
+                kept.append(ref)  # read more recently by another sweep or by hand
+                continue
+            _mark_digest(entity, ref, checked=checked, force=True, today=today)
+            stamped.append(ref)
     return {
         "channel": channel,
         "checked": checked,
@@ -491,22 +522,23 @@ def append_batch(
                 raise AcquaintError(
                     f"an item under {section} needs [at: <ISO time>] or [source: …]: {line!r}"
                 )
-    found, meta, body = _load(entity, ref)
-    before = _unanchored(body)
-    for (
-        section
-    ) in BATCH_SECTIONS:  # template order, so the result does not depend on row order
-        if section in batch:
-            body = _append_under(body, section, heading, batch[section])
-    if _unanchored(body) > before:
-        raise AcquaintError(
-            "an item under Takeaways, Themes, Index or Open threads needs [at: <ISO time>] or [source: …] (a bare line, a sub-bullet, or an anchor inside a comment or code fence does not count)"
-        )
-    previous = None
-    if through is not None:
-        meta["through"], previous = _moved_watermark(meta, through, scope, force)
-    meta["updated"] = today or date.today().isoformat()
-    entity[found["file"]] = join_frontmatter(meta, body)
+    with _writing(entity):
+        found, meta, body = _load(entity, ref)
+        before = _unanchored(body)
+        for (
+            section
+        ) in BATCH_SECTIONS:  # template order, so the result does not depend on row order
+            if section in batch:
+                body = _append_under(body, section, heading, batch[section])
+        if _unanchored(body) > before:
+            raise AcquaintError(
+                "an item under Takeaways, Themes, Index or Open threads needs [at: <ISO time>] or [source: …] (a bare line, a sub-bullet, or an anchor inside a comment or code fence does not count)"
+            )
+        previous = None
+        if through is not None:
+            meta["through"], previous = _moved_watermark(meta, through, scope, force)
+        meta["updated"] = today or date.today().isoformat()
+        write_whole(entity, found["file"], join_frontmatter(meta, body))
     return {
         **_summary(entity, found["file"]),
         "previous": previous,

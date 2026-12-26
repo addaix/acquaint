@@ -101,7 +101,7 @@ A source is a permalink, a log or research anchor, the person's own words, `oper
 
 ## Agent skills
 
-Eight skills ship inside the package (`acquaint/data/skills/`) and install with `gh skill`:
+These skills ship inside the package (`acquaint/data/skills/`) and install with `gh skill`:
 
 | Skill | For |
 |---|---|
@@ -131,7 +131,7 @@ pip install "acquaint[mcp]"
 {"mcpServers": {"acquaint": {"command": "acquaint-mcp"}}}
 ```
 
-The server exposes the tools that read locally, append or create (`who`, `resolve`, `trust`, `check`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`). Renaming, forgetting, syncing and `trust-set` stay at the terminal. `data_dir` is not exposed: the data root is the server's (set `ACQUAINT_DATA_DIR` in the client configuration), never the model's. Neither is `remember`'s `reactivate`: making an inactive identity active again is the operator's call. Nor is `disclosure`'s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records](#callers-that-may-see-only-some-records)).
+The server exposes the tools that read locally, append or create: `who`, `resolve`, `trust`, `check`, `fact`, `reach`, `brief`, `remember`, `lint`, `new`, `style_lint`, `disclosure`, `review`, `digest`, `digest_new`, `refresh_due`, `asks`, `ask_add`, `asset_ls`, `asks_from_sent`, `asks_from_inbound`, `said`, `said_add`. Those that rewrite, delete, sync or reach outside the data root (`rename`, `forget`, `ask-settle`, `digest-append`, `pack`, `trust-set`…) stay at the terminal. `data_dir` is not exposed: the data root is the server's (set `ACQUAINT_DATA_DIR` in the client configuration), never the model's. Neither is `remember`'s `reactivate`: making an inactive identity active again is the operator's call. Nor is `disclosure`'s `today`, which could revive a lapsed tier. With `ACQUAINT_CALLER` set, the server serves that caller only (see [Callers that may see only some records](#callers-that-may-see-only-some-records)).
 
 ## Callers that may see only some records
 

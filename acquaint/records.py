@@ -26,10 +26,11 @@ True
 from __future__ import annotations
 
 import functools
+import json
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, NamedTuple
 
 import yaml
@@ -40,6 +41,7 @@ __all__ = [
     "from_caller",
     "blank_frontmatter",
     "disclosed_refs",
+    "map_seals",
     "dump_yaml",
     "fact_tags",
     "format_log_entry",
@@ -460,6 +462,15 @@ def dump_yaml(data: Any) -> str:
 # --------------------------------------------------------------------- frontmatter
 
 
+def has_frontmatter(text: str) -> bool:
+    """Whether a page opens with a ``---`` header, whatever is in it.
+
+    >>> has_frontmatter("---  \\nname: [\\n---\\n"), has_frontmatter("- a line\\n")
+    (True, False)
+    """
+    return _FRONTMATTER_RE.match(normalize_newlines(text)) is not None
+
+
 def split_frontmatter(text: str) -> tuple[dict, str, list[str]]:
     """Split ``---`` YAML frontmatter from a Markdown body: ``(meta, body, errors)``.
 
@@ -774,6 +785,62 @@ def fact_tags(text: str) -> dict[str, Any]:
                 f"{written!r} lists ids separated by commas, e.g. [sealed-from: ada-lovelace, person:bram]"
             )
     return {"label": label, "sealed_from": sealed_from, "problems": problems}
+
+
+def map_seals(text: str, change: Callable[[str], str]) -> str:
+    """A Markdown text with ``change`` applied to every id it is sealed from: in its frontmatter's ``sealed_from`` and in its ``[sealed-from: …]`` tags. The rest stays as it was typed, comments included. A frontmatter that would then say anything else than the same with those ids changed (an id that is an anchor, or comes from a merge) is left as it was.
+
+    >>> map_seals("---\\nsealed_from: [ada, bram]  # for now\\n---\\n- Late. [sealed-from: ada]\\n", lambda ref: "eve" if ref == "ada" else ref)
+    '---\\nsealed_from: [eve, bram]  # for now\\n---\\n- Late. [sealed-from: eve]\\n'
+    """
+
+    def each(ids: str) -> str:
+        return re.sub(r"[^\s,@](?:[^,]*[^\s,])?", lambda found: change(found[0]), ids)
+
+    def in_tag(found: re.Match) -> str:
+        if found["name"].lower() != "sealed-from":
+            return found[0]
+        start, end = (at - found.start() for at in found.span("value"))
+        return found[0][:start] + each(found["value"]) + found[0][end:]
+
+    text = _TAG_RE.sub(in_tag, normalize_newlines(text))
+    header = _FRONTMATTER_RE.match(text)
+    try:
+        root = yaml.compose(header["yaml"], Loader=_Loader) if header else None
+    except yaml.YAMLError:
+        return text  # what is in it cannot be told
+    written = {}
+    for key, node in _pairs(root) if isinstance(root, yaml.MappingNode) else ():
+        for item in node.value if isinstance(node, yaml.SequenceNode) else [node]:
+            if key == "sealed_from" and isinstance(item, yaml.ScalarNode):
+                is_quoted = item.style in ("'", '"')
+                written[item.start_mark.index, item.end_mark.index] = (
+                    item.value,
+                    is_quoted,
+                )
+    before, errors = load_yaml(header["yaml"]) if written else (None, None)
+    if errors or not isinstance(before, dict):
+        return text
+    at, original = header.start("yaml"), text
+    for (start, end), (ids, is_quoted) in sorted(written.items(), reverse=True):
+        if (new := each(ids)) != ids:
+            was = text[at + start : at + end]
+            # one id that became several is still one item of a [list]
+            is_plain = load_yaml(new)[0] == new and new.count(",") == ids.count(",")
+            is_plain = is_plain and not is_quoted  # a comma in quotes is no new item
+            typed = new if is_plain else json.dumps(new)
+            line_end = "\n" if was.endswith("\n") else ""  # of a block of text
+            text = text[: at + start] + typed + line_end + text[at + end :]
+
+    def changed(seal: Any) -> Any:
+        if isinstance(seal, list):
+            return [changed(item) for item in seal]
+        is_id = seal is not None and not isinstance(seal, (dict, set))
+        return each(str(seal)) if is_id and each(str(seal)) != str(seal) else seal
+
+    now = _FRONTMATTER_RE.match(text)
+    expected = {**before, "sealed_from": changed(before["sealed_from"])}
+    return text if now and load_yaml(now["yaml"]) == (expected, []) else original
 
 
 def disclosed_refs(value: Any) -> list[str]:

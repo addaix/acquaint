@@ -25,20 +25,25 @@ from datetime import date, timedelta
 from string import Template
 from typing import Any
 
-from acquaint.asks import DFLT_LOCK_TIMEOUT, ledger_lock
+from acquaint.asks import ASKS_FILE, OPERATOR, SAID_FILE, TIMER
 from acquaint.contributor import (
     CONTRIBUTOR_FILE,
     lost_by_rewriting,
     uncover,
     unread_identities,
 )
+from acquaint.digests import DIGEST_DIR
+from acquaint.disclosure import id_list, meant_by_id
 from acquaint.lint import policy_hits
+from acquaint.locks import DFLT_LOCK_TIMEOUT, ledger_lock, write_whole
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
 from acquaint.records import (
+    has_frontmatter,
     dump_yaml,
     format_log_entry,
     join_frontmatter,
     load_yaml,
+    map_seals,
     next_log_id,
     normalize_newlines,
     parse_log,
@@ -73,6 +78,7 @@ __all__ = [
 
 SCHEMA = "acquaint/profile/v1"
 TOMBSTONES = "_tombstones.yaml"
+LINKS_FILE = "links.yaml"
 #: What ``remember`` can record. The last three need a source at write time.
 OBSERVATION_KINDS = (
     "observation",
@@ -256,7 +262,7 @@ LOG_LOCK_TIMEOUT = DFLT_LOCK_TIMEOUT
 
 @contextmanager
 def log_lock(entity: Entity) -> Iterator[None]:
-    """Hold the exclusive right to add to an entity's log (every month of it): what is counted or numbered inside is still so when the entry is written. See :func:`acquaint.asks.ledger_lock`: the system frees it when its holder ends, however it ends."""
+    """Hold the exclusive right to add to an entity's log (every month of it): what is counted or numbered inside is still so when the entry is written. See :func:`acquaint.locks.ledger_lock`: the system frees it when its holder ends, however it ends."""
     with ledger_lock(entity, "log", timeout=LOG_LOCK_TIMEOUT):
         yield
 
@@ -508,11 +514,33 @@ def _append_identity(
         )
         previous, change = None, "added"
     uncover(entity, platform, value)  # first: a level never covers a handle by accident
-    entity["identities.yaml"] = dump_yaml({**data, "identities": identities})
+    write_whole(entity, "identities.yaml", dump_yaml({**data, "identities": identities}))
     return {"handle": handle, "change": change, "previous_status": previous}
 
 
 # ------------------------------------------------------------------------- rename
+
+
+#: Where a bare id names a record, by file and key. It can be an ordinary word, so it is followed nowhere else (but in a seal).
+_ID_KEYS = {
+    ASKS_FILE: ("from", "to", "next", "by"),
+    SAID_FILE: ("readers",),
+    LINKS_FILE: ("to",),
+}
+#: The ledgers, and what they read as no record: the operator, and a clock.
+_LEDGERS = (ASKS_FILE, SAID_FILE)
+_NO_RECORD = (OPERATOR, TIMER)
+#: How long a rename waits for whoever is writing a file it must change.
+RELINK_LOCK_TIMEOUT = DFLT_LOCK_TIMEOUT
+
+
+def _lock_name(name: str) -> str | None:
+    """What the writers of a record's file lock (see :func:`acquaint.locks.ledger_lock`), if they do."""
+    if name.startswith(f"{DIGEST_DIR}/"):
+        return DIGEST_DIR
+    return {ASKS_FILE: ASKS_FILE, SAID_FILE: SAID_FILE, "identities.yaml": "log"}.get(
+        name
+    )
 
 
 def _relink(
@@ -524,9 +552,16 @@ def _relink(
     whitespace-delimited token containing ``://``). YAML: parsed, and any value equal to
     the old reference or key is replaced, as is a project's bare id as a ``project`` value
     (single or in a list); a rewritten YAML file is written back without its comments.
-    An ``identities.yaml`` that is read wrong is left alone: written back, it would lose
-    what could not be read. Returns ``(files rewritten, YAML files whose comments were
-    dropped, files left alone that still have the old reference)``.
+    A bare id is followed where it can only name a record: who asked whom, who read a
+    statement, what a link goes to (:data:`_ID_KEYS`), and whom a page or a line is sealed
+    from. It goes on naming the record it named: where the new id would give it another
+    meaning, it is written with its kind. A seal whose bare id could be one of several
+    records names each of them; such a link says which they are, and names none until the
+    operator settles it; elsewhere such an id is left as it is. Each of those is for the
+    operator to look at, as is an id that named nobody and is the new one.
+    An ``identities.yaml`` that is read wrong is left alone: written back, it would
+    lose what could not be read. Returns ``(files rewritten, YAML files whose comments were
+    dropped, files left alone that need the operator)``.
     """
     old_refs = {
         f"{kind}:{old_slug}": f"{kind}:{new_slug}",
@@ -536,22 +571,86 @@ def _relink(
     ref_re = re.compile(
         r"(?<![\w/.:@=&?#-])(" + "|".join(map(re.escape, old_refs)) + r")(?![\w/-])"
     )
+    named_re = re.compile(rf"(?<![\w-]){re.escape(old_slug)}(?![\w-])", re.I)
+
+    have = {slug: set(store.find_id(slug)) for slug in (old_slug, new_slug)}
+    had = {old_slug: have[old_slug] | {old_key}, new_slug: have[new_slug] - {new_key}}
+
+    def meant(slug: str, keys: set[str], name: str) -> str | None:
+        """The record that the bare ``slug`` in a file ``name`` means, when ``keys`` have that id: a seal, an ask and a statement mean the person of that id first."""
+        if name in _LEDGERS and slug in _NO_RECORD:
+            return None
+        if name == LINKS_FILE:
+            return next(iter(keys)) if len(keys) == 1 else None
+        return meant_by_id(keys)
+
+    def in_full(key: str) -> str:
+        return Entity(store, new_key if key == old_key else key).ref
+
+    unclear: list[str] = []  # the bare ids that name nobody for sure
+
+    def renamed(value: str, name: str) -> str:
+        ref = value.strip().lower()
+        if name in _LEDGERS and ref in _NO_RECORD:
+            return value
+        if ref in (*old_refs.values(), new_key):  # it named nobody until now
+            unclear.append(ref)
+            return value
+        if (
+            name == LINKS_FILE and " " in ref
+        ):  # the records it may go to, as written below
+            if (followed := ref_re.sub(lambda m: old_refs[m[1]], value)) != value:
+                unclear.append(ref)
+            return followed
+        if ref not in had:
+            return {**old_refs, old_key: new_key}.get(ref, value)
+        key = meant(ref, had[ref], name)
+        if key is None:
+            if old_key not in had[ref] and meant(ref, have[ref], name) is None:
+                return value  # it could be one of several, and still can
+            unclear.append(ref)
+            if not had[ref]:
+                return value
+            if name == ENTRY_FILE:
+                return ", ".join(map(in_full, sorted(had[ref])))
+            if name == LINKS_FILE:  # it must not begin to name one of them for sure
+                return f"{value} ({' or '.join(map(in_full, sorted(had[ref])))})"
+            return value
+        key = new_key if key == old_key else key
+        slug = key.split("/", 1)[1]
+        if meant(slug, have[slug], name) != key:
+            return in_full(key)
+        return value if slug == ref else slug
+
+    def lost_seal(old: str, new: str) -> bool:
+        """Whether a page is not sealed from whom it was, as far as its header can be read."""
+        meta = split_frontmatter(old)[0]
+        was = [i.lstrip("@") for i in id_list(meta.get("sealed_from"))]
+        wanted = id_list([renamed(i, ENTRY_FILE) for i in was])
+        now_from = id_list(split_frontmatter(new)[0].get("sealed_from"))
+        found = [i.lstrip("@") for i in now_from]
+        odd = [i for i in found if named_re.search(i) and re.search(r"[^\w@:/. -]", i)]
+        return bool(odd) or [i.lower() for i in wanted] != [i.lower() for i in found]
 
     def in_markdown(text: str) -> str:
         def replace(found: re.Match) -> str:
+            text = found.string
             start = max(text.rfind(c, 0, found.start()) for c in " \t\n") + 1
             ends = [i for i in (text.find(c, found.end()) for c in " \t\n") if i != -1]
             token = text[start : min(ends) if ends else len(text)]
             return found.group(0) if "://" in token else old_refs[found.group(1)]
 
-        return ref_re.sub(replace, text)
+        # the seals first: there, a reference to the new id is one that named nobody
+        return ref_re.sub(replace, map_seals(text, lambda ref: renamed(ref, ENTRY_FILE)))
 
-    def in_yaml(value: Any, parent: Any = None) -> Any:
+    def in_yaml(value: Any, name: str, parent: Any = None) -> Any:
         if isinstance(value, dict):
-            return {k: in_yaml(v, k) for k, v in value.items()}
+            return {k: in_yaml(v, name, k) for k, v in value.items()}
         if isinstance(value, list):
-            return [in_yaml(v, parent) for v in value]
+            return [in_yaml(v, name, parent) for v in value]
         if isinstance(value, str):
+            if parent in _ID_KEYS.get(name, ()):
+                return renamed(value, name)
             if value in old_refs:
                 return old_refs[value]
             if value == old_key:
@@ -560,38 +659,69 @@ def _relink(
                 return new_slug
         return value
 
+    def rewritten(path: str, text: str) -> tuple[str, bool]:
+        """The text with the new id, and whether it still has the old one where that could not be read."""
+        folder_of, _, name = path.rpartition("/")
+        still = named_re.search(text) is not None
+        unclear.clear()
+        if UNREADABLE in text:
+            return text, still
+        if path.endswith(".md"):
+            updated = in_markdown(text)
+            broken = has_frontmatter(text) and split_frontmatter(text)[2]
+            is_unclear = bool(unclear)  # before the seals are read again
+            return updated, is_unclear or bool(broken and still) or lost_seal(
+                text, updated
+            )
+        data, errors = load_yaml(text)
+        if errors:
+            return text, still
+        if (updated := in_yaml(data, name)) == data:
+            return text, bool(unclear)
+        if name == "identities.yaml" and (
+            unread_identities(Entity(store, folder_of)) or lost_by_rewriting(text)
+        ):
+            return text, True
+        header = _TOMBSTONE_HEADER if path == TOMBSTONES else ""
+        return header + dump_yaml(updated), bool(unclear)
+
     relinked, comments_dropped, left_alone = [], [], []
+
+    def relink(path: str, write: Callable[[str], None]) -> None:
+        text = store.files[path]
+        updated, unread = rewritten(path, text)
+        if unread:
+            left_alone.append(path)
+        if updated != text:
+            write(updated)
+            relinked.append(path)
+            if not path.endswith(".md") and re.search(r"(^|\s)#", text):
+                comments_dropped.append(path)
+
+    def follow(path: str) -> None:
+        key, name = "/".join(path.split("/")[:2]), "/".join(path.split("/")[2:])
+        lock = _lock_name(name)
+        if lock is None:
+            relink(path, lambda text: store.files.__setitem__(path, text))
+        elif rewritten(path, before := store.files[path]) != (before, False):
+            entity = Entity(store, key)
+            with ledger_lock(entity, lock, timeout=RELINK_LOCK_TIMEOUT):
+                relink(path, lambda text: write_whole(entity, name, text))
+
     for path in list(store.files):
         if "/log/" in path or "/research/" in path:
             continue
         if path.endswith(f"/{CONTRIBUTOR_FILE}"):
             continue  # its handles look like references, and only the operator adds one
-        text = store.files[path]
-        if UNREADABLE in text:
+        if not path.endswith((".md", ".yaml", ".yml")):
             continue
-        if path.endswith(".md"):
-            updated = in_markdown(text)
-        elif path.endswith((".yaml", ".yml")):
-            data, errors = load_yaml(text)
-            if errors or in_yaml(data) == data:
-                continue
-            folder_of, _, name = path.rpartition("/")
-            if name == "identities.yaml" and (
-                unread_identities(Entity(store, folder_of)) or lost_by_rewriting(text)
-            ):
-                left_alone.append(path)
-                continue
-            updated = (_TOMBSTONE_HEADER if path == TOMBSTONES else "") + dump_yaml(
-                in_yaml(data)
-            )
-            if re.search(r"(^|\s)#", text):
-                comments_dropped.append(path)
-        else:
+        try:
+            follow(path)
+        except KeyError:  # it was deleted since the store was listed
             continue
-        if updated != text:
-            store.files[path] = updated
-            relinked.append(path)
-    return relinked, comments_dropped, left_alone
+        except (AcquaintError, OSError):  # not written: the rest still follows
+            left_alone.append(path)
+    return relinked, comments_dropped, list(dict.fromkeys(left_alone))
 
 
 def rename_entity(

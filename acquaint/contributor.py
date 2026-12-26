@@ -35,7 +35,7 @@ from collections.abc import Iterator
 from datetime import date
 from typing import Any, NamedTuple
 
-from acquaint.asks import ledger_lock
+from acquaint.locks import ledger_lock
 from acquaint.lookup import USABLE_STATUSES, identity_status, normalise_handle
 from acquaint.records import (
     KeyBeside,

@@ -89,7 +89,7 @@ def _seals(
                 )
         for file, line, text in _fact_lines(other):
             if any(
-                person_key(store, ref, handle_prefix=True) == person.key
+                person_key(store, ref, handle_prefix=True) in {person.key, *linked}
                 for ref in fact_tags(text)["sealed_from"]
             ):
                 facts.append({"entity": other.ref, "file": file, "line": line})

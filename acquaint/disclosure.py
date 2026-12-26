@@ -58,14 +58,14 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
 from acquaint.contributor import unread_identities
 from acquaint.lookup import _split_handle, find_entity, resolve_handle
 from acquaint.records import disclosed_refs, normalize_newlines, parse_log, source_kind
-from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store
+from acquaint.store import ENTRY_FILE, AcquaintError, Entity, Store, kind_dir
 from acquaint.trust import (
     CLEARANCE_KINDS,
     DEFAULT_TIER,
@@ -92,7 +92,9 @@ __all__ = [
     "may_see",
     "most_restrictive_reader",
     "parse_audience",
+    "meant_by_id",
     "person_key",
+    "sealed_people",
 ]
 
 #: What each tier may see outside the reader's own projects.
@@ -208,6 +210,17 @@ def _find_key(store: Store, ref: Any) -> str | None:
         return None
 
 
+def meant_by_id(keys: Collection[str]) -> str | None:
+    """Which of the records with one bare id a seal or a reader's name means: the person, else the only one, else none for sure.
+
+    >>> meant_by_id(["people/acme", "projects/acme"]), meant_by_id(["orgs/acme", "projects/acme"])
+    ('people/acme', None)
+    """
+    people = [k for k in keys if k.split("/", 1)[0] == kind_dir(_PERSON_KIND)]
+    found = people or list(keys)
+    return found[0] if len(found) == 1 else None
+
+
 def person_key(store: Store, ref: str, *, handle_prefix: bool = False) -> str | None:
     """A reference as a record key, a bare id preferring the person with that id (seals and readers name people).
 
@@ -220,9 +233,8 @@ def person_key(store: Store, ref: str, *, handle_prefix: bool = False) -> str | 
     elif ref.startswith("@"):
         return None
     if ":" not in ref and "/" not in ref:
-        people = [k for k in store.find_id(ref) if store[k].kind == _PERSON_KIND]
-        if len(people) == 1:
-            return people[0]
+        if key := meant_by_id(store.find_id(ref)):
+            return key
     return _find_key(store, ref)
 
 
@@ -601,20 +613,45 @@ def _uncertain_links(store: Store, entity: Entity, today: str) -> bool:
     )
 
 
+def sealed_people(
+    store: Store, refs: Iterable[str], people: Collection[str], *, today: str
+) -> tuple[set[str], bool]:
+    """Which of ``people`` (person keys) seals on ``refs`` hide something from, and whether that is sure.
+
+    A seal on an org, group or project is one on each person linked to it, and on each
+    whose links cannot all be followed. It is not sure when one of ``refs`` names no record.
+    """
+    links_of = {k: _links(store, store[k], today) for k in people}
+    uncertain = {k for k in people if _uncertain_links(store, store[k], today)}
+    keys, unresolved, _ = _sealed_by(store, refs, links_of, uncertain)
+    return keys & set(people), not unresolved
+
+
 def _sealed(
     store: Store,
     entity: Entity,
     links_of: Mapping[str, list[tuple[Entity, bool]]],
     uncertain: set[str],
 ) -> tuple[set[str], list[str], list[str]]:
-    """Person keys the record is sealed from, the seal entries that name no record, and those that name one nobody is linked to.
+    """:func:`_sealed_by` for the seals in a record's own page."""
+    refs = id_list(entity.meta.get("sealed_from"))
+    return _sealed_by(store, refs, links_of, uncertain)
+
+
+def _sealed_by(
+    store: Store,
+    refs: Iterable[str],
+    links_of: Mapping[str, list[tuple[Entity, bool]]],
+    uncertain: set[str],
+) -> tuple[set[str], list[str], list[str]]:
+    """Person keys that are sealed from, the seal entries that name no record, and those that name one nobody is linked to.
 
     A seal naming an org, group or project seals every person currently linked to it
     (a link's source and dates do not matter here: a seal only restricts), and every
     person in ``uncertain``, whose links cannot all be followed.
     """
     keys, unresolved, unlinked = set(), [], []
-    for ref in id_list(entity.meta.get("sealed_from")):
+    for ref in refs:
         key = person_key(store, ref, handle_prefix=True)
         if key is None:
             unresolved.append(ref)

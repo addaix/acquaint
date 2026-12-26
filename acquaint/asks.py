@@ -67,14 +67,12 @@ from __future__ import annotations
 from email.utils import getaddresses
 import os
 import re
-import threading
-import time
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, NoReturn
 
 from acquaint.digests import digests
+from acquaint.locks import DFLT_LOCK_TIMEOUT, ledger_lock, write_whole
 from acquaint.records import (
     blank_frontmatter,
     dump_yaml,
@@ -346,116 +344,12 @@ def read_said(entity: Entity) -> list[dict]:
     return _read(entity, SAID_FILE, "said")
 
 
-#: How long a writer waits for the file's lock (a write takes milliseconds).
-DFLT_LOCK_TIMEOUT = 10.0
-_process_locks: dict[tuple, threading.Lock] = {}
-_process_locks_guard = threading.Lock()
-
-
-@contextmanager
-def ledger_lock(
-    entity: Entity,
-    file: str,
-    *,
-    timeout: float = DFLT_LOCK_TIMEOUT,
-    stale: float | None = None,
-) -> Iterator[None]:
-    """Hold the exclusive right to change ``file`` (``asks.yaml``, ``said.yaml``) of ``entity``.
-
-    On disk: an operating-system lock (``flock``, ``msvcrt.locking`` on Windows) on a
-    hidden file beside the data (``.<file>.lock``), retried for ``timeout`` seconds. The
-    system drops it when its holder ends, whatever the way, so no lock is ever stale and
-    none is ever broken from under a live writer (``stale`` is ignored: kept so callers of
-    the first version still work). In memory (a ``dict`` store): a process lock. Read,
-    change and write the file inside it, or two writers can pick the same id or lose
-    each other's row (see :func:`update_rows`).
-    """
-    store = entity.store
-    if store.root is None:
-        with _process_locks_guard:
-            lock = _process_locks.setdefault(
-                (id(store.files), entity.key, file), threading.Lock()
-            )
-        if not lock.acquire(timeout=timeout):
-            raise AcquaintError(
-                f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)"
-            )
-        try:
-            yield
-        finally:
-            lock.release()
-        return
-    path = store.root / entity.key / f".{file}.lock"
-    fd = os.open(
-        path, os.O_CREAT | os.O_RDWR
-    )  # a persistent file: the lock is on it, not its existence
-    try:
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                _lock_fd(fd)
-                break
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise AcquaintError(
-                        f"{entity.key}/{file} is being written by someone else (waited {timeout:g}s)"
-                    ) from None
-                time.sleep(0.005)
-        try:
-            yield
-        finally:
-            _unlock_fd(fd)
-    finally:
-        os.close(fd)
-
-
-def _lock_fd(fd: int) -> None:
-    """Take the exclusive advisory lock on an open file, without blocking (``OSError`` when held)."""
-    try:
-        import fcntl
-
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except ImportError:  # Windows
-        import msvcrt
-
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-
-
-def _unlock_fd(fd: int) -> None:
-    try:
-        import fcntl
-
-        fcntl.flock(fd, fcntl.LOCK_UN)
-    except ImportError:  # Windows
-        import msvcrt
-
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-
-
-def _write_text(entity: Entity, file: str, text: str) -> None:
-    """Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it."""
-    store = entity.store
-    if store.root is None:
-        entity[file] = text
-        return
-    path = store.root / entity.key / file
-    temporary = path.with_name(f".{file}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        temporary.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(temporary, path)
-    finally:  # a failed rename (a file held open on Windows) must not leave the copy behind
-        if temporary.exists():
-            temporary.unlink()
-
-
 def write_asks(entity: Entity, rows: Sequence[dict]) -> None:
-    _write_text(entity, ASKS_FILE, dump_yaml({"asks": list(rows)}))
+    write_whole(entity, ASKS_FILE, dump_yaml({"asks": list(rows)}))
 
 
 def write_said(entity: Entity, rows: Sequence[dict]) -> None:
-    _write_text(entity, SAID_FILE, dump_yaml({"said": list(rows)}))
+    write_whole(entity, SAID_FILE, dump_yaml({"said": list(rows)}))
 
 
 def update_rows(

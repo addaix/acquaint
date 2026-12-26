@@ -142,10 +142,12 @@ def test_a_lapsed_open_tier_is_not_in_force_as_open(store, put):
 def test_seals_through_a_linked_record_and_rules_elsewhere(store, put):
     _fixture(store, put)
     put(store, "projects/osprey", meta={"name": "Osprey", "sealed_from": ["org:example-client"], "label_source": "operator"},
-        files={"rules.yaml": dump_yaml({"rules": [{"when": {"person": "person:ada"}, "do": {"channel": "email"}, "source": "operator"},
+        files={"views.md": "- Late. [sealed-from: heron] [source: operator]\n- Later. [sealed-from: bram] [source: operator]\n",
+               "rules.yaml": dump_yaml({"rules": [{"when": {"person": "person:ada"}, "do": {"channel": "email"}, "source": "operator"},
                                                    {"when": {"purpose": "adage"}, "do": {"channel": "chat"}, "source": "operator"}]})})
     result = review_person(store, "people/ada", today=TODAY)
     assert {"entity": "project:osprey", "sealed_from": "org:example-client", "via": "org:example-client", "label_source": "operator"} in result["seals"]
+    assert [f["line"] for f in result["fact_seals"] if f["entity"] == "project:osprey"] == [1], "she is linked to Heron"
     assert [r["rule"]["do"]["channel"] for r in result["rules_elsewhere"]] == ["email"], "a substring is not a mention"
 
 
