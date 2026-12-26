@@ -121,6 +121,11 @@ dropped from the file.
 | `write_asks`(entity, rows)                                                                          |                                                                                                                                                                                                                                                                                                    |
 | `write_said`(entity, rows)                                                                          |                                                                                                                                                                                                                                                                                                    |
 
+### Classes
+
+| [`SentRecords`](#acquaint.asks.SentRecords)([records, unreadable])   | Sent records, and the names of those that could not be read (`unreadable`; a slice or a copy is a plain list, without them).   |
+|---------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+
 ### acquaint.asks.ASK_PHASES *= ('requested', 'countered', 'promised', 'delivered', 'satisfied', 'declined', 'withdrawn', 'reneged', 'lapsed')*
 
 The steps of a conversation for action, the open ones first.
@@ -162,6 +167,12 @@ How the operator is written in `from`, `to`, `next` and `readers` (any case is r
 ### acquaint.asks.PHASE_STATE *= {'countered': 'open', 'declined': 'declined', 'delivered': 'open', 'lapsed': 'withdrawn', 'promised': 'open', 'reneged': 'withdrawn', 'requested': 'open', 'satisfied': 'answered', 'withdrawn': 'withdrawn'}*
 
 The state each phase reads as, for a reader that knows only `state`.
+
+### *class* acquaint.asks.SentRecords(records=(), `*`, unreadable=())
+
+Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
+
+Sent records, and the names of those that could not be read (`unreadable`; a slice or a copy is a plain list, without them).
 
 ### acquaint.asks.ask_problems(entity, `*`, today=None, stale_days=14)
 
@@ -466,6 +477,8 @@ Open a proposed `request` row (an awaited reply) for each sent message that expe
 one, on the record of each recipient: [`asks_from_sent()`](#acquaint.asks.asks_from_sent) over `read(since=since)`
 (correspond’s records by default). A row whose source already opened one is not opened
 again. Nothing is written unless `write`; the result lists what was (or would be) added.
+`unreadable` is there when `read` names records it could not read: no row is opened
+for them (see [`SentRecords`](#acquaint.asks.SentRecords)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -481,10 +494,12 @@ Every row of the entity’s `asks.yaml`, malformed ones included (empty when the
 
 The default reader for [`propose_from_sent()`](#acquaint.asks.propose_from_sent): correspond’s outbound records that
 were sent (`correspond drafts --state sent`); [`asks_from_sent()`](#acquaint.asks.asks_from_sent) keeps those that
-expect a reply or carry promises.
+expect a reply or carry promises. The damaged records are named in `unreadable`,
+whatever their state and time: correspond names them before it filters (an older one
+names none).
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`SentRecords`](#acquaint.asks.SentRecords)
 
 ### acquaint.asks.read_register(row, registers)
 

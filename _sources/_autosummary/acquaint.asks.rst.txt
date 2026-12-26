@@ -62,3 +62,9 @@ acquaint.asks
       write_asks
       write_said
    
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      SentRecords
+   

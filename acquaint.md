@@ -1,4 +1,4 @@
-> built 2026-12-26 01:24 UTC from dbf01ae (main) · acquaint 0.0.88. Details: build_info.json
+> built 2026-12-26 01:51 UTC from d8c0e0d (main) · acquaint 0.0.89. Details: build_info.json
 
 # index.html.md
 
@@ -838,6 +838,11 @@ dropped from the file.
 | `write_asks`(entity, rows)                                                                          |                                                                                                                                                                                                                                                                                                    |
 | `write_said`(entity, rows)                                                                          |                                                                                                                                                                                                                                                                                                    |
 
+### Classes
+
+| [`SentRecords`](_autosummary/acquaint.asks.html.md#acquaint.asks.SentRecords)([records, unreadable])   | Sent records, and the names of those that could not be read (`unreadable`; a slice or a copy is a plain list, without them).   |
+|---------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+
 ### acquaint.asks.ASK_PHASES *= ('requested', 'countered', 'promised', 'delivered', 'satisfied', 'declined', 'withdrawn', 'reneged', 'lapsed')*
 
 The steps of a conversation for action, the open ones first.
@@ -879,6 +884,12 @@ How the operator is written in `from`, `to`, `next` and `readers` (any case is r
 ### acquaint.asks.PHASE_STATE *= {'countered': 'open', 'declined': 'declined', 'delivered': 'open', 'lapsed': 'withdrawn', 'promised': 'open', 'reneged': 'withdrawn', 'requested': 'open', 'satisfied': 'answered', 'withdrawn': 'withdrawn'}*
 
 The state each phase reads as, for a reader that knows only `state`.
+
+### *class* acquaint.asks.SentRecords(records=(), `*`, unreadable=())
+
+Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
+
+Sent records, and the names of those that could not be read (`unreadable`; a slice or a copy is a plain list, without them).
 
 ### acquaint.asks.ask_problems(entity, `*`, today=None, stale_days=14)
 
@@ -1183,6 +1194,8 @@ Open a proposed `request` row (an awaited reply) for each sent message that expe
 one, on the record of each recipient: [`asks_from_sent()`](_autosummary/acquaint.asks.html.md#acquaint.asks.asks_from_sent) over `read(since=since)`
 (correspond’s records by default). A row whose source already opened one is not opened
 again. Nothing is written unless `write`; the result lists what was (or would be) added.
+`unreadable` is there when `read` names records it could not read: no row is opened
+for them (see [`SentRecords`](_autosummary/acquaint.asks.html.md#acquaint.asks.SentRecords)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1198,10 +1211,12 @@ Every row of the entity’s `asks.yaml`, malformed ones included (empty when the
 
 The default reader for [`propose_from_sent()`](_autosummary/acquaint.asks.html.md#acquaint.asks.propose_from_sent): correspond’s outbound records that
 were sent (`correspond drafts --state sent`); [`asks_from_sent()`](_autosummary/acquaint.asks.html.md#acquaint.asks.asks_from_sent) keeps those that
-expect a reply or carry promises.
+expect a reply or carry promises. The damaged records are named in `unreadable`,
+whatever their state and time: correspond names them before it filters (an older one
+names none).
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`SentRecords`](_autosummary/acquaint.asks.html.md#acquaint.asks.SentRecords)
 
 ### acquaint.asks.read_register(row, registers)
 
@@ -5171,18 +5186,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 01:24 UTC** from commit dbf01ae on branch main, for **acquaint 0.0.88** (from pyproject.toml).
+This documentation was built on **2026-12-26 01:51 UTC** from commit d8c0e0d on branch main, for **acquaint 0.0.89** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.88) is behind the latest release on PyPI (0.0.89): `pip install acquaint` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dbf01ae9764ffc29260c04fb6cdee1e47fc9717f |
+| Commit              | d8c0e0d9fff12f74d8c0c19cdc7c85969d03c6bd |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5193,9 +5206,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51876466413                                                                   |
+| Run          | 51879252033                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dbf01ae9764ffc29260c04fb6cdee1e47fc9717f (in the history of the built commit) |
+| Event commit | d8c0e0d9fff12f74d8c0c19cdc7c85969d03c6bd (in the history of the built commit) |
 
 ## Tools
 
@@ -5220,13 +5233,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.89, newer than the documented version (0.0.88).
+Latest release: 0.0.89, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout dbf01ae9764ffc29260c04fb6cdee1e47fc9717f
+git checkout d8c0e0d9fff12f74d8c0c19cdc7c85969d03c6bd
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
