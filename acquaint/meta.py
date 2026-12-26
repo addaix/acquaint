@@ -73,11 +73,11 @@ def _link_states(person, target_ref: str, today: str) -> list[str]:
     ]
 
 
-#: What to do about a link that is there and does not count today.
+#: What to do about a link that is there and does not count today; of several, the first here.
 _LINK_FIXES = {
-    "ended": "their link to it ended; if they belong to it again, add a new one",
     "future": "their link to it has not begun; correct its `since` if it has",
     "unreadable": "their link to it has a date not written YYYY-MM-DD; correct it",
+    "ended": "their link to it ended; if they belong to it again, add a new one",
 }
 
 
@@ -191,11 +191,12 @@ def todo_preflight(
         if "current" not in states:
             fix = f"add to {person.key}/links.yaml: `- {{to: {target}, relation: <their role>, since: <date>, source: <where you learned it>}}`"
             if states:
-                fix = f"{_LINK_FIXES[states[-1]]} ({person.key}/links.yaml)"
+                state = min(states, key=list(_LINK_FIXES).index)
+                fix = f"{_LINK_FIXES[state]} ({person.key}/links.yaml)"
             problem(
                 "membership",
                 f"{person.ref} is not linked to {target}"
-                + (f" today ({states[-1]} link)" if states else ""),
+                + (f" today ({state} link)" if states else ""),
                 fix,
             )
         rows.append({"ref": person.ref, "name": person.name, "github": login})

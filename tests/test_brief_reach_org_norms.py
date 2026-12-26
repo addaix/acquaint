@@ -157,5 +157,5 @@ def test_the_brief_lists_only_the_affiliations_of_today(store, put):
     ]
     put(store, "people/ada-lovelace", meta={"name": "Ada Lovelace"}, files={"links.yaml": dump_yaml({"links": links})})
     brief = compose_brief(store, "people/ada-lovelace", today=TODAY)
-    assert brief["affiliations"] == ["org:acme · member", "org:cedar · adviser"]
+    assert brief["affiliations"] == ["org:acme · member", "org:cedar · adviser", "org:elm · member · a date that cannot be read"]
     assert "birch" not in brief["text"].split("## Affiliations", 1)[1].split("\n## ", 1)[0]

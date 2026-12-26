@@ -10,10 +10,10 @@ import pytest
 
 from acquaint import digests as digests_module
 from acquaint.digests import append_batch, find_digest, mark_digest, new_digest, sweep_digests
-from acquaint.edit import append_observation, new_entity, rename_entity
+from acquaint.edit import append_observation, forget_entity, new_entity, rename_entity
 from acquaint.locks import LockTimeout, ledger_lock, write_whole
 from acquaint.records import load_yaml
-from acquaint.store import Store
+from acquaint.store import AcquaintError, Store
 
 TODAY = "2026-09-11"
 KEY = "people/ada-lovelace"
@@ -176,3 +176,34 @@ def test_a_whole_write_keeps_who_may_read_the_file_and_goes_through_a_link(on_di
     path.symlink_to(elsewhere)
     write_whole(on_disk[KEY], "identities.yaml", "identities: []\n")
     assert path.is_symlink() and elsewhere.read_text() == "identities: []\n"
+
+
+@pytest.mark.parametrize("file", ["asks.yaml", "digests/x.md"])
+def test_a_record_that_is_gone_does_not_come_back_with_one_file(on_disk, file):
+    entity = on_disk[KEY]
+    forget_entity(on_disk, "person:ada-lovelace", confirm=True, today=TODAY)
+    with pytest.raises(AcquaintError, match="not there any more"):
+        write_whole(entity, file, "x: 1\n")
+    assert not (on_disk.root / KEY).exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no such modes there")
+def test_the_copy_being_written_is_nobody_elses_to_read(on_disk, monkeypatch):
+    path = on_disk.root / KEY / "identities.yaml"
+    path.chmod(0o600)
+    seen = []
+    monkeypatch.setattr("acquaint.locks.shutil.copymode", lambda _, temporary: seen.append(stat.S_IMODE(os.stat(temporary).st_mode)))
+    write_whole(on_disk[KEY], "identities.yaml", "identities: []\n")
+    assert seen == [0o600]
+
+
+def test_a_rename_and_a_new_digest_take_the_lock_of_the_digests(ada, monkeypatch):
+    new_entity(ada, "project", "Heron", today=TODAY)
+    ada.files[f"{KEY}/digests/x.md"] = "- About project:heron [source: operator]\n"
+    monkeypatch.setattr("acquaint.edit.RELINK_LOCK_TIMEOUT", 0.05)
+    monkeypatch.setattr(digests_module, "ledger_lock", lambda entity, file: ledger_lock(entity, file, timeout=0.05))
+    with ledger_lock(ada[KEY], "digests"):
+        with pytest.raises(LockTimeout):
+            new_digest(ada[KEY], REF, today=TODAY)
+        result = rename_entity(ada, "project:heron", "osprey", today=TODAY)
+    assert result["not_relinked"] == [f"{KEY}/digests/x.md"]

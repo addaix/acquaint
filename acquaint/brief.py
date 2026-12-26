@@ -658,9 +658,12 @@ def compose_brief(
     org_norms = _org_norms(store, entity, today, skip=project_key)
 
     affiliations = [
-        " · ".join(str(link[k]) for k in ("to", "relation", "role") if link.get(k))
+        " · ".join(
+            [str(link[k]) for k in ("to", "relation", "role") if link.get(k)]
+            + (["a date that cannot be read"] if state == "unreadable" else [])
+        )
         for link in entity.links
-        if link_state(link, today=today) == "current"
+        if (state := link_state(link, today=today)) in ("current", "unreadable")
     ]
     observations, from_callers = _recent_observations(
         entity, budgets["brief_observations"]

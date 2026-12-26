@@ -130,6 +130,18 @@ def test_part_of_somebody_elses_full_name_is_theirs(pages, text, mentioned):
     assert result["mentioned"] == mentioned
 
 
+@pytest.mark.parametrize("text", ["Ada\nPage and Tom  Page came.", "J. Page and Tom Page came."])
+def test_a_full_name_over_a_line_end_or_with_an_initial_is_one_name(pages, put, text):
+    put(pages, "people/j-page", meta={"name": "J. Page"})
+    result = check_text(pages, text)
+    assert result["conflations"] == [] and result["ambiguous"] == []
+
+
+def test_two_people_with_one_full_name_are_still_ambiguous(pages, put):
+    put(pages, "people/tom-page-2", meta={"name": "Tom Page"})
+    assert {"form": "tompage", "ids": ["tom-page", "tom-page-2"]} in check_text(pages, "Tom Page came.")["ambiguous"]
+
+
 def test_a_part_of_a_name_that_stands_alone_still_counts(pages):
     result = check_text(pages, "Tom Page wrote. Ask Tom or Page.")
     assert [(c["id"], c["forms"]) for c in result["conflations"]] == [("tom-page", ["Tom", "Page"])]

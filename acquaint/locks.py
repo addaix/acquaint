@@ -122,20 +122,37 @@ def _unlock_fd(fd: int) -> None:
 
 
 def write_whole(entity: Entity, file: str, text: str) -> None:
-    """Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it and a write that fails leaves the old one."""
+    """Write a file whole: on disk through a temporary file and a rename, so a reader never sees half of it and a write that fails leaves the old one.
+
+    The record must be there: one that was forgotten or renamed meanwhile does not come
+    back with this file alone (:class:`AcquaintError`).
+    """
     store = entity.store
     if store.root is None:
         entity[file] = text
         return
     # through a link, as a plain write would go: the rename must not replace the link itself
     path = Path(os.path.realpath(store.root / entity.key / file))
-    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        temporary.write_text(text, encoding="utf-8", newline="\n")
-        if path.exists():
+        if "/" in file:  # ``digests/``: never the record's own folder
+            path.parent.mkdir(exist_ok=True)
+        is_there = path.exists()
+        # until it has the mode of the file it replaces, nobody else reads it
+        fd = os.open(
+            temporary,
+            os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+            0o600 if is_there else 0o666,
+        )
+        with open(fd, "w", encoding="utf-8", newline="\n") as whole:
+            whole.write(text)
+        if is_there:
             shutil.copymode(path, temporary)  # who may read it does not change
         os.replace(temporary, path)
+    except FileNotFoundError as error:
+        raise AcquaintError(
+            f"{entity.key} is not there any more (forgotten, or renamed), so {file} was not written"
+        ) from error
     finally:  # a failed rename (a file held open on Windows) must not leave the copy behind
         if temporary.exists():
             temporary.unlink()

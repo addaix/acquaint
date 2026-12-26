@@ -103,3 +103,12 @@ def test_a_new_link_counts_beside_one_that_ended():
     for order in (links, links[::-1]):
         person["links.yaml"] = dump_yaml({"links": order})
         assert meta.todo_preflight(_store(**{"ada-lovelace": person}), "example-org", ["ada-lovelace"], run=_gh(), today="2026-09-11")["ok"]
+
+
+def test_a_link_still_to_begin_is_said_before_one_that_ended():
+    person = _person("Ada Lovelace")
+    links = [{"to": "org:example-org", "since": "2027-01-01"}, {"to": "org:example-org", "until": "2025-01-31"}]
+    for order in (links, links[::-1]):
+        person["links.yaml"] = dump_yaml({"links": order})
+        found = meta.todo_preflight(_store(**{"ada-lovelace": person}), "example-org", ["ada-lovelace"], run=_gh(), today="2026-09-11")
+        assert "has not begun" in found["problems"][0]["fix"]

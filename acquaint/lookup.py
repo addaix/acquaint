@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from collections.abc import Collection
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from acquaint.records import load_yaml
@@ -300,31 +302,39 @@ def check_text(store: Store, text: str) -> dict[str, Any]:
     """
     entities, broken = _readable(store)
     found: list[tuple[str, int, str]] = []
-    full_names: list[tuple[str, int, int]] = []
+    full_names: dict[int, dict[int, set[str]]] = {}  # by where one starts and ends
+    longest = 0
     for key, entity in entities.items():
-        whole = {f for f in (entity.slug, entity.name, *entity.aka) if re.search(r"\w[\s-]+\w", f)}  # fmt: skip
+        whole = {f for f in (entity.slug, entity.name, *entity.aka) if re.search(r"\w\.?[\s-]+\w", f)}  # fmt: skip
         for form in entity.surface_forms:
             if len(form) < 3:
                 continue
-            for hit in re.finditer(rf"(?<![\w@]){re.escape(form)}(?!\w)", text, re.I):
+            words = r"\s+".join(map(re.escape, form.split()))  # over a line end too
+            for hit in re.finditer(rf"(?<![\w@]){words}(?!\w)", text, re.I):
                 found.append((key, hit.start(), hit.group(0)))
                 if form in whole:
-                    full_names.append((key, *hit.span()))
+                    ends = full_names.setdefault(hit.start(), {})
+                    ends.setdefault(hit.end(), set()).add(key)
+                    longest = max(longest, len(hit.group(0)))
+    starts = sorted(full_names)
 
-    def whose_name(start: int, form: str) -> set[str]:
+    @lru_cache(maxsize=None)
+    def whose_name(start: int, end: int) -> frozenset[str]:
         """Whose longer full name the hit is part of: the ``Page`` of ``Tom Page`` is Tom's."""
-        end = start + len(form)
-        return {
+        near = starts[bisect_left(starts, end - longest) : bisect_right(starts, start)]
+        return frozenset(
             key
-            for key, first, last in full_names
-            if first <= start and end <= last and last - first > len(form)
-        }
+            for first in near
+            for last, keys in full_names[first].items()
+            if end <= last and last - first > end - start
+            for key in keys
+        )
 
     hits: dict[str, list[tuple[int, str]]] = {}
     owners: dict[str, set[str]] = {}
     for key, start, form in found:
-        whose = whose_name(start, form)
-        if not whose - {key}:
+        whose = whose_name(start, start + len(form))
+        if len(whose) == (key in whose):  # nobody else's
             hits.setdefault(key, []).append((start, form))
         if not whose:
             owners.setdefault(normalize(form), set()).add(key)

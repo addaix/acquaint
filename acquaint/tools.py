@@ -1017,7 +1017,7 @@ def rename(entity: str, to: str, *, data_dir: str | None = None) -> dict:
     store = _store(data_dir)
     result = rename_entity(store, find_entity(store, entity, names=False), to)
     by_hand = "".join(
-        f"; {path} could not be changed (it cannot be read whole, or someone was writing it), so change the old id there by hand"
+        f"; {path} could not be changed (it cannot be read whole, someone was writing it, or an id there names more than one record), so check the old id there by hand"
         for path in result["not_relinked"]
     )
     return {
