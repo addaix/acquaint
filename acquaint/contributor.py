@@ -380,9 +380,10 @@ def _plain_digits(text: str) -> str:
     return text
 
 
-def _numbers_ending(text: str, last: str) -> Iterator[_Number]:
+def _numbers_ending(text: str, last: str) -> Iterator[tuple[_Number, bool]]:
     """The telephone numbers of a text that end with the digits ``last``. Where it is not sure
-    whether what stands before is a part of the number or another one, both."""
+    whether what stands before is a part of the number or another one, both. With each,
+    whether it is over there: more digits after a space may be the rest of it, or not."""
 
     def can_start(head: str, start: int) -> bool:
         before = head[:start]
@@ -404,9 +405,10 @@ def _numbers_ending(text: str, last: str) -> Iterator[_Number]:
     seen = set()
     for found in re.finditer(rf"{_GAP.join(last)}(?!\d)", text):
         before = text[max(0, found.start() - _HEAD_CHARS) : found.start()]
-        if before in seen or not can_end(text[found.end() : found.end() + _HEAD_CHARS]):
+        is_over = can_end(text[found.end() : found.end() + _HEAD_CHARS])
+        if (before, is_over) in seen:
             continue
-        seen.add(before)
+        seen.add((before, is_over))
         head = _HEAD.search(before)[0]
         starts = [m.start() for m in re.finditer(r"(?<!\d)\d", head)]
         if not head[-1:].isdecimal():
@@ -417,7 +419,7 @@ def _numbers_ending(text: str, last: str) -> Iterator[_Number]:
             digits = re.sub(r"\D", "", head[start:]) + last
             if len(digits) <= _NUMBER_DIGITS[1] and can_start(head, start):
                 has_plus = head.startswith("+") and not re.search(r"\d", head[:start])
-                yield _number(digits, has_plus)
+                yield _number(digits, has_plus), is_over
 
 
 def _names_number(text: str, value: str) -> bool:
@@ -434,17 +436,18 @@ def _names_number(text: str, value: str) -> bool:
     ends = [m.end() for m in re.finditer(r"\d(?!\d)", value)]
     if len(ends) > _MOST_NUMBERS * _NUMBER_DIGITS[0]:
         return True
-    asked: dict[str, list[_Number]] = {}
+    asked: dict[str, list[tuple[_Number, bool]]] = {}
     for end in ends:
         digits = re.sub(r"\D", "", value[max(0, end - _HEAD_CHARS) : end])[-least:]
         if len(digits) == least and digits not in asked:
             asked[digits] = list(_numbers_ending(value, digits))
+    # two numbers that both go on have only their beginning in common
     return any(
-        mine.may_be(theirs)
+        (mine_is_over or theirs_is_over) and mine.may_be(theirs)
         for last, numbers in asked.items()
         if numbers
-        for theirs in _numbers_ending(text, last)
-        for mine in numbers
+        for theirs, theirs_is_over in _numbers_ending(text, last)
+        for mine, mine_is_over in numbers
     )
 
 

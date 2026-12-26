@@ -636,6 +636,12 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
         ("phone:+1 212 555 0199", "phone:+1 212 555 0123", False),
         ("phone:+44 20 7946 0456", "phone:+44 20 7946 0123", False),
         ("whatsapp:+49 171 234 5679", "phone:+49 171 234 5678", False),
+        # a number with something short after it
+        ("phone:0612345678 / 79", "phone:+33612345678", True),
+        ("phone:0612345678 (24/7)", "phone:+33612345678", True),
+        ("phone:06 12 34 56 78 - 12", "phone:+33612345678", True),
+        ("phone:+33612345678", "phone:+33612345678 12", True),
+        ("phone:0612345678", "phone:+33612345678 2026", True),
         ("phone:+33 6 12 34 56 78 #4", "phone:0612345678", True),
         ("phone:06 12 34 56 78 07 12 34 56 79", "phone:+33612345678", True),
         ("phone:+45 7783-90-13", "whatsapp:+4577839013", True),
