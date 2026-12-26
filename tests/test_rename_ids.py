@@ -363,6 +363,20 @@ def test_an_id_is_left_as_it_was_typed_when_it_still_names_the_same_record(peopl
     assert people["people/ada-lovelace"].meta["sealed_from"] == ["Osprey"] and result["not_relinked"] == []
 
 
+def test_the_files_are_named_in_one_order_whatever_order_a_disk_lists_them_in():
+    class Backwards(dict):
+        def __iter__(self):
+            return iter(sorted(super().__iter__(), reverse=True))
+
+    store = Store(files=Backwards())
+    for name in ("Bram Example", "Zoe Example", "Cy Example", "Mel Example"):
+        new_entity(store, "person", name, today=TODAY)
+    linked = [f"people/{who}-example/links.yaml" for who in ("cy", "mel", "zoe")]
+    for path in linked:
+        store.files[path] = "links:\n- {to: bram-example, relation: knows}\n"
+    assert rename_entity(store, "bram-example", "bram-weaver", today=TODAY)["relinked"] == linked
+
+
 def test_a_file_is_named_once(people, monkeypatch):
     from acquaint import edit
 

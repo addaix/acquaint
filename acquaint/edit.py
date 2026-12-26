@@ -708,7 +708,7 @@ def _relink(
             with ledger_lock(entity, lock, timeout=RELINK_LOCK_TIMEOUT):
                 relink(path, lambda text: write_whole(entity, name, text))
 
-    for path in list(store.files):
+    for path in sorted(store.files):  # a disk lists its files in any order
         if "/log/" in path or "/research/" in path:
             continue
         if path.endswith(f"/{CONTRIBUTOR_FILE}"):

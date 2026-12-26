@@ -748,6 +748,83 @@ def test_asks_from_sent_through_the_tool_links_handles_as_resolve_does(tmp_path,
     assert row["source"] == "correspond:d7" and row["proposed"]
 
 
+@pytest.fixture
+def correspond_answers(monkeypatch):
+    """A correspond whose ``drafts`` answers as told; it need not be installed."""
+    import sys
+    import types
+
+    def answer(**found):
+        package, its_tools = types.ModuleType("correspond"), types.ModuleType("correspond.tools")
+        its_tools.drafts = lambda **kw: found
+        package.tools = its_tools
+        monkeypatch.setitem(sys.modules, "correspond", package)
+        monkeypatch.setitem(sys.modules, "correspond.tools", its_tools)
+
+    return answer
+
+
+@pytest.fixture
+def ada_by_mail(tmp_path):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.remember("ada-lovelace", "email:ada@example.org", kind="identity", source="operator", data_dir=data)
+    return data
+
+
+def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_row(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[SENT], unreadable=["dbad", "d, worse\n"])
+    for write in (False, True):
+        got = tools.asks_from_sent(write=write, data_dir=ada_by_mail)
+        assert got["ok"] and [r["key"] for r in got["added"]] == ["people/ada-lovelace"]
+        assert got["unreadable"] == ["dbad", "d, worse\n"]
+        assert got["summary"].endswith("; correspond could not read 'dbad', 'd, worse\\n'")
+        [warning] = got["warnings"]
+        assert warning.startswith("correspond could not read 'dbad', 'd, worse\\n': this run opened no row from what is damaged")
+
+
+def test_a_record_that_was_damaged_after_its_row_was_opened_is_not_called_unanswered(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[SENT])
+    tools.asks_from_sent(write=True, data_dir=ada_by_mail)
+    correspond_answers(ok=True, drafts=[], unreadable=[SENT["id"]])
+    got = tools.asks_from_sent(write=True, data_dir=ada_by_mail)
+    assert got["added"] == [] and got["unreadable"] == [SENT["id"]] and "this run" in got["warnings"][0]
+    assert len(tools.asks("ada-lovelace", data_dir=ada_by_mail)["asks"]) == 1
+
+
+def test_very_many_damaged_records_are_counted_not_listed_in_the_summary(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[], unreadable=[f"d{n}" for n in range(300)])
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert len(got["unreadable"]) == 300 and len(got["warnings"]) == 1
+    assert "'d4' and 295 more record(s)" in got["summary"] and len(got["summary"]) < 300
+
+
+@pytest.mark.parametrize("unreadable, named", [(None, []), ("dbad", []), (5, []), ([7], ["7"])], ids=str)
+def test_the_reader_names_records_as_text_or_none(correspond_answers, unreadable, named):
+    from acquaint.asks import SentRecords, read_correspond_sent
+
+    correspond_answers(ok=True, drafts=[SENT], unreadable=unreadable)
+    found = read_correspond_sent()
+    assert isinstance(found, SentRecords) and found == [SENT] and found.unreadable == named
+
+
+def test_a_reader_of_ones_own_may_say_that_none_was_damaged(tmp_path):
+    from acquaint.asks import SentRecords
+    from acquaint.store import Store
+
+    records = SentRecords([SENT])
+    records.unreadable = None
+    assert "unreadable" not in propose_from_sent(Store(tmp_path), resolve=lambda handle: None, read=lambda since=None: records)
+
+
+@pytest.mark.parametrize("answer", [{}, {"unreadable": []}, {"unreadable": None}], ids=["an older correspond", "none", "null"])
+def test_nothing_is_said_when_every_sent_record_was_read(tmp_path, correspond_answers, answer):
+    correspond_answers(ok=True, drafts=[SENT], **answer)
+    got = tools.asks_from_sent(data_dir=str(tmp_path))
+    assert got["ok"] and got["records"] == 1
+    assert not {"unreadable", "warnings"} & set(got) and "could not read" not in got["summary"]
+
+
 def test_ask_migrate_leaves_a_ledger_with_nothing_to_change_alone_and_reports_an_unreadable_one(tmp_path):
     data = str(tmp_path)
     tools.new("person", "Ada Lovelace", data_dir=data)
