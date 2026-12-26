@@ -530,6 +530,229 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
 
 
 @pytest.mark.parametrize(
+    "recorded, asked, doubt",
+    [
+        # an address on a host that does not have the platform's name
+        ("web:https://t.me/ada", "telegram:ada", True),
+        ("web:t.me/ada?start=1", "telegram:ada", True),
+        ("web:ada.t.me", "telegram:ada", True),
+        ("web:https://x.com/Ada", "twitter:ada", True),
+        ("web:https://x.com/ada", "x:ada", True),
+        ("web:https://twitter.com/ada", "x:ada", True),
+        ("web:https://octo-ada.github.io", "github:octo-ada", True),
+        ("web:https://octo-ada.github.io/", "github:octo-ada", True),
+        ("web:octo-ada.github.io", "github:octo-ada", True),
+        ("web:https://wa.me/33612345678", "whatsapp:+33612345678", True),
+        ("web:https://bsky.app/profile/ada.example.org", "bluesky:ada.example.org", True),
+        ("web:https://t.me/bram", "telegram:ada", False),
+        ("web:https://at.me/ada", "telegram:ada", False),
+        ("web:https://t.me.example.org/ada", "telegram:ada", False),
+        ("web:https://xx.com/ada", "twitter:ada", False),
+        ("web:https://t.me/ada", "github:ada", False),
+        ("web:https://octo-ada.github.io/loom", "github:octo-ada", False),
+        # one platform with two names
+        ("x:ada", "twitter:ada", True),
+        ("twitter:Ada", "x:ada", True),
+        ("x:bram", "twitter:ada", False),
+        # a domain name as the handle
+        ("bluesky:ada.example.org", "bluesky:ada", True),
+        ("bluesky:ada", "bluesky:ada.example.org", True),
+        ("bluesky:ada.example.net", "bluesky:ada.example.org", False),
+        ("bluesky:bram.example.org", "bluesky:ada", False),
+        ("bluesky:bram.ada.example.org", "bluesky:ada", False),
+        # a number with and without the code of its country
+        ("phone:0612345678", "phone:+33612345678", True),
+        ("phone:06 12 34 56 78", "phone:0033612345678", True),
+        ("phone:+33612345678", "phone:0612345678", True),
+        ("phone:+33 (0)6 12 34 56 78", "phone:0612345678", True),
+        ("phone:(212) 555-0123", "phone:+12125550123", True),
+        ("phone:89125550123", "phone:+79125550123", True),
+        ("phone:+79125550123", "phone:89125550123", True),
+        ("phone:06 30 555 0123", "phone:+36305550123", True),
+        ("phone:+44612345678", "phone:+33612345678", False),
+        ("phone:+44 612 345 678", "phone:+33612345678", False),
+        ("phone:0712345678", "phone:+33612345678", False),
+        ("phone:+33712345678", "phone:0612345678", False),
+        ("phone:345678", "phone:+33612345678", False),
+        # one number on two platforms
+        ("phone:+33 6 12 34 56 78", "whatsapp:+33612345678", True),
+        ("whatsapp:33612345678", "phone:+33612345678", True),
+        ("signal:0612345678", "whatsapp:+33612345678", True),
+        ("phone:+33612345679", "whatsapp:+33612345678", False),
+        ("github:33612345678", "phone:+33612345678", False),
+        ("telegram:12345", "phone:12345", False),
+        ("telephone:+33612345678", "phone:+33612345678", True),
+        ("work_phone:0612345678", "phone:+33612345678", True),
+        ("sms:+33612345678", "imessage:0612345678", True),
+        ("tg:33612345678", "phone:+33612345678", True),
+        ("web:https://wa.me/33612345678", "phone:+33612345678", True),
+        ("web:https://t.me/+33612345678", "phone:0612345678", True),
+        ("web:tel:+33612345678", "phone:+33612345678", True),
+        ("web:https://example.org/33612345678", "phone:+33612345678", False),
+        # a number in one word, or as an email is written
+        ("whatsapp:33612345678@example.org", "whatsapp:+33612345678", True),
+        ("whatsapp:33612345678@example.com", "phone:+33612345678", True),
+        ("phone:+12125550123x45", "phone:+12125550123", True),
+        ("telegram:ada1234567", "phone:01234567", False),
+        # the 0 that is dialled at home, after the code of the country
+        ("phone:+33 06 12 34 56 78", "phone:+33612345678", True),
+        ("phone:+33612345678", "phone:+33 (06) 12 34 56 78", True),
+        ("phone:0033 0612345678", "phone:0612345678", True),
+        ("phone:+33 ( 0 ) 612345678", "phone:+33612345678", True),
+        ("phone:+353871234567", "phone:087 123 4567", True),
+        ("phone:0501234567", "phone:+971501234567", True),
+        ("phone:80291234567", "phone:+375291234567", True),
+        ("phone:8 601 23456", "phone:+37060123456", True),
+        ("phone:+37060123456", "phone:8 601 23456", True),
+        ("phone:011 33 6 12 34 56 78", "phone:+33612345678", True),
+        ("phone:33612345678", "phone:0612345678", True),
+        ("phone:6123456", "phone:+3546123456", True),
+        ("phone:612345", "phone:+290612345", False),
+        # more than one number, and an extension, on either side
+        ("phone:0612345678 / 0712345678", "phone:+33712345678", True),
+        ("phone:+33712345678", "phone:0612345678 / 0712345678", True),
+        ("phone:+33612345678", "phone:+33612345678 ext 4", True),
+        ("phone:0612345678 0712345678", "phone:+33612345678", True),
+        ("phone:since 2026-12-24 0612345678", "phone:+33612345678", True),
+        ("phone:\u0660\u0666\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668", "phone:+33612345678", True),
+        # another number that ends the same
+        ("phone:+1 415 555 0123", "phone:2125550123", False),
+        ("phone:+1 415 555 0123", "phone:+1 212 555 0123", False),
+        ("phone:0799912345678", "phone:+33612345678", False),
+        ("phone:+44/612345678", "phone:+33612345678", False),
+        ("phone:+612345678 ext 1", "phone:0612345678 ext 2", False),
+        # one number after another, or after something else
+        ("phone:12, 612345678", "phone:+33612345678", True),
+        ("phone:2 0612345678", "phone:+33612345678", True),
+        ("phone:+33612345678 712345678", "phone:+33712345678", True),
+        ("phone:0612345678 ext 4", "phone:612 345 678 ext 5", True),
+        ("phone:01133612345678", "phone:0612345678", True),
+        ("phone:since 2026-12-24", "phone:20261224", False),
+        *((f"{platform}:0612345678", "phone:+33612345678", True) for platform in ("mobile", "landline", "wa", "telegram", "facetime", "viber", "tel", "cell", "fax")),
+        ("reddit:0612345678", "phone:+33612345678", False),
+        # colleagues on one exchange, or in one block of numbers
+        ("phone:+33 6 12 34 56 79", "phone:+33 6 12 34 56 78", False),
+        ("phone:06 12 34 56 79", "phone:06 12 34 56 78", False),
+        ("phone:+1 212 555 0199", "phone:+1 212 555 0123", False),
+        ("phone:+44 20 7946 0456", "phone:+44 20 7946 0123", False),
+        ("whatsapp:+49 171 234 5679", "phone:+49 171 234 5678", False),
+        # a number with something short after it
+        ("phone:0612345678 / 79", "phone:+33612345678", True),
+        ("phone:0612345678 (24/7)", "phone:+33612345678", True),
+        ("phone:06 12 34 56 78 - 12", "phone:+33612345678", True),
+        ("phone:+33612345678", "phone:+33612345678 12", True),
+        ("phone:0612345678", "phone:+33612345678 2026", True),
+        ("phone:+33 6 12 34 56 78 #4", "phone:0612345678", True),
+        ("phone:06 12 34 56 78 07 12 34 56 79", "phone:+33612345678", True),
+        ("phone:+45 7783-90-13", "whatsapp:+4577839013", True),
+        ("phone:493333520", "phone:+49 3333520", True),
+        *((f"{platform}:0612345678", "phone:+33612345678", True) for platform in ("whatsapp-business", "home", "contact", "text", "line", "wechat")),
+        ("web:https://chat.whatsapp.net/33612345678", "phone:+33612345678", True),
+        ("npm:discord.js", "npm:discord", False),
+        ("codeberg:https://codeberg.org:443/@octo-ada/loom", "codeberg:octo-ada", True),
+        ("bsky:ada", "bluesky:ada", True),
+        ("bluesky:ada.example.org", "bsky:ada.example.org", True),
+        # hosts, however they are written
+        ("web:https://discord.gg/ada", "discord:ada", True),
+        ("web:https://fb.me/ada", "facebook:ada", True),
+        ("web:https://m.me/ada", "facebook:ada", True),
+        ("web:https://ig.me/ada", "instagram:ada", True),
+        ("web:https://ghcr.io/octo-ada", "github:octo-ada", True),
+        ("web:https://raw.githubusercontent.com/octo-ada", "github:octo-ada", True),
+        ("web:ada.medium.com", "medium:ada", True),
+        ("web:https://x.org/ada", "x:ada", True),
+        ("web:https://foo-x.com/ada", "x:ada", True),
+        ("web:https://t.me./ada", "telegram:ada", True),
+        ("web:https://t.me:443/ada", "telegram:ada", True),
+        ("web:https://codeberg.org:443/octo-ada", "codeberg:octo-ada", True),
+        ("web:www.octo-ada.github.io", "github:octo-ada", True),
+        ("web:https://t.me/%61da", "telegram:ada", True),
+        ("web:https://t%2Eme/ada", "telegram:ada", True),
+        ("web:https://telegram.me/ada", "telegram:ada", True),
+        ("web:https://fb.com/ada", "facebook:ada", True),
+        ("web:https://messenger.com/t/ada", "facebook:ada", True),
+        ("web:https://instagr.am/ada", "instagram:ada", True),
+        ("web:https://hf.co/ada", "huggingface:ada", True),
+        ("web:https://discordapp.com/ada", "discord:ada", True),
+        ("web:https://youtu.be/ada", "youtube:ada", True),
+        ("web:https://lnkd.in/ada", "linkedin:ada", True),
+        ("web:https://signal.me/#p/+33612345678", "signal:+33612345678", True),
+        ("web:ada.gitlab.io", "gitlab:ada", True),
+        ("web:ada.bsky.social", "bluesky:ada.bsky.social", True),
+        ("web:ada.substack.com", "substack:ada", True),
+        ("web:ada.tumblr.com", "tumblr:ada", True),
+        ("web:https://ada.example.com", "github:ada", False),
+        ("bluesky:https://bsky.app/profile/ada", "bluesky:ada.example.org", True),
+        ("web:https://bsky.app/profile/ada.example.org", "bluesky:@ada", True),
+        ("bluesky:ada, bram", "bluesky:ada.example.org", True),
+        ("bsky:ada.example.org", "bluesky:ada", True),
+        ("twitter:@Ada", "x:ada", True),
+        # several words may be a name or two handles: when it is not sure, it is a doubt
+        ("slack:Ada Byron", "slack:ada", True),
+        ("github:Will Example", "github:will", True),
+        ("slack:Ada Byron", "github:ada", False),
+    ],
+)
+def test_a_handle_that_somebody_else_may_have_in_another_form_is_in_doubt(data, recorded, asked, doubt):
+    record(data, "ada-lovelace", asked)
+    record(data, "bram-example", recorded)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    read = tools.trust(asked, data_dir=data)
+    assert read["level"] == ("unknown" if doubt else "trusted"), read["reason"]
+
+
+def test_a_value_with_very_many_numbers_may_hold_any_and_takes_no_time():
+    from acquaint.contributor import _names_number
+
+    many = ", ".join(f"+3361{n:07}" for n in range(5000))
+    started = time.perf_counter()
+    assert _names_number("06 99 99 99 99", many) is True
+    assert time.perf_counter() - started < 1
+
+
+def test_a_handle_that_is_read_plainly_is_no_doubt_and_one_with_an_at_sign_is_the_same(data):
+    record(data, "bram-example", "phone:+33612345678")
+    record(data, "bram-example", "bluesky:ada.example.org")
+    entity = Store(data)["people/bram-example"]
+    assert unread_identities(entity, value="+33612345678", platform="phone") == []
+    assert unread_identities(entity, value="0612345678", platform="phone") != []
+    assert unread_identities(entity, value="@ada", platform="bluesky") != []
+
+
+@pytest.mark.parametrize("held, reader", [("x:bram", "twitter:bram"), ("phone:0612345678", "whatsapp:+33612345678"), ("web:https://x.org/bram", "x:bram")])
+def test_a_reader_named_in_another_form_may_be_whoever_has_the_first_one(data, held, reader):
+    from acquaint.disclosure import _resolve_reader
+
+    record(data, "bram-example", held)
+    key, problem, candidates = _resolve_reader(Store(data), reader)
+    assert (key, problem, candidates) == (None, "unrecorded", ["people/bram-example"])
+
+
+@pytest.mark.parametrize("asked", ["telegram:ada", "twitter:ada", "bluesky:ada", "whatsapp:+33612345678"])
+def test_a_person_s_own_other_forms_are_no_doubt(data, asked):
+    for own in ("web:https://t.me/ada", "x:ada", "bluesky:ada.example.org", "phone:0612345678", asked):
+        record(data, "ada-lovelace", own)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, asked) == "trusted"
+
+
+@pytest.mark.parametrize("note, doubt", [("06 12 34 56 78", True), ("+33612345678", True), ("06 12 34 56 79", False), ("2026-12-24", False)])
+def test_a_number_in_a_note_counts_without_its_country_too(data, note, doubt):
+    record(data, "ada-lovelace", "phone:+33612345678")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    files(data)[BRAM] = ENTRY.replace("- ", "identities:\n- ", 1) + f"older: '{note}'\n"
+    assert level(data, "phone:+33612345678") == ("unknown" if doubt else "trusted")
+
+
+def test_a_long_text_takes_no_time_when_a_number_is_asked(data):
+    files(data)[BRAM] = ONE_ENTRY + f"a: '{'0 6 1 2 ' * 20_000}'\nb: '{'+33 ' * 30_000}'\nc: '{'0' * 100_000}'\n"
+    began = time.process_time()
+    for value in ("+33612345678", "0612345678", "89125550123"):
+        unread_identities(Store(data)["people/bram-example"], value=value, platform="phone")
+    assert time.process_time() - began < 5
+
+
+@pytest.mark.parametrize(
     "recorded",
     ["github:octo-ada/loom", f"web:https://{HUB}/octo-ada/loom", f"url:https://{HUB}/octo-ada/loom/issues?q=open",
      f"github:https://www.{HUB}/octo-ada/loom.git", f"repo:git@{HUB}:octo-ada/loom.git", f"web:git+https://{HUB}/octo-ada/loom",
