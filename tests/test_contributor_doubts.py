@@ -630,6 +630,22 @@ def test_an_entry_in_other_words_is_a_doubt_about_the_handles_it_names(more, ent
         ("phone:since 2026-12-24", "phone:20261224", False),
         *((f"{platform}:0612345678", "phone:+33612345678", True) for platform in ("mobile", "landline", "wa", "telegram", "facetime", "viber", "tel", "cell", "fax")),
         ("reddit:0612345678", "phone:+33612345678", False),
+        # colleagues on one exchange, or in one block of numbers
+        ("phone:+33 6 12 34 56 79", "phone:+33 6 12 34 56 78", False),
+        ("phone:06 12 34 56 79", "phone:06 12 34 56 78", False),
+        ("phone:+1 212 555 0199", "phone:+1 212 555 0123", False),
+        ("phone:+44 20 7946 0456", "phone:+44 20 7946 0123", False),
+        ("whatsapp:+49 171 234 5679", "phone:+49 171 234 5678", False),
+        ("phone:+33 6 12 34 56 78 #4", "phone:0612345678", True),
+        ("phone:06 12 34 56 78 07 12 34 56 79", "phone:+33612345678", True),
+        ("phone:+45 7783-90-13", "whatsapp:+4577839013", True),
+        ("phone:493333520", "phone:+49 3333520", True),
+        *((f"{platform}:0612345678", "phone:+33612345678", True) for platform in ("whatsapp-business", "home", "contact", "text", "line", "wechat")),
+        ("web:https://chat.whatsapp.net/33612345678", "phone:+33612345678", True),
+        ("npm:discord.js", "npm:discord", False),
+        ("codeberg:https://codeberg.org:443/@octo-ada/loom", "codeberg:octo-ada", True),
+        ("bsky:ada", "bluesky:ada", True),
+        ("bluesky:ada.example.org", "bsky:ada.example.org", True),
         # hosts, however they are written
         ("web:https://discord.gg/ada", "discord:ada", True),
         ("web:https://fb.me/ada", "facebook:ada", True),
@@ -677,6 +693,15 @@ def test_a_handle_that_somebody_else_may_have_in_another_form_is_in_doubt(data, 
     tools.trust_set("ada-lovelace", "trusted", data_dir=data)
     read = tools.trust(asked, data_dir=data)
     assert read["level"] == ("unknown" if doubt else "trusted"), read["reason"]
+
+
+def test_a_value_with_very_many_numbers_may_hold_any_and_takes_no_time():
+    from acquaint.contributor import _names_number
+
+    many = ", ".join(f"+3361{n:07}" for n in range(5000))
+    started = time.perf_counter()
+    assert _names_number("06 99 99 99 99", many) is True
+    assert time.perf_counter() - started < 1
 
 
 def test_a_handle_that_is_read_plainly_is_no_doubt_and_one_with_an_at_sign_is_the_same(data):

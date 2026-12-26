@@ -209,7 +209,7 @@ _REPOSITORY = (
 )
 _REPOSITORY_AT = (
     r"(?:[\w+]+://)?(?:"
-    rf"(?:git@|www\.|gist\.)?(?:{_CODE_HOSTS})(?:\.[\w-]+)+(?::\d+(?=/))?+[/:]{_REPOSITORY}"
+    rf"(?:git@|www\.|gist\.)?(?:{_CODE_HOSTS})(?:\.[\w-]+)+(?::\d+(?=/(?!@)))?+[/:]{_REPOSITORY}"
     rf"|[\w-]+\.(?:github|gitlab)\.io/[\w.-]+{_BELOW})"  # its documentation
 )
 
@@ -237,11 +237,11 @@ _HOSTS = {
 _HOST_END = r"\.?(?::\d+)?(?:[/?#]|$|(?=[\s,;|)\]]))"
 #: Where a handle can be a telephone number.
 _BY_NUMBER = re.compile(
-    r".*phone.*|.*mobile.*|.*landline.*|tel|cell|fax|sms|whatsapp|wa|signal|telegram|tg|imessage|facetime|viber"
+    r".*phone.*|.*mobile.*|.*landline.*|tel|cell|fax|sms|.*whatsapp.*|wa|home|contact|text|line|wechat|signal|telegram|tg|imessage|facetime|viber"
 )
 #: An address that has a telephone number in it.
 _NUMBER_AT = re.compile(
-    r"\b(?:tel|sms|callto|whatsapp|facetime):|\b(?:wa\.me|signal\.me|whatsapp\.com)\b|\bt\.me/\+",
+    r"\b(?:tel|sms|callto|whatsapp|facetime):|\b(?:wa\.me|signal\.me|whatsapp\.(?:com|net))\b|\bt\.me/\+",
     re.I,
 )
 
@@ -299,9 +299,13 @@ _DIALLED_FIRST = {"8": ("7", "370", "375", "993", "998"), "06": ("36",)}
 #: The fewest digits of a number that starts with one of those.
 _DIALLED_DIGITS = 9
 #: The fewest digits of a number with the code of its country, when it has no plus.
-_FULL_DIGITS = 10
+_FULL_DIGITS = 9
+#: The most numbers that are looked for at once: a value with more may hold any.
+_MOST_NUMBERS = 50
 #: What stands between two numbers, more than between two parts of one.
 _BETWEEN = re.compile(r"[,;/|\n]")
+#: What stands before an extension, or another number.
+_AFTER = re.compile(r"[#,;|\n]")
 
 
 class _Number(NamedTuple):
@@ -357,7 +361,7 @@ def _number(digits: str, has_plus: bool) -> _Number:
     full = set()
     if not digits.startswith("0") and len(digits) >= _FULL_DIGITS:
         full |= in_full(digits)
-    if digits.startswith(_ABROAD) and len(digits) > _FULL_DIGITS + 1:
+    if digits.startswith(_ABROAD) and len(digits) > _FULL_DIGITS + 2:
         full |= in_full(digits[3:])
     if len(digits) >= _DIALLED_DIGITS:
         for first, codes in _DIALLED_FIRST.items():
@@ -390,10 +394,17 @@ def _numbers_ending(text: str, last: str) -> Iterator[_Number]:
         gap = re.search(r"\D*$", before)[0]
         return bool(_BETWEEN.search(gap)) or (head + last)[start] == "0"
 
+    def can_end(after: str) -> bool:
+        """Whether the number is over, and does not go on after a space."""
+        gap, more = re.match(rf"({_GAP})((?:\d{_GAP})*)", after).groups()
+        digits = re.sub(r"\D", "", more)
+        is_over = not digits or len(digits) >= _NUMBER_DIGITS[0]
+        return is_over or bool(_AFTER.search(gap))
+
     seen = set()
     for found in re.finditer(rf"{_GAP.join(last)}(?!\d)", text):
         before = text[max(0, found.start() - _HEAD_CHARS) : found.start()]
-        if before in seen:
+        if before in seen or not can_end(text[found.end() : found.end() + _HEAD_CHARS]):
             continue
         seen.add(before)
         head = _HEAD.search(before)[0]
@@ -421,6 +432,8 @@ def _names_number(text: str, value: str) -> bool:
     value = _plain_digits(value.lower())
     least = _NUMBER_DIGITS[0]
     ends = [m.end() for m in re.finditer(r"\d(?!\d)", value)]
+    if len(ends) > _MOST_NUMBERS * _NUMBER_DIGITS[0]:
+        return True
     asked: dict[str, list[_Number]] = {}
     for end in ends:
         digits = re.sub(r"\D", "", value[max(0, end - _HEAD_CHARS) : end])[-least:]
@@ -461,7 +474,10 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     has_forms = (
         _platform(platform) in _READ_TWO_WAYS
         or (_by_number(platform) and len(re.findall(r"\d", value)) >= _NUMBER_DIGITS[0])
-        or any(_is_on(name, value) for name in _HOSTS)
+        or (
+            any(_is_on(name, value) for name in _HOSTS)
+            and not re.fullmatch(r"[\w-]+\.\w+", value)  # discord.js is a name
+        )
     )
     if not (
         (_ONE_WORD.fullmatch(value) and not has_forms)
@@ -530,7 +546,9 @@ def _counts(
                 on_it = [text for text in texts if same or _is_on(asked, text)]
                 if any(_has_first_label(text, str(value)) for text in on_it):
                     return True
-                if same and all(map(_ONE_WORD.fullmatch, (*texts, str(value)))):
+                if doubt.platform == asked and all(
+                    map(_ONE_WORD.fullmatch, (*texts, str(value)))
+                ):
                     return False
             if doubt.platform != asked:
                 return bool(asked) and any(
@@ -650,7 +668,9 @@ def _holds_entries(value: Any) -> bool:
 
 
 _EMAIL = re.compile(r"(?<![\w.+%'-])[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+")
-_DATE = re.compile(r"(?<![\w-])\d{4}-\d\d-\d\d(?!-?\d)(?:[t ]\d\d:\d\d[\d:.]*)?")
+_DATE = re.compile(
+    r"(?<![\w-])\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!-?\d)(?:[t ]\d\d:\d\d[\d:.]*)?"
+)
 
 
 def _names_handle(text: str, platform: Any, value: Any) -> bool:
