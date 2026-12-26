@@ -11,7 +11,7 @@ from acquaint.disclosure import disclose
 from acquaint.edit import new_entity, rename_entity
 from acquaint.locks import ledger_lock
 from acquaint.records import load_yaml, map_seals
-from acquaint.store import Store
+from acquaint.store import AcquaintError, Store
 
 TODAY = "2026-09-11"
 AT = "2026-09-10T10:00:00+00:00"
@@ -142,8 +142,82 @@ def test_a_seal_that_could_be_one_of_two_records_names_both(people, renamed, to)
         new_entity(people, kind, name, today=TODAY)
     _loom(people, "[acme]", **{"ada-lovelace": "project:acme", "dee": "org:acme"})
     assert (_kept_from(people, "dee"), _kept_from(people, "ada-lovelace")) == (["dee"], ["ada-lovelace"])
-    rename_entity(people, renamed, to, today=TODAY)
+    result = rename_entity(people, renamed, to, today=TODAY)
     assert (_kept_from(people, "dee"), _kept_from(people, "ada-lovelace")) == (["dee"], ["ada-lovelace"])
+    assert result["not_relinked"] == ["projects/loom/PROFILE.md"], "it no longer keeps out everybody"
+
+
+def test_an_id_that_could_be_one_of_two_other_records_stays_as_it_is(people):
+    for kind in ("project", "org"):
+        new_entity(people, kind, "Acme", today=TODAY)
+    _loom(people, "[acme, heron]", **{"ada-lovelace": "acme"})
+    result = rename_entity(people, "project:heron", "osprey", today=TODAY)
+    assert people["projects/loom"].meta["sealed_from"] == ["acme", "osprey"]
+    assert people["people/ada-lovelace"].links[0]["to"] == "acme" and result["not_relinked"] == []
+
+
+@pytest.mark.parametrize("seal", ["osprey", "person:osprey", "people/osprey"])
+def test_a_seal_on_an_id_that_nobody_had_is_named_when_somebody_gets_it(people, seal):
+    _loom(people, f"[{seal}]")
+    people.files["projects/heron/notes.md"] = f"- Late. [sealed-from: {seal}] [source: operator]\n"
+    result = rename_entity(people, "bram-example", "osprey", today=TODAY)
+    assert sorted(result["not_relinked"]) == ["projects/heron/notes.md", "projects/loom/PROFILE.md"]
+    assert people["projects/loom"].meta["sealed_from"] == [seal]
+
+
+@pytest.mark.parametrize("word", ["timer", "me"])
+def test_a_word_that_a_ledger_reads_as_no_record_is_an_id_in_a_seal_and_a_link(people, word):
+    new_entity(people, "project", word.title(), today=TODAY)
+    new_entity(people, "person", "Dee", today=TODAY)
+    _loom(people, f"[{word}]", dee=word)
+    _asks(people, sender=word)
+    assert _kept_from(people, "dee") == ["dee"]
+    rename_entity(people, "bram-example", word, today=TODAY)
+    assert people["projects/loom"].meta["sealed_from"] == [f"project:{word}"], "not the person"
+    rename_entity(people, f"project:{word}", "clock", today=TODAY)
+    assert people["projects/loom"].meta["sealed_from"] in (["project:clock"], ["clock"])
+    assert _kept_from(people, "dee") == ["dee"]
+    assert read_asks(people["projects/heron"])[0]["from"] == word, "still the operator, or a clock"
+
+
+def test_a_ledger_does_not_read_a_new_id_as_the_operator(people):
+    _asks(people, sender="bram-example")
+    result = rename_entity(people, "bram-example", "me", today=TODAY)
+    assert read_asks(people["projects/heron"])[0]["from"] == "person:me" and result["not_relinked"] == []
+
+
+@pytest.mark.parametrize("header", ["lead: {{name}}\n", "age: !!int x\n", "key: !vault abc\n", "? [a, b]\n: 1\n"])
+def test_a_rename_goes_on_past_a_page_that_cannot_be_read(people, header):
+    new_entity(people, "project", "Loom", today=TODAY)
+    text = f"---\nsealed_from: [dee]\n{header}---\n\n## Who\n"
+    people.files["projects/loom/PROFILE.md"] = text
+    people.files["people/ada-lovelace/links.yaml"] = "links:\n- {to: bram-example, relation: knows}\n"
+    result = rename_entity(people, "bram-example", "bram-weaver", today=TODAY)
+    assert people.files["projects/loom/PROFILE.md"] == text and result["not_relinked"] == []
+    assert people["people/ada-lovelace"].links[0]["to"] == "bram-weaver"
+
+
+def test_a_line_sealed_from_a_project_is_kept_from_the_people_linked_to_it(people):
+    from acquaint.brief import compose_brief
+
+    for kind, name in (("project", "Acme"), ("org", "Acme"), ("person", "Dee")):
+        new_entity(people, kind, name, today=TODAY)
+    for person, to in (("ada-lovelace", "project:acme"), ("dee", "org:acme")):
+        people.files[f"people/{person}/links.yaml"] = f"links:\n- {{to: '{to}', relation: member, source: operator}}\n"
+        people.files[f"people/{person}/identities.yaml"] = f"identities:\n- {{platform: email, value: {person}@example.org, source: operator, status: active}}\n"
+        people.files[f"people/{person}/views.md"] = "- Zanzibar line. [sealed-from: acme] [source: operator]\n- Plain line. [source: operator]\n"
+
+    def shown(person):
+        reader = {"channel": "email", "native_id": f"{person}@example.org"}
+        audience = {"ref": "email:t", "scope": "named", "complete": True, "readers": [reader]}
+        text = compose_brief(people, f"people/{person}", today=TODAY, audience=audience)["text"]
+        return "Zanzibar" in text, "Plain line" in text
+
+    assert [shown(p) for p in ("ada-lovelace", "dee")] == [(False, True)] * 2
+    result = rename_entity(people, "project:acme", "zeta", today=TODAY)
+    assert "[sealed-from: org:acme, project:zeta]" in people.files["people/dee/views.md"]
+    assert [shown(p) for p in ("ada-lovelace", "dee")] == [(False, True)] * 2
+    assert result["not_relinked"] == ["people/ada-lovelace/views.md", "people/dee/views.md"]
 
 
 def test_a_link_that_could_go_to_one_of_two_records_is_left_to_the_operator(people):
@@ -155,6 +229,10 @@ def test_a_link_that_could_go_to_one_of_two_records_is_left_to_the_operator(peop
     assert result["not_relinked"] == ["people/ada-lovelace/links.yaml"]
     [link] = people["people/ada-lovelace"].links
     assert link["to"] == "heron (person:heron or project:osprey)"
+    # and it goes on naming them, whatever they are called next
+    result = rename_entity(people, "person:heron", "hera", today=TODAY)
+    assert people["people/ada-lovelace"].links[0]["to"] == "heron (person:hera or project:osprey)"
+    assert result["not_relinked"] == ["people/ada-lovelace/links.yaml"]
 
 
 def test_an_ask_that_could_be_of_one_of_two_records_is_left_to_the_operator(people):
@@ -188,6 +266,8 @@ def test_the_operator_is_not_a_person_whose_id_is_me(people):
         ("[Bram-Example]", ["bram-weaver"]),
         ("\n- bram-example  # until the summer\n- dee", ["bram-weaver", "dee"]),
         ("[bram-example-senior]", ["bram-example-senior"]),
+        ("['bram-example, dee']", ["bram-weaver, dee"]),
+        ("[Heron, bram-example]", ["Heron", "bram-weaver"]),
     ],
 )
 def test_a_seal_still_holds_after_a_rename(people, written, expected):
@@ -232,8 +312,9 @@ def test_a_seal_in_a_page_that_cannot_be_read_is_named(people, header):
         "lead: &b bram-example\nsealed_from: [*b]\n",
         "base: &b {sealed_from: [bram-example]}\n<<: *b\n",
         "sealed_from: !!set {bram-example: null}\n",
+        "sealed_from: ['dee (bram-example said so)']\n",
     ],
-    ids=["an anchor", "an alias", "a merge", "a set"],
+    ids=["an anchor", "an alias", "a merge", "a set", "a remark"],
 )
 def test_a_seal_written_in_a_way_that_is_not_rewritten_is_named_and_kept(people, header):
     new_entity(people, "project", "Loom", today=TODAY)
@@ -262,6 +343,30 @@ def test_a_ledger_that_does_not_parse_is_named(people):
     people.files["people/ada-lovelace/rules.yaml"] = "rules: [\n"
     result = rename_entity(people, "bram-example", "bram-weaver", today=TODAY)
     assert result["not_relinked"] == ["projects/heron/asks.yaml"], "the other one does not have the id"
+
+
+def test_only_the_files_with_such_an_id_are_named(people):
+    for kind in ("project", "org"):
+        new_entity(people, kind, "Acme", today=TODAY)
+    _asks(people, "people/ada-lovelace", sender="acme")
+    _asks(people, "projects/heron", sender="bram-example")
+    assert rename_entity(people, "project:acme", "zeta", today=TODAY)["not_relinked"] == ["people/ada-lovelace/asks.yaml"]
+
+
+@pytest.mark.parametrize("error, named", [(KeyError, []), (AcquaintError, ["projects/heron/asks.yaml"])])
+def test_a_rename_goes_on_past_a_file_that_went_away(people, monkeypatch, error, named):
+    from acquaint import edit
+
+    _asks(people)
+    people.files["projects/heron/links.yaml"] = "links:\n- {to: bram-example, relation: knows}\n"
+
+    def gone(entity, file, text):
+        raise error(file)
+
+    monkeypatch.setattr(edit, "write_whole", gone)
+    result = rename_entity(people, "bram-example", "bram-weaver", today=TODAY)
+    assert result["not_relinked"] == named
+    assert people["projects/heron"].links[0]["to"] == "bram-weaver"
 
 
 def test_only_the_seals_of_a_text_are_changed():

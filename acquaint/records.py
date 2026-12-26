@@ -813,16 +813,21 @@ def map_seals(text: str, change: Callable[[str], str]) -> str:
     for key, node in _pairs(root) if isinstance(root, yaml.MappingNode) else ():
         for item in node.value if isinstance(node, yaml.SequenceNode) else [node]:
             if key == "sealed_from" and isinstance(item, yaml.ScalarNode):
-                written[item.start_mark.index, item.end_mark.index] = item.value
-    if not written:
+                is_quoted = item.style in ("'", '"')
+                written[item.start_mark.index, item.end_mark.index] = (
+                    item.value,
+                    is_quoted,
+                )
+    before, errors = load_yaml(header["yaml"]) if written else (None, None)
+    if errors or not isinstance(before, dict):
         return text
-    at = header.start("yaml")
-    before, original = load_yaml(header["yaml"])[0], text
-    for (start, end), ids in sorted(written.items(), reverse=True):
+    at, original = header.start("yaml"), text
+    for (start, end), (ids, is_quoted) in sorted(written.items(), reverse=True):
         if (new := each(ids)) != ids:
             was = text[at + start : at + end]
             # one id that became several is still one item of a [list]
             is_plain = load_yaml(new)[0] == new and new.count(",") == ids.count(",")
+            is_plain = is_plain and not is_quoted  # a comma in quotes is no new item
             typed = new if is_plain else json.dumps(new)
             line_end = "\n" if was.endswith("\n") else ""  # of a block of text
             text = text[: at + start] + typed + line_end + text[at + end :]

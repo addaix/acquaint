@@ -36,7 +36,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
-from functools import partial
+from functools import lru_cache, partial
 from typing import Any
 
 from acquaint.asks import (
@@ -53,6 +53,7 @@ from acquaint.disclosure import (
     may_see,
     parse_audience,
     person_key,
+    sealed_people,
 )
 from acquaint.facts import brief_lines as _fact_lines
 from acquaint.lint import lint_store
@@ -500,6 +501,10 @@ def _ceiling(
     )
     readers = {key for slug in answer["people"] if (key := person_key(store, slug))}
 
+    @lru_cache(maxsize=None)
+    def sealed_by(refs: tuple[str, ...]) -> tuple[set[str], bool]:
+        return sealed_people(store, refs, today=answer["as_of"])
+
     def keep(text: str) -> bool:
         tags = fact_tags(text)
         if tags["problems"] or (
@@ -509,10 +514,8 @@ def _ceiling(
         if tags["label"] is not None and not may_see(least, tags["label"]):
             return False
         if tags["sealed_from"]:
-            sealed = {
-                person_key(store, r, handle_prefix=True) for r in tags["sealed_from"]
-            }
-            if unlisted or None in sealed or sealed & readers:
+            sealed, is_sure = sealed_by(tuple(tags["sealed_from"]))
+            if unlisted or not is_sure or sealed & readers:
                 return False
         return True
 

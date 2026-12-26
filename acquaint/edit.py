@@ -33,9 +33,9 @@ from acquaint.contributor import (
     unread_identities,
 )
 from acquaint.digests import DIGEST_DIR
-from acquaint.disclosure import id_list
+from acquaint.disclosure import id_list, meant_by_id
 from acquaint.lint import policy_hits
-from acquaint.locks import DFLT_LOCK_TIMEOUT, LockTimeout, ledger_lock, write_whole
+from acquaint.locks import DFLT_LOCK_TIMEOUT, ledger_lock, write_whole
 from acquaint.lookup import USABLE_STATUSES, normalise_handle, normalize
 from acquaint.records import (
     has_frontmatter,
@@ -527,7 +527,8 @@ _ID_KEYS = {
     SAID_FILE: ("readers",),
     LINKS_FILE: ("to",),
 }
-#: What the ledgers read as no record: the operator, and a clock.
+#: The ledgers, and what they read as no record: the operator, and a clock.
+_LEDGERS = (ASKS_FILE, SAID_FILE)
 _NO_RECORD = (OPERATOR, TIMER)
 #: How long a rename waits for whoever is writing a file it must change.
 RELINK_LOCK_TIMEOUT = DFLT_LOCK_TIMEOUT
@@ -556,7 +557,8 @@ def _relink(
     from. It goes on naming the record it named: where the new id would give it another
     meaning, it is written with its kind. A seal whose bare id could be one of several
     records names each of them; such a link says which they are, and names none until the
-    operator settles it; elsewhere such an id is left to the operator.
+    operator settles it; elsewhere such an id is left as it is. Each of those is for the
+    operator to look at, as is an id that named nobody and is the new one.
     An ``identities.yaml`` that is read wrong is left alone: written back, it would
     lose what could not be read. Returns ``(files rewritten, YAML files whose comments were
     dropped, files left alone that need the operator)``.
@@ -576,10 +578,11 @@ def _relink(
 
     def meant(slug: str, keys: set[str], name: str) -> str | None:
         """The record that the bare ``slug`` in a file ``name`` means, when ``keys`` have that id: a seal, an ask and a statement mean the person of that id first."""
-        people = {k for k in keys if k.startswith(f"{kind_dir('person')}/")}
-        found = people if people and name != LINKS_FILE else keys
-        is_one = slug not in _NO_RECORD and len(found) == 1
-        return next(iter(found)) if is_one else None
+        if name in _LEDGERS and slug in _NO_RECORD:
+            return None
+        if name == LINKS_FILE:
+            return next(iter(keys)) if len(keys) == 1 else None
+        return meant_by_id(keys)
 
     def in_full(key: str) -> str:
         return Entity(store, new_key if key == old_key else key).ref
@@ -588,16 +591,28 @@ def _relink(
 
     def renamed(value: str, name: str) -> str:
         ref = value.strip().lower()
-        if ref not in had or ref in _NO_RECORD:
+        if name in _LEDGERS and ref in _NO_RECORD:
+            return value
+        if ref in (*old_refs.values(), new_key):  # it named nobody until now
+            unclear.append(ref)
+            return value
+        if (
+            name == LINKS_FILE and " " in ref
+        ):  # the records it may go to, as written below
+            if (followed := ref_re.sub(lambda m: old_refs[m[1]], value)) != value:
+                unclear.append(ref)
+            return followed
+        if ref not in had:
             return {**old_refs, old_key: new_key}.get(ref, value)
         key = meant(ref, had[ref], name)
         if key is None:
-            is_same = old_key not in had[ref] and meant(ref, have[ref], name) is None
-            if is_same or not had[ref]:
+            if old_key not in had[ref] and meant(ref, have[ref], name) is None:
+                return value  # it could be one of several, and still can
+            unclear.append(ref)
+            if not had[ref]:
                 return value
             if name == ENTRY_FILE:
                 return ", ".join(map(in_full, sorted(had[ref])))
-            unclear.append(ref)
             if name == LINKS_FILE:  # it must not begin to name one of them for sure
                 return f"{value} ({' or '.join(map(in_full, sorted(had[ref])))})"
             return value
@@ -619,12 +634,14 @@ def _relink(
 
     def in_markdown(text: str) -> str:
         def replace(found: re.Match) -> str:
+            text = found.string
             start = max(text.rfind(c, 0, found.start()) for c in " \t\n") + 1
             ends = [i for i in (text.find(c, found.end()) for c in " \t\n") if i != -1]
             token = text[start : min(ends) if ends else len(text)]
             return found.group(0) if "://" in token else old_refs[found.group(1)]
 
-        return map_seals(ref_re.sub(replace, text), lambda ref: renamed(ref, ENTRY_FILE))
+        # the seals first: there, a reference to the new id is one that named nobody
+        return ref_re.sub(replace, map_seals(text, lambda ref: renamed(ref, ENTRY_FILE)))
 
     def in_yaml(value: Any, name: str, parent: Any = None) -> Any:
         if isinstance(value, dict):
@@ -646,16 +663,19 @@ def _relink(
         """The text with the new id, and whether it still has the old one where that could not be read."""
         folder_of, _, name = path.rpartition("/")
         still = named_re.search(text) is not None
+        unclear.clear()
         if UNREADABLE in text:
             return text, still
         if path.endswith(".md"):
             updated = in_markdown(text)
             broken = has_frontmatter(text) and split_frontmatter(text)[2]
-            return updated, bool(broken and still) or lost_seal(text, updated)
+            is_unclear = bool(unclear)  # before the seals are read again
+            return updated, is_unclear or bool(broken and still) or lost_seal(
+                text, updated
+            )
         data, errors = load_yaml(text)
         if errors:
             return text, still
-        unclear.clear()
         if (updated := in_yaml(data, name)) == data:
             return text, bool(unclear)
         if name == "identities.yaml" and (
@@ -678,6 +698,16 @@ def _relink(
             if not path.endswith(".md") and re.search(r"(^|\s)#", text):
                 comments_dropped.append(path)
 
+    def follow(path: str) -> None:
+        key, name = "/".join(path.split("/")[:2]), "/".join(path.split("/")[2:])
+        lock = _lock_name(name)
+        if lock is None:
+            relink(path, lambda text: store.files.__setitem__(path, text))
+        elif rewritten(path, before := store.files[path]) != (before, False):
+            entity = Entity(store, key)
+            with ledger_lock(entity, lock, timeout=RELINK_LOCK_TIMEOUT):
+                relink(path, lambda text: write_whole(entity, name, text))
+
     for path in list(store.files):
         if "/log/" in path or "/research/" in path:
             continue
@@ -685,17 +715,12 @@ def _relink(
             continue  # its handles look like references, and only the operator adds one
         if not path.endswith((".md", ".yaml", ".yml")):
             continue
-        key, name = "/".join(path.split("/")[:2]), "/".join(path.split("/")[2:])
-        lock = _lock_name(name)
-        if lock is None:
-            relink(path, lambda text, path=path: store.files.__setitem__(path, text))
-        elif rewritten(path, before := store.files[path]) != (before, False):
-            entity = Entity(store, key)
-            try:
-                with ledger_lock(entity, lock, timeout=RELINK_LOCK_TIMEOUT):
-                    relink(path, lambda text: write_whole(entity, name, text))
-            except (LockTimeout, OSError):  # the rest still follows
-                left_alone.append(path)
+        try:
+            follow(path)
+        except KeyError:  # it was deleted since the store was listed
+            continue
+        except (AcquaintError, OSError):  # not written: the rest still follows
+            left_alone.append(path)
     return relinked, comments_dropped, left_alone
 
 

@@ -119,6 +119,18 @@ def test_each_doubt_is_exactly_one_warning_naming_its_rule(store, put, rule, mut
     assert result["errors"] == [] and [f["rule"] for f in result["warnings"]] == [rule], result
 
 
+@pytest.mark.parametrize(
+    "dates, warned",
+    [({}, True), ({"until": "next summer"}, True), ({"since": _days(TODAY, 30)}, False), ({"until": _days(TODAY, -30)}, False)],
+    ids=["current", "unreadable", "future", "ended"],
+)
+def test_a_seal_on_somebody_whose_link_may_be_current_is_a_doubt(store, put, dates, warned):
+    build(store, put)
+    _set(store, f"{BRAM}/links.yaml", dump_yaml({"links": [{"to": "project:heron", "source": "operator", **dates}]}))
+    rules = [f["rule"] for f in lint_store(store, today=TODAY)["warnings"]]
+    assert ("sealed-but-linked" in rules) == warned
+
+
 def test_what_does_not_warn(store, put):
     build(store, put)
     _set(store, f"{BRAM}/links.yaml", dump_yaml({"links": [{"to": "project:heron", "until": _days(TODAY, -30), "source": "operator"}]}))

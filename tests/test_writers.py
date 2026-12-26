@@ -187,6 +187,22 @@ def test_a_record_that_is_gone_does_not_come_back_with_one_file(on_disk, file):
     assert not (on_disk.root / KEY).exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes and links")
+def test_a_file_that_is_a_link_to_nowhere_is_said_to_be_one(on_disk, tmp_path):
+    path = on_disk.root / KEY / "identities.yaml"
+    path.unlink()
+    path.symlink_to(tmp_path / "nowhere" / "identities.yaml")
+    with pytest.raises(AcquaintError, match="a link to a place that is not there"):
+        write_whole(on_disk[KEY], "identities.yaml", "identities: []\n")
+
+
+def test_a_new_file_is_as_private_as_a_plain_one(on_disk):
+    write_whole(on_disk[KEY], "new.yaml", "a: 1\n")
+    new, plain = (on_disk.root / KEY / name for name in ("new.yaml", "plain.yaml"))
+    plain.write_text("a: 1\n")
+    assert stat.S_IMODE(new.stat().st_mode) == stat.S_IMODE(plain.stat().st_mode)
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="no such modes there")
 def test_the_copy_being_written_is_nobody_elses_to_read(on_disk, monkeypatch):
     path = on_disk.root / KEY / "identities.yaml"

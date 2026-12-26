@@ -150,6 +150,10 @@ def write_whole(entity: Entity, file: str, text: str) -> None:
             shutil.copymode(path, temporary)  # who may read it does not change
         os.replace(temporary, path)
     except FileNotFoundError as error:
+        if (store.root / entity.key).is_dir():
+            raise AcquaintError(
+                f"{entity.key}/{file} is a link to a place that is not there, so it was not written"
+            ) from error
         raise AcquaintError(
             f"{entity.key} is not there any more (forgotten, or renamed), so {file} was not written"
         ) from error

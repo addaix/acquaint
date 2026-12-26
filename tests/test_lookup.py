@@ -130,6 +130,11 @@ def test_part_of_somebody_elses_full_name_is_theirs(pages, text, mentioned):
     assert result["mentioned"] == mentioned
 
 
+def test_two_paragraphs_are_not_one_name(pages):
+    found = check_text(pages, "Ask Ada\n\nPage 3 is late.")
+    assert {row["form"] for row in found["ambiguous"]} == {"ada", "page"}
+
+
 @pytest.mark.parametrize("text", ["Ada\nPage and Tom  Page came.", "J. Page and Tom Page came."])
 def test_a_full_name_over_a_line_end_or_with_an_initial_is_one_name(pages, put, text):
     put(pages, "people/j-page", meta={"name": "J. Page"})

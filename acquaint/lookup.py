@@ -44,6 +44,8 @@ USABLE_STATUSES = {"active", "relay"}
 #: A rule is out of use with one of these statuses.
 INACTIVE_RULES = {"superseded", "retracted", "expired", "dead", "draft"}
 _SPLIT_HINT = re.compile(r"^\W*(or|and|aka|a\.k\.a\.?|vs\.?|/|,|&|\+)\W*$", re.I)
+#: What stands between two words of a name: spaces, and one line end at most.
+_SPACE = r"(?:[^\S\n]+\n?|\n)[^\S\n]*"
 _NAME_LIKE = re.compile(r"\b[A-Z][a-z]+(?:[ '-][A-Z][a-z]+)+\b")
 _SENTENCE_STARTERS = {
     "The",
@@ -309,7 +311,7 @@ def check_text(store: Store, text: str) -> dict[str, Any]:
         for form in entity.surface_forms:
             if len(form) < 3:
                 continue
-            words = r"\s+".join(map(re.escape, form.split()))  # over a line end too
+            words = _SPACE.join(map(re.escape, form.split()))
             for hit in re.finditer(rf"(?<![\w@]){words}(?!\w)", text, re.I):
                 found.append((key, hit.start(), hit.group(0)))
                 if form in whole:
