@@ -748,6 +748,42 @@ def test_asks_from_sent_through_the_tool_links_handles_as_resolve_does(tmp_path,
     assert row["source"] == "correspond:d7" and row["proposed"]
 
 
+@pytest.fixture
+def correspond_answers(monkeypatch):
+    """A correspond whose ``drafts`` answers as told; it need not be installed."""
+    import sys
+    import types
+
+    def answer(**found):
+        package, its_tools = types.ModuleType("correspond"), types.ModuleType("correspond.tools")
+        its_tools.drafts = lambda **kw: found
+        package.tools = its_tools
+        monkeypatch.setitem(sys.modules, "correspond", package)
+        monkeypatch.setitem(sys.modules, "correspond.tools", its_tools)
+
+    return answer
+
+
+def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_row(tmp_path, correspond_answers):
+    data = str(tmp_path)
+    tools.new("person", "Ada Lovelace", data_dir=data)
+    tools.remember("ada-lovelace", "email:ada@example.org", kind="identity", source="operator", data_dir=data)
+    correspond_answers(ok=True, drafts=[SENT], unreadable=["dbad", "dworse"])
+    for write in (False, True):
+        got = tools.asks_from_sent(write=write, data_dir=data)
+        assert got["ok"] and [r["key"] for r in got["added"]] == ["people/ada-lovelace"]
+        assert got["unreadable"] == ["dbad", "dworse"] and "could not read dbad, dworse" in got["summary"]
+        assert [name for name in got["unreadable"] if name in " ".join(got["warnings"])] == ["dbad", "dworse"]
+
+
+@pytest.mark.parametrize("answer", [{}, {"unreadable": []}, {"unreadable": None}], ids=["an older correspond", "none", "null"])
+def test_nothing_is_said_when_every_sent_record_was_read(tmp_path, correspond_answers, answer):
+    correspond_answers(ok=True, drafts=[SENT], **answer)
+    got = tools.asks_from_sent(data_dir=str(tmp_path))
+    assert got["ok"] and got["records"] == 1
+    assert not {"unreadable", "warnings"} & set(got) and "could not read" not in got["summary"]
+
+
 def test_ask_migrate_leaves_a_ledger_with_nothing_to_change_alone_and_reports_an_unreadable_one(tmp_path):
     data = str(tmp_path)
     tools.new("person", "Ada Lovelace", data_dir=data)

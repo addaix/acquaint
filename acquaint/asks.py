@@ -108,6 +108,7 @@ __all__ = [
     "detect_request",
     "propose_from_inbound",
     "propose_from_sent",
+    "SentRecords",
     "read_register",
     "request_cases",
     "score_detector",
@@ -859,10 +860,21 @@ def list_asks(
 SENT_SOURCE = "correspond:"
 
 
-def read_correspond_sent(since: str | None = None) -> list[dict]:
+class SentRecords(list):
+    """Sent records, and the names of those that could not be read (``unreadable``)."""
+
+    def __init__(
+        self, records: Iterable[Mapping] = (), *, unreadable: Iterable[str] = ()
+    ):
+        super().__init__(records)
+        self.unreadable = [str(name) for name in unreadable]
+
+
+def read_correspond_sent(since: str | None = None) -> SentRecords:
     """The default reader for :func:`propose_from_sent`: correspond's outbound records that
     were sent (``correspond drafts --state sent``); :func:`asks_from_sent` keeps those that
-    expect a reply or carry promises."""
+    expect a reply or carry promises. The damaged records are named in ``unreadable``: of
+    any state and time, since neither can be read (an older correspond names none)."""
     try:
         from correspond import tools as correspond_tools
     except ImportError as error:
@@ -879,7 +891,9 @@ def read_correspond_sent(since: str | None = None) -> list[dict]:
         raise AcquaintError(
             f"correspond could not list its sent records: {found.get('summary') or found.get('error')}"
         )
-    return list(found.get("drafts") or [])
+    return SentRecords(
+        found.get("drafts") or [], unreadable=found.get("unreadable") or ()
+    )
 
 
 def _shortened(text: Any) -> str:
@@ -990,8 +1004,11 @@ def propose_from_sent(
     one, on the record of each recipient: :func:`asks_from_sent` over ``read(since=since)``
     (correspond's records by default). A row whose source already opened one is not opened
     again. Nothing is written unless ``write``; the result lists what was (or would be) added.
+    ``unreadable`` is there when ``read`` names records it could not read: no row is opened
+    for them (see :class:`SentRecords`).
     """
     records = (read or read_correspond_sent)(since=since)
+    unreadable = list(getattr(records, "unreadable", ()))
     proposals, unresolved = asks_from_sent(records, resolve=resolve)
     skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
         f"{SENT_SOURCE}{r.get('id')}: no named recipients"
@@ -1004,6 +1021,7 @@ def propose_from_sent(
         "added": added,
         "unresolved": unresolved,
         "skipped": skipped,
+        **({"unreadable": unreadable} if unreadable else {}),
     }
 
 

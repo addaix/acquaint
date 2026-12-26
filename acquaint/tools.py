@@ -1766,7 +1766,7 @@ def asks_from_sent(
     strict: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``, and one that correspond could not read in ``unreadable`` (a sent message among them opened no awaited reply). ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
 
@@ -1783,6 +1783,11 @@ def asks_from_sent(
             "written": False,
         }
     verb = "proposed" if write else "would propose"
+    damaged = got.get("unreadable") or []
+    warnings = [
+        f"correspond could not read its record {name}: if it was sent, no awaited reply was opened for it"
+        for name in damaged
+    ]
     return {
         "ok": True,
         **got,
@@ -1790,7 +1795,9 @@ def asks_from_sent(
         "retired": retired,
         "written": write,
         "summary": f"{verb} {len(got['added'])} row(s) from {got['records']} sent record(s)"
-        + _unlinked(got, ambiguous, retired),
+        + _unlinked(got, ambiguous, retired)
+        + (f"; correspond could not read {', '.join(damaged)}" if damaged else ""),
+        **({"warnings": warnings} if warnings else {}),
         **_strict(got, strict),
     }
 
