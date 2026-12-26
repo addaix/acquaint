@@ -87,6 +87,7 @@ from acquaint.contributor import (
     unread_identities,
 )
 from acquaint.trust import (
+    link_state,
     CLEARANCE_KINDS,
     DEFAULT_TIER,
     DEFAULT_TIER_KINDS,
@@ -191,11 +192,11 @@ def _keys_named(ref: str, keys: set[str]) -> list[str]:
 
 
 def _links_to(person: Entity, target: Entity, today: str) -> bool:
-    """Whether ``person`` holds a current link (``until`` unset or in the future) to ``target``."""
+    """Whether ``person`` holds a link to ``target`` that is current, or whose dates cannot be read."""
     names = {target.ref, target.key, target.slug}
     return any(
         str(link.get("to", "")).strip().lower() in names
-        and (link.get("until") in (None, "") or str(link.get("until")) > today)
+        and link_state(link, today=today) in ("current", "unreadable")
         for link in person.links
     )
 

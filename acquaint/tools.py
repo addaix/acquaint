@@ -1017,7 +1017,7 @@ def rename(entity: str, to: str, *, data_dir: str | None = None) -> dict:
     store = _store(data_dir)
     result = rename_entity(store, find_entity(store, entity, names=False), to)
     by_hand = "".join(
-        f"; {path} cannot be read whole, so change the old id there by hand"
+        f"; {path} could not be changed (it cannot be read whole, someone was writing it, or an id there names more than one record), so check the old id there by hand"
         for path in result["not_relinked"]
     )
     return {
@@ -1766,7 +1766,7 @@ def asks_from_sent(
     strict: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises`` once correspond emits them), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
+    """Open an awaited reply for each message the operator sent that expects one: reads correspond's outbound records (``correspond drafts --state sent``; those that expect a reply, or carry ``promises``), links each recipient handle to a person (as ``resolve`` does: one active identity on the named platform), and proposes a ``request`` row from the operator on that person's ledger, anchored at the send. correspond never writes here. A record already turned into a row is skipped (reject an unwanted proposal with `ask-settle --state withdrawn`: it is then never proposed again); a handle nobody owns is listed in ``unresolved``, never guessed (of those, ``ambiguous`` are on several records and ``retired`` only on a retired identity); a record that cannot make a row is listed in ``skipped``. ``since`` (ISO time) limits the records read. Reports what would be added unless ``write``. With ``strict``, a run that left a handle unlinked says ``outcome: unlinked`` and exits 5, so a scheduler sees it; it is off by default because correspond keeps a processing rule's whole batch pending, and runs it again, when its command exits non-zero."""
     store = _store(data_dir)
     link, ambiguous, retired = _linker(store)
 

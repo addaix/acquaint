@@ -34,6 +34,16 @@ def test_exactly_the_expected_skills_and_agents_ship():
     assert data_path("skills", "acquaint", "SKILL.md").is_file(), "skills are package data"
 
 
+def test_the_readme_lists_the_skills_that_ship_and_the_tools_the_server_exposes():
+    from acquaint.mcp import refs
+
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    skills = readme.split("## Agent skills", 1)[1].split("\n```", 1)[0]
+    assert set(re.findall(r"^\| `([\w-]+)` \|", skills, re.M)) == EXPECTED_SKILLS
+    exposed = readme.split("read locally, append or create: ", 1)[1].split(". ", 1)[0]
+    assert re.findall(r"`(\w+)`", exposed) == [ref.partition(":")[2] for ref in refs()]
+
+
 @pytest.mark.parametrize("name", sorted(EXPECTED_SKILLS))
 def test_skill_is_spec_valid(name):
     meta, body = _split(SKILLS / name / "SKILL.md")

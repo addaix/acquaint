@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from collections.abc import Collection
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from acquaint.records import load_yaml
@@ -42,6 +44,8 @@ USABLE_STATUSES = {"active", "relay"}
 #: A rule is out of use with one of these statuses.
 INACTIVE_RULES = {"superseded", "retracted", "expired", "dead", "draft"}
 _SPLIT_HINT = re.compile(r"^\W*(or|and|aka|a\.k\.a\.?|vs\.?|/|,|&|\+)\W*$", re.I)
+#: What stands between two words of a name: spaces, and one line end at most.
+_SPACE = r"(?:[^\S\n]+\n?|\n)[^\S\n]*"
 _NAME_LIKE = re.compile(r"\b[A-Z][a-z]+(?:[ '-][A-Z][a-z]+)+\b")
 _SENTENCE_STARTERS = {
     "The",
@@ -295,18 +299,47 @@ def check_text(store: Store, text: str) -> dict[str, Any]:
     Reports the entities mentioned; **conflations** (one entity written as if it were two:
     two different names for it joined by "or", "and", "/", "," …, citation order such as
     "Lovelace, Ada" excepted); **ambiguous** forms shared by several entities; and
-    **unknown** name-like phrases that match nobody.
+    **unknown** name-like phrases that match nobody. Part of a name inside the longer full
+    name of somebody else is theirs: "Ada Page and Tom Page" are two people.
     """
     entities, broken = _readable(store)
-    hits: dict[str, list[tuple[int, str]]] = {}
-    owners: dict[str, set[str]] = {}
+    found: list[tuple[str, int, str]] = []
+    full_names: dict[int, dict[int, set[str]]] = {}  # by where one starts and ends
+    longest = 0
     for key, entity in entities.items():
+        whole = {f for f in (entity.slug, entity.name, *entity.aka) if re.search(r"\w\.?[\s-]+\w", f)}  # fmt: skip
         for form in entity.surface_forms:
             if len(form) < 3:
                 continue
-            for found in re.finditer(rf"(?<![\w@]){re.escape(form)}(?!\w)", text, re.I):
-                hits.setdefault(key, []).append((found.start(), found.group(0)))
-                owners.setdefault(normalize(found.group(0)), set()).add(key)
+            words = _SPACE.join(map(re.escape, form.split()))
+            for hit in re.finditer(rf"(?<![\w@]){words}(?!\w)", text, re.I):
+                found.append((key, hit.start(), hit.group(0)))
+                if form in whole:
+                    ends = full_names.setdefault(hit.start(), {})
+                    ends.setdefault(hit.end(), set()).add(key)
+                    longest = max(longest, len(hit.group(0)))
+    starts = sorted(full_names)
+
+    @lru_cache(maxsize=None)
+    def whose_name(start: int, end: int) -> frozenset[str]:
+        """Whose longer full name the hit is part of: the ``Page`` of ``Tom Page`` is Tom's."""
+        near = starts[bisect_left(starts, end - longest) : bisect_right(starts, start)]
+        return frozenset(
+            key
+            for first in near
+            for last, keys in full_names[first].items()
+            if end <= last and last - first > end - start
+            for key in keys
+        )
+
+    hits: dict[str, list[tuple[int, str]]] = {}
+    owners: dict[str, set[str]] = {}
+    for key, start, form in found:
+        whose = whose_name(start, start + len(form))
+        if len(whose) == (key in whose):  # nobody else's
+            hits.setdefault(key, []).append((start, form))
+        if not whose:
+            owners.setdefault(normalize(form), set()).add(key)
 
     conflations = []
     for key, spans in hits.items():

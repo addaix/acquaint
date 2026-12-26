@@ -106,6 +106,53 @@ def test_check_accepts_full_names_and_citation_order_and_reports_shared_forms(pe
     assert "The Engine" not in result["unknown_candidates"]
 
 
+@pytest.fixture
+def pages(store, put):
+    """Ada Page and Tom Page, Ada King, and a fund called after Ada and Tom."""
+    for slug, name in (("ada-page", "Ada Page"), ("tom-page", "Tom Page"), ("ada-king", "Ada King")):
+        put(store, f"people/{slug}", meta={"name": name})
+    put(store, "projects/loom", meta={"name": "The Loom", "aka": ["Ada and Page Fund"]})
+    return store
+
+
+@pytest.mark.parametrize(
+    "text, mentioned",
+    [
+        ("Ada Page and Tom Page came.", ["ada-page", "tom-page"]),
+        ("Tom Page, Ada Page and Ada King came.", ["ada-king", "ada-page", "tom-page"]),
+        ("ada-page and tom-page", ["ada-page", "tom-page"]),
+        ("The Ada and Page Fund paid.", ["loom"]),
+    ],
+)
+def test_part_of_somebody_elses_full_name_is_theirs(pages, text, mentioned):
+    result = check_text(pages, text)
+    assert result["conflations"] == [] and result["ambiguous"] == []
+    assert result["mentioned"] == mentioned
+
+
+def test_two_paragraphs_are_not_one_name(pages):
+    found = check_text(pages, "Ask Ada\n\nPage 3 is late.")
+    assert {row["form"] for row in found["ambiguous"]} == {"ada", "page"}
+
+
+@pytest.mark.parametrize("text", ["Ada\nPage and Tom  Page came.", "J. Page and Tom Page came."])
+def test_a_full_name_over_a_line_end_or_with_an_initial_is_one_name(pages, put, text):
+    put(pages, "people/j-page", meta={"name": "J. Page"})
+    result = check_text(pages, text)
+    assert result["conflations"] == [] and result["ambiguous"] == []
+
+
+def test_two_people_with_one_full_name_are_still_ambiguous(pages, put):
+    put(pages, "people/tom-page-2", meta={"name": "Tom Page"})
+    assert {"form": "tompage", "ids": ["tom-page", "tom-page-2"]} in check_text(pages, "Tom Page came.")["ambiguous"]
+
+
+def test_a_part_of_a_name_that_stands_alone_still_counts(pages):
+    result = check_text(pages, "Tom Page wrote. Ask Tom or Page.")
+    assert [(c["id"], c["forms"]) for c in result["conflations"]] == [("tom-page", ["Tom", "Page"])]
+    assert {"form": "page", "ids": ["ada-page", "tom-page"]} in result["ambiguous"]
+
+
 def test_one_unreadable_record_does_not_break_any_lookup(put):
     class Flaky(dict):
         def __getitem__(self, key):
