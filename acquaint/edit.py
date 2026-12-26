@@ -721,7 +721,7 @@ def _relink(
             continue
         except (AcquaintError, OSError):  # not written: the rest still follows
             left_alone.append(path)
-    return relinked, comments_dropped, left_alone
+    return relinked, comments_dropped, list(dict.fromkeys(left_alone))
 
 
 def rename_entity(

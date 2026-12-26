@@ -16,15 +16,16 @@ card, from :func:`acquaint.disclosure.disclose`:
   recipient's own record is not listed: the message goes to them);
 - **Withheld**: per record, how many lines were left out of the brief, never their text. A
   line is left out when its ``[label: …]`` is above the least clearance, when its
-  ``[sealed-from: …]`` names a reader, nobody, or anyone at all on a channel with readers
-  it cannot list (public, an org or group, a reader with no record; an email or DM is
-  judged by the readers it names, so forwarding does not count), or when its tag is
-  malformed. The channel rules are held to it too: a rule's ``when``, ``address_when``,
-  ``rule_from``, ``note`` or ``source`` that names a record above the ceiling (or carries
-  such a tag) reads ``(withheld by the ceiling)``, and a rule whose channel, stated address
-  (an email by its part before the ``@``: an address at a hidden org is still the person's)
-  or instruction does is left out; one of the person's own addresses (their identities) is
-  judged by its tags only. The person's own reach notes are held to the tags only, like the card;
+  ``[sealed-from: …]`` names a reader (or a project, group or org that one is linked to),
+  nobody, or anyone at all on a channel with readers it cannot list (public, an org or
+  group, a reader with no record; an email or DM is judged by the readers it names, so
+  forwarding does not count), or when its tag is malformed. The channel rules are held to
+  it too: a rule's ``when``, ``address_when``, ``rule_from``, ``note`` or ``source`` that
+  names a record above the ceiling (or carries such a tag) reads ``(withheld by the
+  ceiling)``, and a rule whose channel, stated address (an email by its part before the
+  ``@``: an address at a hidden org is still the person's) or instruction does is left
+  out; one of the person's own addresses (their identities) is judged by its tags only.
+  The person's own reach notes are held to the tags only, like the card;
 - **Already told**: the records ``interaction`` log entries say were disclosed to them.
 
 Without correspond, or when it fails, the audience is unknown and treated as public.
@@ -36,7 +37,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
-from functools import lru_cache, partial
+from functools import partial
 from typing import Any
 
 from acquaint.asks import (
@@ -501,10 +502,6 @@ def _ceiling(
     )
     readers = {key for slug in answer["people"] if (key := person_key(store, slug))}
 
-    @lru_cache(maxsize=None)
-    def sealed_by(refs: tuple[str, ...]) -> tuple[set[str], bool]:
-        return sealed_people(store, refs, today=answer["as_of"])
-
     def keep(text: str) -> bool:
         tags = fact_tags(text)
         if tags["problems"] or (
@@ -514,8 +511,12 @@ def _ceiling(
         if tags["label"] is not None and not may_see(least, tags["label"]):
             return False
         if tags["sealed_from"]:
-            sealed, is_sure = sealed_by(tuple(tags["sealed_from"]))
-            if unlisted or not is_sure or sealed & readers:
+            if unlisted:
+                return False
+            sealed, is_sure = sealed_people(
+                store, tags["sealed_from"], readers, today=answer["as_of"]
+            )
+            if sealed or not is_sure:
                 return False
         return True
 

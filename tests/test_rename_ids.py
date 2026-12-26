@@ -153,6 +153,10 @@ def test_an_id_that_could_be_one_of_two_other_records_stays_as_it_is(people):
     _loom(people, "[acme, heron]", **{"ada-lovelace": "acme"})
     result = rename_entity(people, "project:heron", "osprey", today=TODAY)
     assert people["projects/loom"].meta["sealed_from"] == ["acme", "osprey"]
+    # a third one with that id changes nothing: it is still one of several
+    new_entity(people, "group", "Weavers", today=TODAY)
+    result = rename_entity(people, "group:weavers", "acme", today=TODAY)
+    assert people["projects/loom"].meta["sealed_from"] == ["acme", "osprey"] and result["not_relinked"] == []
     assert people["people/ada-lovelace"].links[0]["to"] == "acme" and result["not_relinked"] == []
 
 
@@ -214,6 +218,13 @@ def test_a_line_sealed_from_a_project_is_kept_from_the_people_linked_to_it(peopl
         return "Zanzibar" in text, "Plain line" in text
 
     assert [shown(p) for p in ("ada-lovelace", "dee")] == [(False, True)] * 2
+    known = people.files["people/dee/links.yaml"]
+    people.files["people/dee/links.yaml"] = "links:\n- {to: nobody-here, relation: member}\n"
+    people.files["people/dee/views.md"] = people.files["people/dee/views.md"].replace("sealed-from: acme", "sealed-from: project:acme")
+    assert shown("dee") == (False, True), "a link that cannot be followed may be one to it"
+    people.files["people/dee/links.yaml"] = known
+    assert shown("dee") == (True, True), "she is linked to the other one"
+    people.files["people/dee/views.md"] = people.files["people/dee/views.md"].replace("sealed-from: project:acme", "sealed-from: acme")
     result = rename_entity(people, "project:acme", "zeta", today=TODAY)
     assert "[sealed-from: org:acme, project:zeta]" in people.files["people/dee/views.md"]
     assert [shown(p) for p in ("ada-lovelace", "dee")] == [(False, True)] * 2
@@ -343,6 +354,27 @@ def test_a_ledger_that_does_not_parse_is_named(people):
     people.files["people/ada-lovelace/rules.yaml"] = "rules: [\n"
     result = rename_entity(people, "bram-example", "bram-weaver", today=TODAY)
     assert result["not_relinked"] == ["projects/heron/asks.yaml"], "the other one does not have the id"
+
+
+def test_an_id_is_left_as_it_was_typed_when_it_still_names_the_same_record(people):
+    new_entity(people, "person", "Osprey", today=TODAY)
+    _seal(people, "people/ada-lovelace", "[Osprey]")
+    result = rename_entity(people, "project:heron", "osprey", today=TODAY)
+    assert people["people/ada-lovelace"].meta["sealed_from"] == ["Osprey"] and result["not_relinked"] == []
+
+
+def test_a_file_is_named_once(people, monkeypatch):
+    from acquaint import edit
+
+    for kind in ("project", "org"):
+        new_entity(people, kind, "Acme", today=TODAY)
+    write_asks(people["projects/heron"], [new_ask([], ask="x", sender="acme", to="project:acme", ref=REF, at=AT)])
+
+    def gone(entity, file, text):
+        raise AcquaintError(file)
+
+    monkeypatch.setattr(edit, "write_whole", gone)
+    assert rename_entity(people, "project:acme", "zeta", today=TODAY)["not_relinked"] == ["projects/heron/asks.yaml"]
 
 
 def test_only_the_files_with_such_an_id_are_named(people):

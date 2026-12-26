@@ -614,18 +614,17 @@ def _uncertain_links(store: Store, entity: Entity, today: str) -> bool:
 
 
 def sealed_people(
-    store: Store, refs: Iterable[str], *, today: str
+    store: Store, refs: Iterable[str], people: Collection[str], *, today: str
 ) -> tuple[set[str], bool]:
-    """The keys of the people that seals on ``refs`` hide something from, and whether that is sure.
+    """Which of ``people`` (person keys) seals on ``refs`` hide something from, and whether that is sure.
 
     A seal on an org, group or project is one on each person linked to it, and on each
     whose links cannot all be followed. It is not sure when one of ``refs`` names no record.
     """
-    people = [k for k in store if store[k].kind == _PERSON_KIND]
     links_of = {k: _links(store, store[k], today) for k in people}
     uncertain = {k for k in people if _uncertain_links(store, store[k], today)}
     keys, unresolved, _ = _sealed_by(store, refs, links_of, uncertain)
-    return keys, not unresolved
+    return keys & set(people), not unresolved
 
 
 def _sealed(
