@@ -764,16 +764,57 @@ def correspond_answers(monkeypatch):
     return answer
 
 
-def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_row(tmp_path, correspond_answers):
+@pytest.fixture
+def ada_by_mail(tmp_path):
     data = str(tmp_path)
     tools.new("person", "Ada Lovelace", data_dir=data)
     tools.remember("ada-lovelace", "email:ada@example.org", kind="identity", source="operator", data_dir=data)
-    correspond_answers(ok=True, drafts=[SENT], unreadable=["dbad", "dworse"])
+    return data
+
+
+def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_row(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[SENT], unreadable=["dbad", "d, worse\n"])
     for write in (False, True):
-        got = tools.asks_from_sent(write=write, data_dir=data)
+        got = tools.asks_from_sent(write=write, data_dir=ada_by_mail)
         assert got["ok"] and [r["key"] for r in got["added"]] == ["people/ada-lovelace"]
-        assert got["unreadable"] == ["dbad", "dworse"] and "could not read dbad, dworse" in got["summary"]
-        assert [name for name in got["unreadable"] if name in " ".join(got["warnings"])] == ["dbad", "dworse"]
+        assert got["unreadable"] == ["dbad", "d, worse\n"]
+        assert got["summary"].endswith("; correspond could not read 'dbad', 'd, worse\\n'")
+        [warning] = got["warnings"]
+        assert warning.startswith("correspond could not read 'dbad', 'd, worse\\n': this run opened no row from what is damaged")
+
+
+def test_a_record_that_was_damaged_after_its_row_was_opened_is_not_called_unanswered(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[SENT])
+    tools.asks_from_sent(write=True, data_dir=ada_by_mail)
+    correspond_answers(ok=True, drafts=[], unreadable=[SENT["id"]])
+    got = tools.asks_from_sent(write=True, data_dir=ada_by_mail)
+    assert got["added"] == [] and got["unreadable"] == [SENT["id"]] and "this run" in got["warnings"][0]
+    assert len(tools.asks("ada-lovelace", data_dir=ada_by_mail)["asks"]) == 1
+
+
+def test_very_many_damaged_records_are_counted_not_listed_in_the_summary(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[], unreadable=[f"d{n}" for n in range(300)])
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert len(got["unreadable"]) == 300 and len(got["warnings"]) == 1
+    assert "'d4' and 295 more record(s)" in got["summary"] and len(got["summary"]) < 300
+
+
+@pytest.mark.parametrize("unreadable, named", [(None, []), ("dbad", []), (5, []), ([7], ["7"])], ids=str)
+def test_the_reader_names_records_as_text_or_none(correspond_answers, unreadable, named):
+    from acquaint.asks import SentRecords, read_correspond_sent
+
+    correspond_answers(ok=True, drafts=[SENT], unreadable=unreadable)
+    found = read_correspond_sent()
+    assert isinstance(found, SentRecords) and found == [SENT] and found.unreadable == named
+
+
+def test_a_reader_of_ones_own_may_say_that_none_was_damaged(tmp_path):
+    from acquaint.asks import SentRecords
+    from acquaint.store import Store
+
+    records = SentRecords([SENT])
+    records.unreadable = None
+    assert "unreadable" not in propose_from_sent(Store(tmp_path), resolve=lambda handle: None, read=lambda since=None: records)
 
 
 @pytest.mark.parametrize("answer", [{}, {"unreadable": []}, {"unreadable": None}], ids=["an older correspond", "none", "null"])

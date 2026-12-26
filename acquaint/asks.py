@@ -861,7 +861,7 @@ SENT_SOURCE = "correspond:"
 
 
 class SentRecords(list):
-    """Sent records, and the names of those that could not be read (``unreadable``)."""
+    """Sent records, and the names of those that could not be read (``unreadable``; a slice or a copy is a plain list, without them)."""
 
     def __init__(
         self, records: Iterable[Mapping] = (), *, unreadable: Iterable[str] = ()
@@ -873,8 +873,9 @@ class SentRecords(list):
 def read_correspond_sent(since: str | None = None) -> SentRecords:
     """The default reader for :func:`propose_from_sent`: correspond's outbound records that
     were sent (``correspond drafts --state sent``); :func:`asks_from_sent` keeps those that
-    expect a reply or carry promises. The damaged records are named in ``unreadable``: of
-    any state and time, since neither can be read (an older correspond names none)."""
+    expect a reply or carry promises. The damaged records are named in ``unreadable``,
+    whatever their state and time: correspond names them before it filters (an older one
+    names none)."""
     try:
         from correspond import tools as correspond_tools
     except ImportError as error:
@@ -891,8 +892,10 @@ def read_correspond_sent(since: str | None = None) -> SentRecords:
         raise AcquaintError(
             f"correspond could not list its sent records: {found.get('summary') or found.get('error')}"
         )
+    damaged = found.get("unreadable")
     return SentRecords(
-        found.get("drafts") or [], unreadable=found.get("unreadable") or ()
+        found.get("drafts") or [],
+        unreadable=damaged if isinstance(damaged, (list, tuple)) else (),
     )
 
 
@@ -1008,7 +1011,7 @@ def propose_from_sent(
     for them (see :class:`SentRecords`).
     """
     records = (read or read_correspond_sent)(since=since)
-    unreadable = list(getattr(records, "unreadable", ()))
+    unreadable = list(getattr(records, "unreadable", None) or ())
     proposals, unresolved = asks_from_sent(records, resolve=resolve)
     skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
         f"{SENT_SOURCE}{r.get('id')}: no named recipients"
