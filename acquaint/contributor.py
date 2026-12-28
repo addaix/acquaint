@@ -487,6 +487,8 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     one_email = _EMAIL.fullmatch(value) and "@googlemail." not in value.lower()
     has_forms = (
         _platform(platform) == _BY_DOMAIN
+        # no handle there has another character: it is mistyped, or more than a handle
+        or (_platform(platform) == "twitter" and not re.fullmatch(r"@?\w+", value))
         or (_by_number(platform) and len(re.findall(r"\d", value)) >= _NUMBER_DIGITS[0])
         or (
             any(_is_on(name, value) for name in _HOSTS)
@@ -499,9 +501,10 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     )
     if is_plain and _platform(platform) not in _OTHER_NAMES.values():
         return
-    if is_plain or not (
+    at_host = any(_is_on(name, value.split("/")[0]) for name in _HOSTS)
+    if not (
         re.fullmatch(_REPOSITORY_AT, value, re.I)
-        or (on_code_host and re.fullmatch(_REPOSITORY, value, re.I))
+        or (on_code_host and not at_host and re.fullmatch(_REPOSITORY, value, re.I))
     ):
         name = platform.lower() or None
         yield _Doubt(message, within=(value,), platform=name, is_plain=is_plain)

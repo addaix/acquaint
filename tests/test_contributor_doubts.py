@@ -745,6 +745,18 @@ def test_one_platform_with_two_names_is_one_platform(data, names):
         ("telegram:ada.t.me", "telegram:ada", True),
         ("tg:ada.t.me", "telegram:ada", True),
         ("gh:bram, octocat", "github:octocat", True),
+        ("gh:github.com/octocat", "github:octocat", True),
+        ("gh:github.com/octocat", "gh:octocat", True),
+        ("github:github.com/octocat", "gh:octocat", True),
+        ("github:github.com/octocat", "github:octocat", True),
+        ("gh:x.com/ada", "x:ada", True),
+        ("gh:https://github.com/octocat/loom", "github:octocat", False),
+        # no handle there has a dot or a sign: mistyped, or more than a handle
+        ("x:ada.b", "twitter:ada", True),
+        ("twitter:ada.", "x:ada", True),
+        ("x:#ada", "twitter:ada", True),
+        ("x:ada_", "twitter:ada", False),
+        ("twitter:_ada_", "x:ada", False),
         # a repository names nobody
         ("gh:octocat/loom", "github:octocat", False),
         ("github:octocat/loom", "gh:octocat", False),
