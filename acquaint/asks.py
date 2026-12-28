@@ -892,6 +892,8 @@ def read_correspond_sent(since: str | None = None) -> SentRecords:
         raise AcquaintError(
             f"correspond could not list its sent records: {found.get('summary') or found.get('error')}"
         )
+    if not isinstance(found.get("drafts") or [], list):
+        raise AcquaintError("correspond's answer has no list of sent records")
     damaged = found.get("unreadable")
     return SentRecords(
         found.get("drafts") or [],
@@ -913,14 +915,11 @@ def _unusable(record: Mapping) -> str | None:
     """Why no row can be opened for a sent record that expects a reply or carries promises: a damaged field, or nobody named to wait on.
 
     >>> _unusable({"id": "d1", "ref": "email:ada@example.org", "state_at": "2026-11-03T10:15:00+01:00", "recipients": 5})
-    'its recipients are not a list of handles'
+    'its recipients are not a list'
     """
-    promises, recipients = record.get("promises"), record.get("recipients")
-    if promises and not isinstance(promises, (list, tuple)):
-        return "its promises are not a list"
-    named = list(recipients) if isinstance(recipients, tuple) else recipients
-    if named and not (isinstance(named, str) or _texts(named)):
-        return "its recipients are not a list of handles"
+    recipients = record.get("recipients")
+    if recipients and not isinstance(recipients, (str, list, tuple)):
+        return "its recipients are not a list"
     if missing := [name for name in ("id", "ref") if not record.get(name)]:
         return f"it has no {' and no '.join(missing)}"
     if not _sent_at(record):
@@ -955,8 +954,10 @@ def asks_from_sent(
     the operator to each recipient, its ``complete_by`` inferred from the message, its
     ``source`` ``correspond:<id>/promise<n>``; they need no ``expects_reply``.
 
-    A record that should open a row and cannot (:func:`_unusable`) is passed over, and never
-    stops the others. Pass a list as ``skipped`` to have each named in it, with the reason.
+    A record that should open a row and cannot (:func:`_unusable`) is passed over, and so is a
+    damaged part of one whose other parts open theirs (a promise without a gist, a recipient
+    that is no text). Neither stops the others; pass a list as ``skipped`` to have each named
+    in it, with the reason.
     """
     proposals: list[tuple[str, dict]] = []
     unresolved: list[str] = []
@@ -969,14 +970,17 @@ def asks_from_sent(
             continue
         if not (record.get("expects_reply") or record.get("promises")):
             continue
+        name = f"{SENT_SOURCE}{_shortened(record.get('id'))}"
         if (why := _unusable(record)) is not None:
-            skipped.append(f"{SENT_SOURCE}{record.get('id')}: {why}")
+            skipped.append(f"{name}: {why}")
             continue
-        promises = [
-            p
-            for p in record.get("promises") or ()
-            if isinstance(p, Mapping) and p.get("gist")
-        ]
+        given = record.get("promises") or ()
+        if not isinstance(given, (list, tuple)):
+            skipped.append(f"{name}: its promises are not a list")
+            given = ()
+        promises = [p for p in given if isinstance(p, Mapping) and p.get("gist")]
+        if len(promises) < len(given):
+            skipped.append(f"{name}: a promise of it has no gist")
         rows: list[dict] = []
         if record.get("expects_reply"):
             gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
@@ -1009,10 +1013,14 @@ def asks_from_sent(
                 }
             )
         recipients = record["recipients"]
-        for handle in [recipients] if isinstance(recipients, str) else recipients:
-            entity = resolve(str(handle))
+        recipients = [recipients] if isinstance(recipients, str) else recipients
+        handles = [h for h in recipients if isinstance(h, str) and h.strip()]
+        if len(handles) < len(recipients):
+            skipped.append(f"{name}: a recipient of it is no handle")
+        for handle in handles:
+            entity = resolve(handle)
             if entity is None:
-                unresolved.append(str(handle))
+                unresolved.append(handle)
                 continue
             for fields in rows:
                 proposals.append(

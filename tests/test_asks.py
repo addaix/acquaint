@@ -786,12 +786,12 @@ def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_
 @pytest.mark.parametrize(
     "damage, why",
     [
-        ({"recipients": 5}, "its recipients are not a list of handles"),
-        ({"recipients": {"email:ada@example.org": 1}}, "its recipients are not a list of handles"),
-        ({"recipients": ["email:ada@example.org", 5]}, "its recipients are not a list of handles"),
-        ({"promises": 5}, "its promises are not a list"),
-        ({"promises": "by Friday"}, "its promises are not a list"),
+        ({"recipients": 5}, "its recipients are not a list"),
+        ({"recipients": {"email:ada@example.org": 1}}, "its recipients are not a list"),
+        ({"recipients": [5]}, "a recipient of it is no handle"),
         ({"promises": 5, "expects_reply": False}, "its promises are not a list"),
+        ({"promises": [5], "expects_reply": False}, "a promise of it has no gist"),
+        ({"promises": [{"gist": ""}], "expects_reply": False}, "a promise of it has no gist"),
         ({"state_at": None}, "it has no date"),
         ({"state_at": None, "sent": {"at": ""}}, "it has no date"),
         ({"state_at": None, "expects_reply": False, "promises": [{"gist": "Send it"}]}, "it has no date"),
@@ -807,14 +807,50 @@ def test_a_sent_record_with_a_damaged_field_is_named_and_the_others_still_open_a
         assert [r["source"] for r in got["added"]] == ["correspond:d7"]
 
 
+@pytest.mark.parametrize(
+    "damage, why",
+    [
+        ({"promises": 5}, "its promises are not a list"),
+        ({"promises": "by Friday"}, "its promises are not a list"),
+        ({"promises": [{}]}, "a promise of it has no gist"),
+        ({"recipients": ["email:ada@example.org", 5]}, "a recipient of it is no handle"),
+        ({"recipients": ["", "email:ada@example.org"]}, "a recipient of it is no handle"),
+    ],
+    ids=str,
+)
+def test_a_damaged_part_of_a_sent_record_is_named_and_its_other_parts_still_open_a_row(ada_by_mail, correspond_answers, damage, why):
+    correspond_answers(ok=True, drafts=[{**SENT, **damage}])
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert got["skipped"] == [f"correspond:d7: {why}"] and [r["source"] for r in got["added"]] == ["correspond:d7"]
+
+
+def test_a_sent_record_is_dated_from_its_send_and_may_name_it_by_key():
+    ada = {"email:ada@example.org": "people/ada-lovelace"}.get
+    for sent, at in (("20261103T0915-ab12", SENT["state_at"]), ({"at": "2026-11-02T09:00:00+00:00"}, "2026-11-02T09:00:00+00:00")):
+        [(_, fields)], _ = asks_from_sent([5, {**SENT, "sent": sent}], resolve=ada)
+        assert fields["at"] == at
+
+
+def test_the_id_of_a_damaged_record_stays_on_one_short_line(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[{**SENT, "id": "a\nb" + "c" * 900, "recipients": 5}])
+    [line] = tools.asks_from_sent(data_dir=ada_by_mail)["skipped"]
+    assert "\n" not in line and len(line) < 400
+
+
+def test_an_answer_without_a_list_of_records_is_an_error(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=5)
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert got["ok"] is False and "no list of sent records" in got["error"]
+
+
 def test_one_of_each_damaged_sent_record_beside_a_good_one(ada_by_mail, correspond_answers):
-    bad = [{**SENT, "id": "d1", "recipients": 5}, {**SENT, "id": "d2", "promises": 5}, {**SENT, "id": "d3", "state_at": None}]
+    bad = [{**SENT, "id": "d1", "recipients": 5}, {**SENT, "id": "d2", "promises": 5, "state_at": "2026-11-02T10:15:00+01:00"}, {**SENT, "id": "d3", "state_at": None}]
     correspond_answers(ok=True, drafts=[*bad, 7, {**SENT, "id": None}, SENT])
     got = tools.asks_from_sent(data_dir=ada_by_mail)
     assert [line.split(": ")[0] for line in got["skipped"]] == [
-        "correspond:d1", "correspond:d2", "correspond:d3", "correspond:?", "correspond:None"
+        "correspond:d1", "correspond:d2", "correspond:d3", "correspond:?", "correspond:"
     ]  # fmt: skip
-    assert len(got["added"]) == 1
+    assert [r["source"] for r in got["added"]] == ["correspond:d2", "correspond:d7"], "the reply d2 awaits is still awaited"
 
 
 def test_a_damaged_record_that_awaits_nothing_is_not_named(ada_by_mail, correspond_answers):
