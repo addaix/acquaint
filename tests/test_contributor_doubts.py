@@ -850,6 +850,23 @@ def test_a_number_in_a_note_counts_without_its_country_too(data, note, doubt):
     assert level(data, "phone:+33612345678") == ("unknown" if doubt else "trusted")
 
 
+def test_a_file_is_read_once_for_all_the_handles_asked_and_again_when_it_changes(data, monkeypatch):
+    from acquaint import contributor
+
+    contributor.drop_kept_doubts()
+    read, load = [], contributor.load_yaml_audited
+    monkeypatch.setattr(contributor, "load_yaml_audited", lambda text: read.append(text) or load(text))
+    note = "notes: Bram is {} on a site read once.\n"
+    for name in ("ada-b", "ada-c"):
+        files(data)[BRAM] = ONE_ENTRY + note.format(name)
+        entity = Store(data)["people/bram-example"]
+        named = [bool(unread_identities(entity, value=v, platform="github")) for v in ("ada-b", "ada-c", "ada-d")]
+        assert named == [name == "ada-b", name == "ada-c", False]
+    assert len(read) == 2
+    tools.forget("people/bram-example", confirm=True, data_dir=data)
+    assert contributor._unread.cache_info().currsize == 0, "nothing of a forgotten person is kept"
+
+
 def test_a_long_text_takes_no_time_when_a_number_is_asked(data):
     files(data)[BRAM] = ONE_ENTRY + f"a: '{'0 6 1 2 ' * 20_000}'\nb: '{'+33 ' * 30_000}'\nc: '{'0' * 100_000}'\n"
     began = time.process_time()
