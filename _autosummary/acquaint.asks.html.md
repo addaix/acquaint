@@ -84,7 +84,7 @@ dropped from the file.
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ask_view`](#acquaint.asks.ask_view)(row, \*[, now, registers])                | What is computed about a row and never stored: its phase, whose move it is, and which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by` until it is delivered; `None` when neither).                                                                                   |
 | [`asks_from_inbound`](#acquaint.asks.asks_from_inbound)(items, \*, resolve[, ...])       | `(proposals, unresolved, skipped)` for messages people sent the operator (correspond work items, or messages).                                                                                                                                                                                     |
-| [`asks_from_sent`](#acquaint.asks.asks_from_sent)(records, \*, resolve)               | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                                                                       |
+| [`asks_from_sent`](#acquaint.asks.asks_from_sent)(records, \*, resolve[, skipped])    | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                                                                       |
 | [`cached_registers`](#acquaint.asks.cached_registers)(registers)                        | The same readers, each answering a code once: a listing, its views and its digest lines read a register once per ask, however many times they ask (wrapping twice is harmless).                                                                                                                    |
 | [`configured_registers`](#acquaint.asks.configured_registers)([path])                       | The register readers the config names (`[registers]` in config.toml: `<name> = "module:attr"`), imported when first called; one that does not import raises when read, so the row says why.                                                                                                        |
 | [`registers_for`](#acquaint.asks.registers_for)(rows)                                | The configured register readers, each answering a code once, when a row is kept in a register; else `None`.                                                                                                                                                                                        |
@@ -228,7 +228,7 @@ are skipped silently; one that cannot make a row is listed in `skipped`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.asks.asks_from_sent(records, `*`, resolve)
+### acquaint.asks.asks_from_sent(records, `*`, resolve, skipped=None)
 
 `(proposals, unresolved)` for correspond’s sent records that expect a reply.
 
@@ -242,6 +242,11 @@ A record’s `promises` (`[{"gist", "complete_by"}]`: what the operator promised
 message, as correspond’s outbound rulebook found it) open one `promise` row each, from
 the operator to each recipient, its `complete_by` inferred from the message, its
 `source` `correspond:<id>/promise<n>`; they need no `expects_reply`.
+
+A record that should open a row and cannot (`_unusable()`) is passed over, and so is a
+damaged part of one whose other parts open theirs (a promise without a gist, a recipient
+that is no text, listed in `unresolved` too). Neither stops the others; pass a list as `skipped` to have each named
+in it, with the reason.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

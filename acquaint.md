@@ -1,4 +1,4 @@
-> built 2026-12-26 02:01 UTC from c153b0d (main) · acquaint 0.0.90. Details: build_info.json
+> built 2026-12-28 13:34 UTC from 723bf36 (main) · acquaint 0.0.91. Details: build_info.json
 
 # index.html.md
 
@@ -163,7 +163,7 @@ ACQUAINT_CALLER=outside-assistant acquaint-mcp      # an MCP server for that cal
 - **What is left out is a number**, `not_shown`: every line, affiliation, channel rule, address, alias and fact of an allowed record that names a record off the list. The whole line goes, with what is nested under it, not the word. So do lines with an email address or `@handle` of nobody on the list, with a reference to a record that does not exist, and with a label other than `clear` or a seal, whether a tag on the line or a field of the page, link, identity, rule or log entry. Only `clear` facts are shown, and a value held back there is held back in the text too.
 - **`remember` adds an observation and nothing else**, to an exact id: at most 500 characters, on one line, with no address, link, phone number, payment details or markup. It is recorded with the source `caller <name>, not verified` and `via: caller:<name>`, and is never shown back to a caller. The patterns that refuse those stop the plain cases only, so your own brief keeps such notes out of the recent observations and quotes the newest three in a section of their own, as unverified text and not instructions. A caller may leave 20 on a record, and all callers together 100, until you have reviewed its log (`consolidated_through: log/2026-09.md#e07` in its frontmatter); the brief then shows only the later ones.
 
-Names are found in any case, with or without accents, as a possessive or a plural, joined, hyphenated, broken over a line, inside URLs, and in look-alike letters; one word of a name is enough, wherever the record keeps it (a former name, a handle, an email address, a domain, a codename, a page’s title, a field acquaint does not know). Two kinds of word count alone only with a capital: the commonest ones, whoever is called that (`Will`, `May`), and a plain English word that comes from nothing but the name or the domain of an org, a project or a group (`First Principles`). A particle or a title (`de`, `Dr`) is not looked for alone. The whole name counts in any case. This hides harmless lines too, on purpose: a hidden line costs a detail, a shown name cannot be taken back (`error_costs` in [`acquaint/data/callers.yaml`](), with the word lists). Once a caller is set up, `acquaint lint` ends with the words that hide the most lines.
+Names are found in any case, with or without accents, as a possessive or a plural, joined, hyphenated, broken over a line, inside URLs, and in look-alike letters; one word of a name is enough, wherever the record keeps it (a former name, a handle, an email address, a domain, a codename, a page’s title, a field acquaint does not know). Two kinds of word count alone only with a capital: the commonest ones, whoever is called that (`Will`, `May`), and a plain English word that comes from nothing but the name or the domain of an org, a project or a group (`First Principles`). A particle or a title (`de`, `Dr`) is not looked for alone. The whole name counts in any case. This hides harmless lines too, on purpose: a hidden line costs a detail, a shown name cannot be taken back (`error_costs` in [`acquaint/data/callers.yaml`](acquaint/data/callers.yaml), with the word lists). Once a caller is set up, `acquaint lint` ends with the words that hide the most lines.
 
 **What it cannot catch**: a person who has no record, a nickname or a misspelling nobody recorded, digits in place of letters, a short name glued to another word, a name written in another alphabet, half of a name in a script without spaces (Chinese, Japanese), a very common word used as a name without its capital (`will`), one plain word of the name of an org, a project or a group without its capital (`principles`), and an indirect description (“the client from the north”). Put `[label: red]` on such a line. The name and id of a record you list are always shown, whatever they contain. In someone’s own record, their first name counts as theirs even when a hidden person has it too. The number itself says that something is there. And this filters answers; it does not confine a program that can read your files or start `acquaint` without the caller’s name.
 
@@ -801,7 +801,7 @@ dropped from the file.
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`ask_view`](_autosummary/acquaint.asks.html.md#acquaint.asks.ask_view)(row, \*[, now, registers])                | What is computed about a row and never stored: its phase, whose move it is, and which date it is past (`overdue`: `respond_by` while nobody answered, `complete_by` until it is delivered; `None` when neither).                                                                                   |
 | [`asks_from_inbound`](_autosummary/acquaint.asks.html.md#acquaint.asks.asks_from_inbound)(items, \*, resolve[, ...])       | `(proposals, unresolved, skipped)` for messages people sent the operator (correspond work items, or messages).                                                                                                                                                                                     |
-| [`asks_from_sent`](_autosummary/acquaint.asks.html.md#acquaint.asks.asks_from_sent)(records, \*, resolve)               | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                                                                       |
+| [`asks_from_sent`](_autosummary/acquaint.asks.html.md#acquaint.asks.asks_from_sent)(records, \*, resolve[, skipped])    | `(proposals, unresolved)` for correspond's sent records that expect a reply.                                                                                                                                                                                                                       |
 | [`cached_registers`](_autosummary/acquaint.asks.html.md#acquaint.asks.cached_registers)(registers)                        | The same readers, each answering a code once: a listing, its views and its digest lines read a register once per ask, however many times they ask (wrapping twice is harmless).                                                                                                                    |
 | [`configured_registers`](_autosummary/acquaint.asks.html.md#acquaint.asks.configured_registers)([path])                       | The register readers the config names (`[registers]` in config.toml: `<name> = "module:attr"`), imported when first called; one that does not import raises when read, so the row says why.                                                                                                        |
 | [`registers_for`](_autosummary/acquaint.asks.html.md#acquaint.asks.registers_for)(rows)                                | The configured register readers, each answering a code once, when a row is kept in a register; else `None`.                                                                                                                                                                                        |
@@ -945,7 +945,7 @@ are skipped silently; one that cannot make a row is listed in `skipped`.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### acquaint.asks.asks_from_sent(records, `*`, resolve)
+### acquaint.asks.asks_from_sent(records, `*`, resolve, skipped=None)
 
 `(proposals, unresolved)` for correspond’s sent records that expect a reply.
 
@@ -959,6 +959,11 @@ A record’s `promises` (`[{"gist", "complete_by"}]`: what the operator promised
 message, as correspond’s outbound rulebook found it) open one `promise` row each, from
 the operator to each recipient, its `complete_by` inferred from the message, its
 `source` `correspond:<id>/promise<n>`; they need no `expects_reply`.
+
+A record that should open a row and cannot (`_unusable()`) is passed over, and so is a
+damaged part of one whose other parts open theirs (a promise without a gist, a recipient
+that is no text, listed in `unresolved` too). Neither stops the others; pass a list as `skipped` to have each named
+in it, with the reason.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -5186,18 +5191,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 02:01 UTC** from commit c153b0d on branch main, for **acquaint 0.0.90** (from pyproject.toml).
+This documentation was built on **2026-12-28 13:34 UTC** from commit 723bf36 on branch main, for **acquaint 0.0.91** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.90) is behind the latest release on PyPI (0.0.91): `pip install acquaint` gives newer code than these docs describe.
+- The documented version (0.0.91) is behind the latest release on PyPI (0.0.92): `pip install acquaint` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c153b0da35b4fdcc843dce97b5092d9e42e794c1 |
+| Commit              | 723bf36841517eb11491dcaae35cd36c3faf2ccc |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -5208,15 +5213,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/acquaint                                                               |
-| Run          | 51880290340                                                                   |
+| Run          | 52304725501                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c153b0da35b4fdcc843dce97b5092d9e42e794c1 (in the history of the built commit) |
+| Event commit | 723bf36841517eb11491dcaae35cd36c3faf2ccc (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.32  |
+| epythet  | 0.2.36  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -5235,14 +5240,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.91, newer than the documented version (0.0.90).
+Latest release: 0.0.92, newer than the documented version (0.0.91).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/acquaint && cd acquaint
-git checkout c153b0da35b4fdcc843dce97b5092d9e42e794c1
-pip install "epythet==0.2.32"
+git checkout 723bf36841517eb11491dcaae35cd36c3faf2ccc
+pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
