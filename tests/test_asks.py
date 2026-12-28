@@ -824,6 +824,21 @@ def test_a_damaged_part_of_a_sent_record_is_named_and_its_other_parts_still_open
     assert got["skipped"] == [f"correspond:d7: {why}"] and [r["source"] for r in got["added"]] == ["correspond:d7"]
 
 
+def test_a_repaired_promise_of_a_sent_record_opens_its_own_row(ada_by_mail, correspond_answers):
+    good = {"gist": "Send the deck"}
+    for first in ({}, {"gist": "Book the room"}):
+        correspond_answers(ok=True, drafts=[{**SENT, "expects_reply": False, "promises": [first, good]}])
+        got = tools.asks_from_sent(write=True, data_dir=ada_by_mail)
+        [added] = got["added"]
+        assert added["source"] == ("correspond:d7/promise1" if first else "correspond:d7/promise2")
+
+
+def test_a_recipient_that_is_no_handle_counts_as_unlinked(ada_by_mail, correspond_answers):
+    correspond_answers(ok=True, drafts=[{**SENT, "recipients": ["email:ada@example.org", 5]}])
+    got = tools.asks_from_sent(strict=True, data_dir=ada_by_mail)
+    assert got["unresolved"] == ["5"] and got["outcome"] == "unlinked" and len(got["added"]) == 1
+
+
 def test_a_sent_record_is_dated_from_its_send_and_may_name_it_by_key():
     ada = {"email:ada@example.org": "people/ada-lovelace"}.get
     for sent, at in (("20261103T0915-ab12", SENT["state_at"]), ({"at": "2026-11-02T09:00:00+00:00"}, "2026-11-02T09:00:00+00:00")):
@@ -848,7 +863,7 @@ def test_one_of_each_damaged_sent_record_beside_a_good_one(ada_by_mail, correspo
     correspond_answers(ok=True, drafts=[*bad, 7, {**SENT, "id": None}, SENT])
     got = tools.asks_from_sent(data_dir=ada_by_mail)
     assert [line.split(": ")[0] for line in got["skipped"]] == [
-        "correspond:d1", "correspond:d2", "correspond:d3", "correspond:?", "correspond:"
+        "correspond:d1", "correspond:d2", "correspond:d3", "correspond:?", "correspond:?"
     ]  # fmt: skip
     assert [r["source"] for r in got["added"]] == ["correspond:d2", "correspond:d7"], "the reply d2 awaits is still awaited"
 

@@ -956,7 +956,7 @@ def asks_from_sent(
 
     A record that should open a row and cannot (:func:`_unusable`) is passed over, and so is a
     damaged part of one whose other parts open theirs (a promise without a gist, a recipient
-    that is no text). Neither stops the others; pass a list as ``skipped`` to have each named
+    that is no text, listed in ``unresolved`` too). Neither stops the others; pass a list as ``skipped`` to have each named
     in it, with the reason.
     """
     proposals: list[tuple[str, dict]] = []
@@ -970,7 +970,7 @@ def asks_from_sent(
             continue
         if not (record.get("expects_reply") or record.get("promises")):
             continue
-        name = f"{SENT_SOURCE}{_shortened(record.get('id'))}"
+        name = f"{SENT_SOURCE}{_shortened(record.get('id')) or '?'}"
         if (why := _unusable(record)) is not None:
             skipped.append(f"{name}: {why}")
             continue
@@ -978,7 +978,11 @@ def asks_from_sent(
         if not isinstance(given, (list, tuple)):
             skipped.append(f"{name}: its promises are not a list")
             given = ()
-        promises = [p for p in given if isinstance(p, Mapping) and p.get("gist")]
+        promises = {  # by place in the message, so a repaired one is new
+            n: p
+            for n, p in enumerate(given, 1)
+            if isinstance(p, Mapping) and p.get("gist")
+        }
         if len(promises) < len(given):
             skipped.append(f"{name}: a promise of it has no gist")
         rows: list[dict] = []
@@ -987,7 +991,7 @@ def asks_from_sent(
             rows.append(
                 {"ask": gist, "kind": "request", "source": f"{SENT_SOURCE}{record['id']}"}
             )
-        for n, promise in enumerate(promises, 1):
+        for n, promise in promises.items():
             due = promise.get("complete_by")
             rows.append(
                 {
@@ -1017,6 +1021,7 @@ def asks_from_sent(
         handles = [h for h in recipients if isinstance(h, str) and h.strip()]
         if len(handles) < len(recipients):
             skipped.append(f"{name}: a recipient of it is no handle")
+            unresolved += [_shortened(h) for h in recipients if h not in handles]
         for handle in handles:
             entity = resolve(handle)
             if entity is None:
