@@ -763,6 +763,11 @@ def _unread(text: str) -> tuple[_Doubt, ...]:
     return tuple(_doubts_in(text))
 
 
+def drop_kept_doubts() -> None:
+    """Forget the texts whose doubts are kept in memory: for when a record is removed."""
+    _unread.cache_clear()
+
+
 def _doubts_in(text: str) -> list[_Doubt]:
     data, errors, odd_keys = load_yaml_audited(text)
     found = [*map(_Doubt, errors), *_after_lost_bytes(text)]

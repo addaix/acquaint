@@ -28,6 +28,7 @@ from typing import Any
 from acquaint.asks import ASKS_FILE, OPERATOR, SAID_FILE, TIMER
 from acquaint.contributor import (
     CONTRIBUTOR_FILE,
+    drop_kept_doubts,
     lost_by_rewriting,
     uncover,
     unread_identities,
@@ -878,6 +879,7 @@ def forget_entity(
             f"tombstone written, but {len(left)} file(s) could not be removed ({error}); "
             f"fix that and run forget again: {', '.join(left)}"
         ) from error
+    drop_kept_doubts()
     return {
         **plan,
         "done": True,
