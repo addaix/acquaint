@@ -750,6 +750,22 @@ def test_one_platform_with_two_names_is_one_platform(data, names):
         ("github:github.com/octocat", "gh:octocat", True),
         ("github:github.com/octocat", "github:octocat", True),
         ("gh:x.com/ada", "x:ada", True),
+        # another host is no owner, whatever the platform it is of
+        ("gh:codeberg.org/ada", "codeberg:ada", True),
+        ("gh:bitbucket.org/ada", "bitbucket:ada", True),
+        ("gh:reddit.com/u/ada", "reddit:ada", True),
+        ("gh:keybase.io/ada", "keybase:ada", True),
+        ("codeberg:codeberg.org/ada", "codeberg:ada", True),
+        ("docker:docker.io/ada", "docker:ada", True),
+        ("gh:ghcr.io/octocat", "github:octocat", True),
+        # an image, a model or a repository at such a host names nobody
+        ("docker:ghcr.io/octocat/loom", "github:octocat", False),
+        ("docker:docker.io/ada/loom", "docker:ada", False),
+        ("docker:hub.docker.com/r/ada/loom", "docker:ada", False),
+        ("docker:registry.gitlab.com/ada/loom", "gitlab:ada", False),
+        ("huggingface:hf.co/ada/loom", "huggingface:ada", False),
+        ("github:ghcr.io/octocat/loom", "gh:octocat", False),
+        ("github:api.github.com" "/repos/octocat/loom", "github:octocat", False),
         ("gh:https://github.com/octocat/loom", "github:octocat", False),
         # no handle there has a dot or a sign: mistyped, or more than a handle
         ("x:ada.b", "twitter:ada", True),
@@ -777,6 +793,11 @@ def test_a_person_s_own_handle_under_both_names_is_no_doubt(data):
     tools.trust_set("ada-lovelace", "trusted", data_dir=data)
     assert level(data, "gh:ada") == level(data, "github:ada") == "trusted"
     assert unread_identities(Store(data)["people/ada-lovelace"]) == []
+    record(data, "bram-example", "gh:bram")
+    bram = Store(data)["people/bram-example"]
+    assert unread_identities(bram, value="bram", platform="gh") == []
+    (said,) = unread_identities(bram, value="bram", platform="github")
+    assert "'gh:bram'" in said and "another name of its platform" in said
 
 
 def test_a_value_with_very_many_numbers_may_hold_any_and_takes_no_time():

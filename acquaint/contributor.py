@@ -213,6 +213,11 @@ _REPOSITORY_AT = (
     rf"(?:git@|www\.|gist\.)?(?:{_CODE_HOSTS})(?:\.[\w-]+)+(?::\d+(?=/(?!@)))?+[/:]{_REPOSITORY}"
     rf"|[\w-]+\.(?:github|gitlab)\.io/[\w.-]+{_BELOW})"  # its documentation
 )
+#: The same at the other hosts of a code host: its images, its models, its API.
+_PACKAGE_AT = (
+    r"(?:https?://)?(?:ghcr\.io|hf\.co|registry\.gitlab(?:\.[\w-]+)+|hub\.docker\.com/r"
+    rf"|api\.github\.com/repos)/{_REPOSITORY}"
+)
 
 
 #: Other names of one platform, as they are compared.
@@ -462,8 +467,8 @@ def _names_number(text: str, value: str) -> bool:
 def _spellings(entry: Any) -> Iterator[_Doubt]:
     """The doubt that a usable entry may name a handle in other words than it is compared in:
     an address, a number with dashes, two handles. One word and one email are read as they
-    are (but for a telephone number, an address and a domain name), and a repository names
-    nobody. On a platform with more than one name, what is read as it is may still be the
+    are (but for a telephone number, an address, a domain name, and on Twitter a character
+    that no handle there has), and a repository names nobody. On a platform with more than one name, what is read as it is may still be the
     same handle under the other name.
 
     >>> def said(platform, value):
@@ -472,6 +477,8 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     ([('https://example.org/ada',)], [('u/ada',)])
     >>> said("reddit", "ada"), said("email", "ada@example.org"), said("github", "ada/loom")
     ([], [], [])
+    >>> said("x", "ada.b"), said("gh", "github.com/octocat"), said("docker", "ghcr.io/ada/loom")
+    ([('ada.b',)], [('github.com/octocat',)], [])
     >>> [(d.within, d.is_plain) for d in _spellings({"platform": "gh", "value": "ada"})]
     [(('ada',), True)]
     """
@@ -499,15 +506,26 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
         (_ONE_WORD.fullmatch(value) and not has_forms)
         or (one_email and not _by_number(platform))
     )
-    if is_plain and _platform(platform) not in _OTHER_NAMES.values():
+    name = platform.lower() or None
+    if is_plain:
+        if _platform(platform) in _OTHER_NAMES.values():
+            entry_text = f"{platform}:{value}"
+            message = (
+                f"{entry_text!r} may be this handle, under another name of its platform"
+            )
+            yield _Doubt(message, within=(value,), platform=name, is_plain=True)
         return
-    at_host = any(_is_on(name, value.split("/")[0]) for name in _HOSTS)
-    if not (
-        re.fullmatch(_REPOSITORY_AT, value, re.I)
-        or (on_code_host and not at_host and re.fullmatch(_REPOSITORY, value, re.I))
-    ):
-        name = platform.lower() or None
-        yield _Doubt(message, within=(value,), platform=name, is_plain=is_plain)
+    is_repository = re.fullmatch(_REPOSITORY_AT, value, re.I)
+    if on_code_host and not is_repository:
+        host = value.split("/")[0]
+        if _platform(platform) == "github":  # no login has a dot
+            at_host = "." in host
+        else:
+            at_host = any(_is_on(n, host) for n in {*_HOSTS, *_CODE_HOSTS.split("|")})
+        pattern = _PACKAGE_AT if at_host else rf"{_REPOSITORY}|{_PACKAGE_AT}"
+        is_repository = re.fullmatch(pattern, value, re.I)
+    if not is_repository:
+        yield _Doubt(message, within=(value,), platform=name)
 
 
 def _has_first_label(text: str, value: str) -> bool:
