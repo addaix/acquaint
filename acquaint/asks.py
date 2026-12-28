@@ -909,8 +909,38 @@ def _shortened(text: Any) -> str:
     return out.rstrip() + ("…" if out != whole else "")
 
 
+def _unusable(record: Mapping) -> str | None:
+    """Why no row can be opened for a sent record that expects a reply or carries promises: a damaged field, or nobody named to wait on.
+
+    >>> _unusable({"id": "d1", "ref": "email:ada@example.org", "state_at": "2026-11-03T10:15:00+01:00", "recipients": 5})
+    'its recipients are not a list of handles'
+    """
+    promises, recipients = record.get("promises"), record.get("recipients")
+    if promises and not isinstance(promises, (list, tuple)):
+        return "its promises are not a list"
+    named = list(recipients) if isinstance(recipients, tuple) else recipients
+    if named and not (isinstance(named, str) or _texts(named)):
+        return "its recipients are not a list of handles"
+    if missing := [name for name in ("id", "ref") if not record.get(name)]:
+        return f"it has no {' and no '.join(missing)}"
+    if not _sent_at(record):
+        return "it has no date"
+    # a chat or an issue names no recipients: nobody to wait on
+    return None if recipients else "no named recipients"
+
+
+def _sent_at(record: Mapping) -> Any:
+    """When a sent record went: its send's own time, else that of its last change."""
+    sent = record.get("sent")
+    at = sent.get("at") if isinstance(sent, Mapping) else None
+    return at or record.get("state_at")
+
+
 def asks_from_sent(
-    records: Iterable[Mapping], *, resolve: Callable[[str], str | None]
+    records: Iterable[Mapping],
+    *,
+    resolve: Callable[[str], str | None],
+    skipped: list[str] | None = None,
 ) -> tuple[list[tuple[str, dict]], list[str]]:
     """``(proposals, unresolved)`` for correspond's sent records that expect a reply.
 
@@ -924,23 +954,29 @@ def asks_from_sent(
     message, as correspond's outbound rulebook found it) open one ``promise`` row each, from
     the operator to each recipient, its ``complete_by`` inferred from the message, its
     ``source`` ``correspond:<id>/promise<n>``; they need no ``expects_reply``.
+
+    A record that should open a row and cannot (:func:`_unusable`) is passed over, and never
+    stops the others. Pass a list as ``skipped`` to have each named in it, with the reason.
     """
     proposals: list[tuple[str, dict]] = []
     unresolved: list[str] = []
+    skipped = [] if skipped is None else skipped
     for record in records:
+        if not isinstance(record, Mapping):
+            skipped.append(f"{SENT_SOURCE}?: it is not a record")
+            continue
         if record.get("state", "sent") != "sent":
+            continue
+        if not (record.get("expects_reply") or record.get("promises")):
+            continue
+        if (why := _unusable(record)) is not None:
+            skipped.append(f"{SENT_SOURCE}{record.get('id')}: {why}")
             continue
         promises = [
             p
             for p in record.get("promises") or ()
             if isinstance(p, Mapping) and p.get("gist")
         ]
-        if not (record.get("expects_reply") or promises):
-            continue
-        sent = record.get("sent") if isinstance(record.get("sent"), Mapping) else {}
-        at = sent.get("at") or record.get("state_at")
-        if not (record.get("id") and record.get("ref") and at):
-            continue
         rows: list[dict] = []
         if record.get("expects_reply"):
             gist = _shortened(record.get("intent") or record.get("subject")) or "a reply"
@@ -972,7 +1008,7 @@ def asks_from_sent(
                     ),
                 }
             )
-        recipients = record.get("recipients") or []
+        recipients = record["recipients"]
         for handle in [recipients] if isinstance(recipients, str) else recipients:
             entity = resolve(str(handle))
             if entity is None:
@@ -986,7 +1022,7 @@ def asks_from_sent(
                             "sender": OPERATOR,
                             "to": entity.rsplit("/", 1)[-1],
                             "ref": str(record["ref"]),
-                            "at": str(at),
+                            "at": str(_sent_at(record)),
                             "proposed": True,
                             **fields,
                         },
@@ -1012,12 +1048,8 @@ def propose_from_sent(
     """
     records = (read or read_correspond_sent)(since=since)
     unreadable = list(getattr(records, "unreadable", None) or ())
-    proposals, unresolved = asks_from_sent(records, resolve=resolve)
-    skipped: list[str] = [  # a chat or an issue names no recipients: nobody to wait on
-        f"{SENT_SOURCE}{r.get('id')}: no named recipients"
-        for r in records
-        if not r.get("recipients") and (r.get("expects_reply") or r.get("promises"))
-    ]
+    skipped: list[str] = []
+    proposals, unresolved = asks_from_sent(records, resolve=resolve, skipped=skipped)
     added = _open_proposals(store, proposals, skipped=skipped, write=write)
     return {
         "records": len(records),

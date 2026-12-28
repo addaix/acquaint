@@ -783,6 +783,54 @@ def test_a_sent_record_that_cannot_be_read_is_named_and_the_others_still_open_a_
         assert warning.startswith("correspond could not read 'dbad', 'd, worse\\n': this run opened no row from what is damaged")
 
 
+@pytest.mark.parametrize(
+    "damage, why",
+    [
+        ({"recipients": 5}, "its recipients are not a list of handles"),
+        ({"recipients": {"email:ada@example.org": 1}}, "its recipients are not a list of handles"),
+        ({"recipients": ["email:ada@example.org", 5]}, "its recipients are not a list of handles"),
+        ({"promises": 5}, "its promises are not a list"),
+        ({"promises": "by Friday"}, "its promises are not a list"),
+        ({"promises": 5, "expects_reply": False}, "its promises are not a list"),
+        ({"state_at": None}, "it has no date"),
+        ({"state_at": None, "sent": {"at": ""}}, "it has no date"),
+        ({"state_at": None, "expects_reply": False, "promises": [{"gist": "Send it"}]}, "it has no date"),
+        ({"ref": None}, "it has no ref"),
+    ],
+    ids=str,
+)
+def test_a_sent_record_with_a_damaged_field_is_named_and_the_others_still_open_a_row(ada_by_mail, correspond_answers, damage, why):
+    correspond_answers(ok=True, drafts=[{**SENT, "id": "dbad", **damage}, SENT])
+    for write in (False, True):
+        got = tools.asks_from_sent(write=write, data_dir=ada_by_mail)
+        assert got["ok"] and got["skipped"] == [f"correspond:dbad: {why}"]
+        assert [r["source"] for r in got["added"]] == ["correspond:d7"]
+
+
+def test_one_of_each_damaged_sent_record_beside_a_good_one(ada_by_mail, correspond_answers):
+    bad = [{**SENT, "id": "d1", "recipients": 5}, {**SENT, "id": "d2", "promises": 5}, {**SENT, "id": "d3", "state_at": None}]
+    correspond_answers(ok=True, drafts=[*bad, 7, {**SENT, "id": None}, SENT])
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert [line.split(": ")[0] for line in got["skipped"]] == [
+        "correspond:d1", "correspond:d2", "correspond:d3", "correspond:?", "correspond:None"
+    ]  # fmt: skip
+    assert len(got["added"]) == 1
+
+
+def test_a_damaged_record_that_awaits_nothing_is_not_named(ada_by_mail, correspond_answers):
+    quiet = {**SENT, "expects_reply": False}
+    correspond_answers(ok=True, drafts=[{**quiet, "recipients": 5}, {**quiet, "state_at": None}, {**SENT, "state": "ready", "ref": None}])
+    got = tools.asks_from_sent(data_dir=ada_by_mail)
+    assert got["added"] == [] and got["skipped"] == []
+
+
+def test_recipients_may_be_one_handle_or_a_tuple_of_them():
+    known = {"email:ada@example.org": "people/ada-lovelace"}
+    for recipients in ("email:ada@example.org", ("email:ada@example.org",)):
+        proposals, _ = asks_from_sent([{**SENT, "recipients": recipients}], resolve=known.get)
+        assert [entity for entity, _ in proposals] == ["people/ada-lovelace"]
+
+
 def test_a_record_that_was_damaged_after_its_row_was_opened_is_not_called_unanswered(ada_by_mail, correspond_answers):
     correspond_answers(ok=True, drafts=[SENT])
     tools.asks_from_sent(write=True, data_dir=ada_by_mail)
