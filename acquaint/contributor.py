@@ -159,6 +159,9 @@ class _Doubt(NamedTuple):
     within: tuple[str, ...] = ()
     #: The one platform ``within`` is a handle of, when an entry says it plainly.
     platform: str | None = None
+    #: Whether ``within`` is read as it is: then it is another handle's only under another
+    #: name of the platform (``gh:ada`` and ``github:ada``), and only when it is the same.
+    is_plain: bool = False
 
 
 def _misread(entry: Any) -> list[_Doubt]:
@@ -198,8 +201,6 @@ def _misread(entry: Any) -> list[_Doubt]:
 _ONE_WORD = re.compile(r"@?(?=[\d\W_]*[^\d\W_])[\w.#~+-]+")
 #: Where a handle is a domain name, and its first word is what people write.
 _BY_DOMAIN = "bluesky"
-#: Where a handle of one word may be written another way too.
-_READ_TWO_WAYS = (_BY_DOMAIN, "twitter")
 #: Where ``owner/name`` is a repository, a model, an image or a package.
 _CODE_HOSTS = "github|gitlab|codeberg|bitbucket|huggingface|dockerhub|docker|npm"
 _BELOW = r"(?:[/#?][^\s,;|]*)?"
@@ -215,7 +216,14 @@ _REPOSITORY_AT = (
 
 
 #: Other names of one platform, as they are compared.
-_OTHER_NAMES = {"x": "twitter", "bsky": "bluesky"}
+_OTHER_NAMES = {
+    "bsky": "bluesky",
+    "fb": "facebook",
+    "gh": "github",
+    "ig": "instagram",
+    "tg": "telegram",
+    "x": "twitter",
+}
 #: Platforms whose handles have an address, and its hosts besides those with the platform's name.
 _HOSTS = {
     "bluesky": ("bsky.app", "bsky.social"),
@@ -249,8 +257,8 @@ _NUMBER_AT = re.compile(
 def _platform(name: Any) -> str:
     """A platform as two names of it are compared.
 
-    >>> _platform("X"), _platform(" GitHub ")
-    ('twitter', 'github')
+    >>> _platform("X"), _platform(" GitHub "), _platform("gh")
+    ('twitter', 'github', 'github')
     """
     name = str(name or "").strip().lower()
     return _OTHER_NAMES.get(name, name)
@@ -454,15 +462,18 @@ def _names_number(text: str, value: str) -> bool:
 def _spellings(entry: Any) -> Iterator[_Doubt]:
     """The doubt that a usable entry may name a handle in other words than it is compared in:
     an address, a number with dashes, two handles. One word and one email are read as they
-    are (but for a telephone number, an address and a platform with two ways to write a
-    handle), and a repository names nobody.
+    are (but for a telephone number, an address and a domain name), and a repository names
+    nobody. On a platform with more than one name, what is read as it is may still be the
+    same handle under the other name.
 
     >>> def said(platform, value):
     ...     return [d.within for d in _spellings({"platform": platform, "value": value})]
     >>> said("github", "https://example.org/ada"), said("reddit", "u/ada")
     ([('https://example.org/ada',)], [('u/ada',)])
-    >>> said("github", "ada"), said("email", "ada@example.org"), said("github", "ada/loom")
+    >>> said("reddit", "ada"), said("email", "ada@example.org"), said("github", "ada/loom")
     ([], [], [])
+    >>> [(d.within, d.is_plain) for d in _spellings({"platform": "gh", "value": "ada"})]
+    [(('ada',), True)]
     """
     if not isinstance(entry, dict) or identity_status(entry) not in USABLE_STATUSES:
         return
@@ -471,24 +482,29 @@ def _spellings(entry: Any) -> Iterator[_Doubt]:
     if not re.fullmatch(r"[\w-]*", platform):  # more than a platform's name
         yield _Doubt(message, within=(platform, value))
         return
-    on_code_host = re.fullmatch(_CODE_HOSTS, platform, re.I)
+    on_code_host = re.fullmatch(_CODE_HOSTS, _platform(platform))
     # one mailbox has two addresses at googlemail.com
     one_email = _EMAIL.fullmatch(value) and "@googlemail." not in value.lower()
     has_forms = (
-        _platform(platform) in _READ_TWO_WAYS
+        _platform(platform) == _BY_DOMAIN
         or (_by_number(platform) and len(re.findall(r"\d", value)) >= _NUMBER_DIGITS[0])
         or (
             any(_is_on(name, value) for name in _HOSTS)
             and not re.fullmatch(r"[\w-]+\.\w+", value)  # discord.js is a name
         )
     )
-    if not (
+    is_plain = bool(
         (_ONE_WORD.fullmatch(value) and not has_forms)
         or (one_email and not _by_number(platform))
-        or re.fullmatch(_REPOSITORY_AT, value, re.I)
+    )
+    if is_plain and _platform(platform) not in _OTHER_NAMES.values():
+        return
+    if is_plain or not (
+        re.fullmatch(_REPOSITORY_AT, value, re.I)
         or (on_code_host and re.fullmatch(_REPOSITORY, value, re.I))
     ):
-        yield _Doubt(message, within=(value,), platform=platform.lower() or None)
+        name = platform.lower() or None
+        yield _Doubt(message, within=(value,), platform=name, is_plain=is_plain)
 
 
 def _has_first_label(text: str, value: str) -> bool:
@@ -537,6 +553,12 @@ def _counts(
             asked = str(platform or "").strip().lower()
             texts = tuple(dict.fromkeys((*doubt.within, *map(unquote, doubt.within))))
             same = _platform(doubt.platform) == _platform(asked)
+            if doubt.is_plain:
+                return (
+                    same
+                    and doubt.platform != asked
+                    and _handle(asked, value) == _handle(asked, doubt.within[0])
+                )
             if _by_number(asked) and any(
                 (_by_number(doubt.platform) or _NUMBER_AT.search(text))
                 and _names_number(text, str(value))

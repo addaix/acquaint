@@ -701,6 +701,72 @@ def test_a_handle_that_somebody_else_may_have_in_another_form_is_in_doubt(data, 
     assert read["level"] == ("unknown" if doubt else "trusted"), read["reason"]
 
 
+SHORT_NAMES = [("gh", "github"), ("ig", "instagram"), ("fb", "facebook"), ("tg", "telegram"), ("x", "twitter"), ("bsky", "bluesky")]
+
+
+@pytest.mark.parametrize("names", [*SHORT_NAMES, *((long, short) for short, long in SHORT_NAMES)], ids=":".join)
+def test_one_platform_with_two_names_is_one_platform(data, names):
+    """For whoever is asked about, and for a reader who is named by the other name."""
+    from acquaint.disclosure import _resolve_reader
+
+    recorded, asked = names
+    record(data, "bram-example", f"{recorded}:Bram")
+    assert _resolve_reader(Store(data), f"{asked}:bram") == (None, "unrecorded", ["people/bram-example"])
+    assert _resolve_reader(Store(data), f"{asked}:ada") == (None, "unrecorded", [])
+    record(data, "ada-lovelace", f"{asked}:bram")
+    record(data, "ada-lovelace", f"{asked}:ada")
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, f"{asked}:bram") == "unknown" and level(data, f"{asked}:ada") == "trusted"
+
+
+@pytest.mark.parametrize(
+    "recorded, asked, doubt",
+    [
+        # a dot is a part of a handle there, under either name of the platform
+        ("instagram:ada.page", "instagram:ada", False),
+        ("ig:ada.page", "instagram:ada", False),
+        ("instagram:ada", "ig:ada.page", False),
+        ("ig:ada.page", "instagram:ada.page", True),
+        ("facebook:ada.byron.3", "fb:ada.byron.3", True),
+        ("fb:ada.byron.3", "facebook:ada.byron", False),
+        ("ig:@Ada", "instagram:ada", True),
+        ("tg:ada_", "telegram:ada", False),
+        ("ig:ada", "facebook:ada", False),
+        ("gh:ada", "gitlab:ada", False),
+        ("gh:ada@example.org", "github:ada@example.org", True),
+        # a number, an address, two handles
+        ("tg:12345", "telegram:12345", True),
+        ("telegram:33612345678", "tg:33612345678", True),
+        ("gh:https://github.com/octocat", "github:octocat", True),
+        ("gh:octocat.github.io", "github:octocat", True),
+        ("github:https://github.com/octocat", "gh:octocat", True),
+        ("web:https://github.com/octocat", "gh:octocat", True),
+        ("web:https://t.me/ada", "tg:ada", True),
+        ("telegram:ada.t.me", "telegram:ada", True),
+        ("tg:ada.t.me", "telegram:ada", True),
+        ("gh:bram, octocat", "github:octocat", True),
+        # a repository names nobody
+        ("gh:octocat/loom", "github:octocat", False),
+        ("github:octocat/loom", "gh:octocat", False),
+        ("gh:users/octocat", "github:octocat", True),
+    ],
+)
+def test_a_short_name_of_a_platform_reads_its_handles_as_the_long_one_does(data, recorded, asked, doubt):
+    record(data, "ada-lovelace", asked)
+    record(data, "bram-example", recorded)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    read = tools.trust(asked, data_dir=data)
+    assert read["level"] == ("unknown" if doubt else "trusted"), read["reason"]
+
+
+def test_a_person_s_own_handle_under_both_names_is_no_doubt(data):
+    for own in ("gh:ada", "github:ada"):
+        record(data, "ada-lovelace", own)
+    tools.trust_set("ada-lovelace", "trusted", data_dir=data)
+    assert level(data, "gh:ada") == level(data, "github:ada") == "trusted"
+    assert unread_identities(Store(data)["people/ada-lovelace"]) == []
+
+
 def test_a_value_with_very_many_numbers_may_hold_any_and_takes_no_time():
     from acquaint.contributor import _names_number
 
