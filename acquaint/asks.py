@@ -1021,7 +1021,7 @@ def asks_from_sent(
         handles = [h for h in recipients if isinstance(h, str) and h.strip()]
         if len(handles) < len(recipients):
             skipped.append(f"{name}: a recipient of it is no handle")
-            unresolved += [_shortened(h) for h in recipients if h not in handles]
+            unresolved += [_shortened(h) or "?" for h in recipients if h not in handles]
         for handle in handles:
             entity = resolve(handle)
             if entity is None:
