@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator
+from functools import lru_cache
 from datetime import date
 from typing import Any, NamedTuple
 from urllib.parse import unquote
@@ -752,7 +753,22 @@ def _beside(text: str, data: dict) -> list[KeyBeside]:
     ]
 
 
-def _unread(text: str) -> list[_Doubt]:
+#: How many files' doubts are kept: a store's records are all read for each handle asked about.
+_FILES_KEPT = 4096
+
+
+@lru_cache(maxsize=_FILES_KEPT)
+def _unread(text: str) -> tuple[_Doubt, ...]:
+    """The doubts of an ``identities.yaml``, for whoever is asked about. They depend on its text alone, and nearly all the time goes to reading its YAML: once for each text."""
+    return tuple(_doubts_in(text))
+
+
+def drop_kept_doubts() -> None:
+    """Forget the texts whose doubts are kept in memory: for when a record is removed."""
+    _unread.cache_clear()
+
+
+def _doubts_in(text: str) -> list[_Doubt]:
     data, errors, odd_keys = load_yaml_audited(text)
     found = [*map(_Doubt, errors), *_after_lost_bytes(text)]
     if errors or not data:
