@@ -215,8 +215,9 @@ _REPOSITORY_AT = (
 )
 #: The same at the other hosts of a code host: its images, its models, its API.
 _PACKAGE_AT = (
-    r"(?:https?://)?(?:ghcr\.io|hf\.co|registry\.gitlab(?:\.[\w-]+)+|hub\.docker\.com/r"
-    rf"|api\.github\.com/repos)/{_REPOSITORY}"
+    r"(?:https?://)?(?:ghcr\.io|hf\.co(?:/(?:spaces|datasets))?+|registry\.gitlab(?:\.[\w-]+)+"
+    r"|index\.docker\.io|hub\.docker\.com/(?:r|repository/docker)|api\.github\.com/repos"
+    rf"|raw\.githubusercontent\.com|codeload\.github\.com)/{_REPOSITORY}"
 )
 
 
