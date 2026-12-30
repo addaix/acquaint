@@ -46,7 +46,7 @@ Tiers: **E** near-certain artifacts (assistant chatter, unfilled `[ASK: …]` pl
 ## Step 2 — what a regular expression cannot see
 
 - **Agreeing with the reader's position** because it is theirs. Positions come from the author.
-- **Fabricated or vague specifics**: numbers, dates, "experts say". Every specific traces to the author or becomes `[ASK: …]`.
+- **Fabricated or vague specifics**: numbers, dates, "experts say". Every specific traces to the author; a missing one is a question to them, beside the text.
 - **False balance**: "while X has benefits, it also has drawbacks" where the author holds a view. Concede the one true thing, specifically.
 - **Argument turned into a bold-term list**, and headers on a piece short enough not to need them. Formatting follows channel and purpose: an action message may want numbered questions; an argument wants prose.
 - **Over-explanation**: more words than the facts need. Uniformly perfect formality in a casual channel.
@@ -58,7 +58,7 @@ Read it aloud (simulate it). Wherever the rhythm is metronomic, break it: one se
 
 ## Step 4 — specificity
 
-For each paragraph: **what here could only this author have written?** A number they measured, a failure they had, a decision they made, a date, an opinion that costs something. If nothing, cut the paragraph or insert `[ASK: the concrete detail]`. Never invent it: a placeholder beats a plausible fabrication, always.
+For each paragraph: **what here could only this author have written?** A number they measured, a failure they had, a decision they made, a date, an opinion that costs something. If nothing, cut the paragraph, or ask the author for the concrete detail before handing the text over. Never invent it, and never leave a slot for it in the text: a slot gets sent.
 
 ## Step 5 — targeted rewrite
 
@@ -66,7 +66,7 @@ Rewrite only the flagged spans, then run the check again. Stop after two rounds;
 
 ## Step 6 — ownership handoff
 
-Hand it over as a draft, never as finished human writing. Name the two or three places the author most needs to rewrite in their own hand (usually the opening, the opinions, any anecdote), list any remaining `[ASK: …]`, and state the disclosure stance that applies.
+Hand it over as a draft, never as finished human writing. Name the two or three places the author most needs to rewrite in their own hand (usually the opening, the opinions, any anecdote), list beside the text any question still open (the text itself holds no slot unless the author asked for slots), and state the disclosure stance that applies.
 
 ## Never
 
