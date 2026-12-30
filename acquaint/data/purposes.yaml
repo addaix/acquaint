@@ -16,7 +16,7 @@ default:
   reminders:
     - "Voice is the operator's; register moves toward the reader; positions never bend toward the reader."
     - "Shorter usually wins for practical messages, never at the cost of a fact the reader needs."
-    - "Never invent a specific (a number, a memory, a shared experience). Put [ASK: …] where one is needed."
+    - "Never invent a specific (a number, a memory, a shared experience). Ask the operator for it before writing the draft, or leave the sentence out; never leave a slot in the text."
 
 purposes:
   ask:
